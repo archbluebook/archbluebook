@@ -158,14 +158,24 @@ function nodeSpot(a) {
   }
   return fail(`In „${a.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
 }
-// Stelle für eine Firewall zwischen zwei Segmenten: in der Lücke zwischen den Flächen
+// Stelle für eine Firewall auf dem Rand einer Fläche i, die in o liegt: auf einer Seitenkante, damit der Titel frei bleibt.
+// Zuerst die Seite mit mehr Platz bis zum Rand von o, darauf die Höhe nächst der Mitte, auf der nichts im Weg liegt.
+function edgeSpot(o, i) {
+  const roomy = o.x + o.w - (i.x + i.w) >= i.x - o.x, sides = roomy ? [i.x + i.w, i.x] : [i.x, i.x + i.w];
+  const lo = i.y + Math.min(HEAD[i.kind] + 24, i.h / 2), hi = Math.max(lo, i.y + i.h - 24), mid = Math.min(hi, Math.max(lo, i.y + i.h / 2));
+  const others = M.areas.filter(c => c !== i && !holds(c, i));
+  const free = (x, y) => { const box = fwBox({x, y}); return holds(o, box) && !M.nodes.some(n => overlap(nodeBox(n), box, 4)) && !M.fws.some(f => Math.abs(f.x - x) < 60 && Math.abs(f.y - y) < 60) && !others.some(c => overlap(c, box)); };
+  for (const x of sides) for (let d = 0; mid + d <= hi || mid - d >= lo; d += 10) for (const y of d ? [mid + d, mid - d] : [mid]) if (y >= lo && y <= hi && free(x, y)) return [x, y];
+  return [sides[0], mid];
+}
+// Stelle für eine Firewall zwischen zwei Segmenten: in der Lücke zwischen den Flächen, bei einem Teilnetz auf dessen Seitenkante
 function fwSpot(sa, sb) {
   const pa = segArea(sa), qa = segArea(sb);
   let x = 100, y = 100, along = 'x';
   const mid = (a0, a1, b0, b1) => { const lo = Math.max(a0, b0), hi = Math.min(a1, b1); return lo < hi ? (lo + hi) / 2 : (a0 + a1 + b0 + b1) / 4; };
   if (pa && qa) {
     const gx = Math.max(qa.x - pa.x - pa.w, pa.x - qa.x - qa.w), gy = Math.max(qa.y - pa.y - pa.h, pa.y - qa.y - qa.h);
-    if (holds(pa, qa) || holds(qa, pa)) { const i = holds(pa, qa) ? qa : pa; x = i.x + i.w / 2; y = i.y; }
+    if (holds(pa, qa) || holds(qa, pa)) { [x, y] = holds(pa, qa) ? edgeSpot(pa, qa) : edgeSpot(qa, pa); along = 'y'; }
     else if (gx >= gy) { x = pa.x < qa.x ? (pa.x + pa.w + qa.x) / 2 : (qa.x + qa.w + pa.x) / 2; y = mid(pa.y, pa.y + pa.h, qa.y, qa.y + qa.h); along = 'y'; }
     else { y = pa.y < qa.y ? (pa.y + pa.h + qa.y) / 2 : (qa.y + qa.h + pa.y) / 2; x = mid(pa.x, pa.x + pa.w, qa.x, qa.x + qa.w); }
   } else if (pa || qa) { const a = pa || qa; x = a.x + a.w / 2; y = a.y - GAP / 2; }

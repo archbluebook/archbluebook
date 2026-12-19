@@ -250,6 +250,28 @@ describe('Ein Modell aufbauen', () => {
     expect(M.areas.find(a => a.label === 'rg-shop').role).toBeUndefined();
   });
 
+  it('setzt die Firewall eines Teilnetzes auf dessen Seitenkante', async () => {
+    await call('add_areas', {areas: [{label: 'Zone'}, {kind: 'subzone', label: 'Netz A', in: 'Zone'}, {kind: 'subzone', label: 'Netz B', in: 'Zone'}]});
+    await call('add_nodes', {nodes: [{name: 'a1', in: 'Netz A'}, {name: 'a2', in: 'Netz A'}, {name: 'b', in: 'Netz B'}, {name: 'z', in: 'Zone'}]});
+    const r = await call('add_firewalls', {firewalls: [{name: 'sg-a', between: ['Zone', 'Netz A']}, {name: 'sg-b', between: ['Netz B', 'Zone']}, {name: 'sg-a2', between: ['Zone', 'Netz A']}]});
+    expect(r.error).toBeUndefined();
+    const area = l => M.areas.find(a => a.label === l), fw = n => M.fws.find(f => f.name === n), zone = area('Zone');
+    for (const [name, label] of [['sg-a', 'Netz A'], ['sg-b', 'Netz B'], ['sg-a2', 'Netz A']]) {
+      const f = fw(name), a = area(label);
+      // auf der linken oder rechten Kante, unterhalb des Titels
+      expect(Math.min(Math.abs(f.x - a.x), Math.abs(f.x - a.x - a.w))).toBeLessThanOrEqual(5);
+      expect(f.y).toBeGreaterThanOrEqual(a.y + 30);
+      expect(f.y).toBeLessThanOrEqual(a.y + a.h);
+      // in der Zone, auf keiner Komponente und auf keinem anderen Teilnetz
+      expect(f.x - 24 >= zone.x && f.x + 24 <= zone.x + zone.w).toBe(true);
+      expect(M.nodes.some(n => Math.abs(n.x - f.x) < 78 + 24 && Math.abs(n.y - f.y) < 22 + 24)).toBe(false);
+      const other = area(label === 'Netz A' ? 'Netz B' : 'Netz A');
+      expect(f.x + 24 > other.x && f.x - 24 < other.x + other.w && f.y + 24 > other.y && f.y - 24 < other.y + other.h).toBe(false);
+    }
+    expect(Math.abs(fw('sg-a').x - fw('sg-a2').x) >= 60 || Math.abs(fw('sg-a').y - fw('sg-a2').y) >= 60).toBe(true);
+    expect((await call('get_model')).issues).toEqual([]);
+  });
+
   it('liest das Beispielprojekt und exportiert', async () => {
     act.loadProject(sample());
     const m = await call('get_model');
