@@ -227,6 +227,29 @@ describe('Ein Modell aufbauen', () => {
     expect(r.created[0].firewalls).toEqual(['fw-a', 'fw-c']);
   });
 
+  it('legt Gruppen mit Rolle an, um Zonen herum und in einer Zone', async () => {
+    const r = await call('add_areas', {areas: [
+      {kind: 'group', role: 'az-sub', label: 'sub-shop-prod'}, {kind: 'zone', prov: 'azure', label: 'vnet-hub', in: 'sub-shop-prod'}, {kind: 'zone', prov: 'azure', label: 'vnet-shop', in: 'sub-shop-prod'},
+      {kind: 'subzone', role: 'az-subnet', label: 'snet-app', in: 'vnet-shop'}, {kind: 'group', role: 'az-rg', label: 'rg-shop', in: 'vnet-shop'}]});
+    expect(r.error).toBeUndefined();
+    expect(r.created.map(a => a.role)).toEqual(['az-sub', undefined, undefined, 'az-subnet', 'az-rg']);
+    await call('add_nodes', {nodes: [{name: 'Shop-API', in: 'rg-shop'}, {name: 'Bastion', in: 'vnet-hub'}]});
+    const fw = await call('add_firewalls', {firewalls: [{name: 'fw-hub', between: ['vnet-hub', 'vnet-shop']}]});
+    expect(fw.error).toBeUndefined();
+    const m = await call('get_model'), by = Object.fromEntries(m.areas.map(a => [a.label, a]));
+    expect(by['rg-shop']).toMatchObject({kind: 'group', role: 'az-rg', in: by['vnet-shop'].id});
+    expect(by['vnet-shop'].in).toBe(by['sub-shop-prod'].id);
+    // Die Gruppe ist keine Netzgrenze: Die Komponente darin zählt zur Zone
+    expect(m.nodes.find(n => n.name === 'Shop-API').zone).toBe(by['vnet-shop'].id);
+    expect(m.issues).toEqual([]);
+    // Eine Rolle passt zu genau einer Art, und eine Zone liegt nicht in einer Zone
+    expect((await call('add_areas', {areas: [{kind: 'cluster', role: 'az-rg', label: 'falsch'}]})).error).toMatch(/role/);
+    expect((await call('add_areas', {areas: [{kind: 'zone', label: 'innen', in: 'vnet-hub'}]})).error).toMatch(/Gruppe/);
+    expect((await call('add_firewalls', {firewalls: [{name: 'fw-x', between: ['rg-shop', 'vnet-hub']}]})).error).toMatch(/Gruppe/);
+    expect((await call('update', {items: [{kind: 'area', id: 'rg-shop', set: {role: ''}}]})).error).toBeUndefined();
+    expect(M.areas.find(a => a.label === 'rg-shop').role).toBeUndefined();
+  });
+
   it('liest das Beispielprojekt und exportiert', async () => {
     act.loadProject(sample());
     const m = await call('get_model');

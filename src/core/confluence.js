@@ -2,7 +2,7 @@
 // dazu das Paket aus Seiten, Anhängen, Inhaltsverzeichnis (manifest.json) und Hochladeskript.
 // Reine Funktionen auf Modell, Wegen und Regeln, ohne DOM. Das Hochladen selbst erledigt scripts/confluence-upload.mjs
 // außerhalb der App, denn die App geht zur Laufzeit nicht ins Netz (ADR 0011).
-import { TYPES, ST, SLO, AREA_KIND, PROV, RANK } from './catalog.js';
+import { TYPES, ST, SLO, areaKindLabel, PROV, RANK } from './catalog.js';
 import { statusOf, ticketInfoOf } from './routing.js';
 import { slug } from './util.js';
 import { BRAND } from './brand.js';
@@ -107,13 +107,13 @@ export function confluencePages(M, R, rules, opt = {}) {
   add('deployment', 'root',
     (f.deployment ? `<p>${image(f.deployment, f.deploymentWidth)}</p>` : '')
     + `<p>Die Sicht entsteht aus dem Modell und wird nicht getrennt gepflegt. Die Notation lehnt sich an ArchiMate 3.2 an.${f.deploymentSvg ? ` ${fileLink(f.deploymentSvg, 'Blatt als SVG')}` : ''}</p>`
-    + `<h2>Elemente</h2>` + table(['ArchiMate-Element', 'Schicht', 'Anzahl'], [...Object.entries(cnt).map(([k, v]) => [x(k), LAYER[v.layer], String(v.n)]), ['Grouping (Netzwerkzone)', '–', String(M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length)]], '')
+    + `<h2>Elemente</h2>` + table(['ArchiMate-Element', 'Schicht', 'Anzahl'], [...Object.entries(cnt).map(([k, v]) => [x(k), LAYER[v.layer], String(v.n)]), ['Grouping (Zone, Gruppe)', '–', String(M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone' || a.kind === 'group').length)]], '')
     + `<h2>Beziehungen</h2>` + props([['Flow', String(M.conns.length)], ['Composition', `${plat} (Cluster, Namespaces)`]]) + FOOT,
     {attachments: [f.deployment, f.deploymentSvg]});
 
   /* --- Netzwerkzonen --- */
   const loose = M.nodes.filter(n => !M.segments.some(s => s.id === n.seg));
-  const zoneRows = zones.map(a => [x(a.label), AREA_KIND[a.kind], x((PROV[a.prov] || {}).label || '–'), x(a.sub), M.nodes.filter(n => n.seg === a.seg).map(nodeLink).join(', ') || '–']);
+  const zoneRows = zones.map(a => [x(a.label), x(areaKindLabel(a)), x((PROV[a.prov] || {}).label || '–'), x(a.sub), M.nodes.filter(n => n.seg === a.seg).map(nodeLink).join(', ') || '–']);
   if (loose.length) zoneRows.push(['ohne Zone', '–', '–', '', loose.map(nodeLink).join(', ')]);
   const trRows = M.transitions.map(t => [x(segName(t.a)), x(segName(t.b)), t.hops.filter(h => typeof h === 'string').map(fwLink).join(' → ')]);
   const segs = M.segments;
@@ -136,7 +136,7 @@ export function confluencePages(M, R, rules, opt = {}) {
   const inRect = (a, px, py) => px >= a.x && px <= a.x + a.w && py >= a.y && py <= a.y + a.h;
   for (const n of M.nodes) {
     const t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id), d = n.doc;
-    const host = M.areas.filter(a => (a.kind === 'cluster' || a.kind === 'ns') && inRect(a, n.x, n.y)).map(a => a.label).join(' › ');
+    const host = M.areas.filter(a => !a.seg && inRect(a, n.x, n.y)).sort((p, q) => q.w * q.h - p.w * p.h).map(a => a.label).join(' › ');
     add('node:' + n.id, 'nodes',
       // Das Makro „Seiteneigenschaften“ macht die Angaben in Confluence für Übersichten auswertbar
       macro('details', {}, props([['Typ', x(t.label)], ['Technologie', x(n.tech)], ['Zone', pageLink(titles.zones, segName(n.seg))], ['Laufzeitumgebung', x(host)],

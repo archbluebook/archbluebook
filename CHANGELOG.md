@@ -6,6 +6,12 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 
 ### Hinzugefügt
 
+- Gruppen als neue Fläche, die ordnet, ohne ein eigenes Netz zu sein. Damit lassen sich Cloud-Strukturen nachbauen und beliebig schachteln: Subscription, Resource Group, VNet, Subnetz, AKS-Cluster und Namespace in Azure, Account, Region, Availability Zone, VPC, Subnet, EKS und ECS in AWS, Ordner, Projekt, Region, VPC, Subnetz und GKE in Google Cloud. Die Rolle steht als Marke im Kopf der Fläche.
+- Rund 300 Bausteine in der Palette, nach Bereichen gegliedert: die üblichen Dienste von Azure, AWS und Google Cloud (etwa Event Hubs, Databricks, Key Vault, Lambda, BigQuery), Kubernetes und verbreitete Produkte wie Kafka, Snowflake oder Keycloak.
+- Suche über alle Bausteine der Palette.
+- 23 neue Bausteintypen mit eigenem Symbol, darunter Serverless-Funktion, Event-Streaming, Data Warehouse, Datenplattform, Cache, Secrets, DNS, CDN, VPN, KI-Dienst und CI/CD.
+- Zone „Intranet“.
+- Firewall-Schablonen der Clouds: Network Security Group, Azure Firewall, Security Group, Network ACL, VPC-Firewallregeln, NetworkPolicy.
 - Canvas mit Zonen, Teilnetzen, Clustern, Namespaces, Bausteinen, Firewalls und Verbindungen: anlegen, verschieben, Größe ändern, verbinden, löschen.
 - Firewall-Freigaben: aus Verbindungen und Übergängen abgeleitete Regeln mit Status und Ticket je Firewall, Objektgruppen, Zusatzregeln, Zonenmatrix, Ticketliste.
 - Deployment View als Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
@@ -15,7 +21,7 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Rückgängig und Wiederholen für alle Änderungen am Modell.
 - Export als SVG, PNG, CSV, Markdown und ArchiMate-Austauschdatei (experimentell), Drucken.
 - Desktop-App für Windows, macOS und Linux mit nativem Menü und Dateizuordnung.
-- MCP-Server in der Desktop-App: KI-Werkzeuge wie Claude Code oder Codex lesen und ändern das offene Projekt über 15 Werkzeuge, ordnen ohne Koordinaten selbst an und sehen das Ergebnis als Bild. Adresse und Einrichtung stehen unter „MCP-Verbindung …“.
+- MCP-Server in der Desktop-App: KI-Werkzeuge wie Claude Code oder Codex lesen und ändern das offene Projekt über 15 Werkzeuge, ordnen ohne Koordinaten selbst an, legen auch Gruppen mit Rolle an (Subscription, Resource Group, VPC) und sehen das Ergebnis als Bild. Adresse und Einrichtung stehen unter „MCP-Verbindung …“.
 - Skill „architekturdokumentation“, den der MCP-Server mitliefert: Architekturdokumentation aus einer Codebasis neu erstellen oder aktualisieren.
 - Export als Confluence-Paket: ein ZIP-Archiv mit dem Seitenbaum (Übersicht, Deployment View, Netzwerkzonen, je Komponente und je Firewall eine Seite, Verbindungen, Tickets), den Diagrammen und einem Skript, das die Seiten in Confluence Cloud oder Data Center anlegt und später aktualisiert.
 
@@ -26,3 +32,6 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Bedienhinweise stehen im Dialog „Bedienung“ hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in den Seitenleisten.
 - Palette als Liste mit Auswahlfeld für den Bausteinsatz, Werkzeugleiste als Symbolknöpfe, Farbschema im Menü.
 - Firewall-Freigaben: Die Detailspalte erscheint erst, wenn eine Regel oder ein Ticket gewählt ist.
+- Die Legende im Canvas erscheint erst mit der ersten Verbindung oder Firewall, hält mehr Abstand zur Zeichnung und nennt nur, was in der Zeichnung vorkommt.
+- Flächen liegen nach Größe übereinander. Eine Fläche ist damit immer anklickbar, auch wenn die umschließende später angelegt wurde.
+- Neue Zonen sind größer (480 × 340).

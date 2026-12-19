@@ -10,7 +10,8 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
 ## Begriffe
 
 - **Zone**: ein Netz mit eigener Grenze, etwa Internet, DMZ, Rechenzentrum, ein VPC oder VNet. Ein **Teilnetz** ist ein abgegrenztes Netz innerhalb einer Zone. Beide zählen für Firewalls.
-- **Cluster** und **Namespace** gliedern nur die Zeichnung. Sie sind keine Netzgrenze.
+- **Gruppe**, **Cluster** und **Namespace** gliedern nur die Zeichnung. Sie sind keine Netzgrenze. Eine Gruppe ist eine ordnende Fläche des Anbieters: Subscription, Account, Region, Resource Group. Sie darf um Zonen herum oder in einer Zone liegen.
+- Die **Rolle** (`role`) sagt, wie eine Fläche beim Anbieter heißt, etwa `az-rg` für eine Resource Group oder `aws-subnet` für ein Subnet. Sie erscheint als Marke im Kopf der Fläche.
 - **Komponente**: ein laufendes Ding mit Verantwortlichem, etwa ein Dienst, eine Datenbank, ein Gateway, ein Akteur. Die Zone ergibt sich aus der Lage.
 - **Firewall**: steht zwischen zwei Zonen und bildet deren Übergang. Auch eine Security Group oder Network Policy ist eine Firewall.
 - **Verbindung**: gerichtet vom Aufrufer zum Aufgerufenen, mit Protokoll und Port. Führt sie über eine Firewall, leitet ArchBluebook dort eine Regel mit Freigabestatus ab. Regeln legt niemand von Hand an.
@@ -21,7 +22,7 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
 2. **Liste aufstellen, bevor etwas angelegt wird.** Zonen mit Netz (CIDR, Region), Komponenten je Zone mit Technik und Zweck, Übergänge zwischen Zonen, Verbindungen mit Protokoll und Port. Was die Quellen nicht hergeben, bleibt weg oder kommt als offene Frage in den Abschlussbericht. Nichts erfinden: keine Adressen, keine Ticketnummern, keine Verantwortlichen.
 3. **`get_model` aufrufen.** Ist schon ein Projekt offen, das nicht zur Aufgabe gehört, mit `new_project` ein leeres anlegen. Bei ungespeicherten Änderungen fragt die App den Menschen.
 4. **In dieser Reihenfolge anlegen**, jeweils alles einer Art in einem Aufruf:
-   1. `add_areas`: Zonen, danach Teilnetze, Cluster und Namespaces mit `in`.
+   1. `add_areas`: von außen nach innen. Erst Gruppen, die Zonen umschließen, dann Zonen, danach Teilnetze, Gruppen, Cluster und Namespaces mit `in`.
    2. `add_nodes`: Komponenten mit `in`.
    3. `add_firewalls`: je Übergang eine Firewall mit `between`.
    4. `add_connections`.

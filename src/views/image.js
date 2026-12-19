@@ -3,6 +3,7 @@
 import { $, clamp } from '../core/util.js';
 import { S, bounds } from '../core/state.js';
 import { deploySvg } from './deploy.js';
+import { legendSpace } from './canvas.js';
 import sans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
 import sans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url';
 import sans600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
@@ -57,7 +58,7 @@ export function canvasSvg(title) {
   const src = $('#cv'), dst = inlined(src), b = bounds(24);
   dst.querySelector('#world').removeAttribute('transform');
   const dots = dst.querySelector('#dots'); if (dots) dots.remove();
-  return finish(dst, b.x, b.y, b.w, b.h + 44, fixColor(getComputedStyle(src).backgroundColor), title);
+  return finish(dst, b.x, b.y, b.w, b.h + Math.max(0, legendSpace() - 24), fixColor(getComputedStyle(src).backgroundColor), title);
 }
 
 /** Die aktuelle Ansicht als SVG-Text. Liefert null, wenn die Ansicht kein Bild hat. */

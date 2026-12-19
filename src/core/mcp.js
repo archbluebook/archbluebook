@@ -4,7 +4,7 @@
 // Das Modell ändern auch die Werkzeuge nur über actions.js, je Aufruf als ein Rückgängig-Schritt.
 import { M, R, D, nd, fwBy, cn, segName, connStatus, fwsOf } from './state.js';
 import * as act from './actions.js';
-import { TYPES, PROV, CRIT, W, H, FW_LBL } from './catalog.js';
+import { TYPES, PROV, ROLES, CRIT, W, H, FW_LBL } from './catalog.js';
 import { emptyProject, serialize, EXT } from './project.js';
 import { rulesCsv, docsMarkdown, archimateXml } from './exporters.js';
 import { BRAND } from './brand.js';
@@ -89,7 +89,7 @@ const connOf = ref => find(M.conns, ref, 'id', 'Die Verbindung');
 // Zone, Teilnetz oder Verteilerknoten als Segmentkennung
 function segOf(ref) {
   const named = M.areas.filter(o => o.label === ref), a = M.areas.find(o => o.id === ref) || (named.length === 1 ? named[0] : null);
-  if (a) return a.seg || fail(`„${a.label}“ ist ein Cluster oder Namespace. Übergänge gibt es nur zwischen Zonen, Teilnetzen und Verteilerknoten.`);
+  if (a) return a.seg || fail(`„${a.label}“ ist eine Gruppe, ein Cluster oder ein Namespace. Übergänge gibt es nur zwischen Zonen, Teilnetzen und Verteilerknoten.`);
   return find([...M.junctions, ...M.segments], ref, 'name', 'Die Zone').id;
 }
 const segArea = seg => M.areas.find(a => a.seg === seg);
@@ -106,8 +106,8 @@ const parentOf = a => M.areas.filter(o => o !== a && holds(o, a)).sort(bySize)[0
 const childrenOf = a => M.areas.filter(o => o !== a && holds(a, o));
 const homeOf = n => M.areas.filter(a => n.x >= a.x && n.x <= a.x + a.w && n.y >= a.y && n.y <= a.y + a.h).sort(bySize)[0];
 // Flächen beginnen knapp und wachsen mit ihrem Inhalt
-const SIZE = {zone: [240, 160], subzone: [220, 140], cluster: [220, 140], ns: [190, 100]};
-const HEAD = {zone: 58, subzone: 40, cluster: 40, ns: 28}, PAD = 14, GAP = 120;
+const SIZE = {zone: [240, 160], subzone: [220, 140], group: [240, 160], cluster: [220, 140], ns: [190, 100]};
+const HEAD = {zone: 58, subzone: 40, group: 40, cluster: 40, ns: 28}, PAD = 14, GAP = 120;
 
 // freie Stelle für eine Zone: zeilenweise von links oben, mit Abstand für die Firewall dazwischen
 function zoneSpot(w, h) {
@@ -129,17 +129,17 @@ function grow(a, w, h) {
   const dx = a.x + a.w - right, dy = a.y + a.h - bottom;
   for (const [kind, id, x, y] of beside) { const mx = x >= right ? dx : 0, my = y >= bottom ? dy : 0; if (mx || my) act.moveItem(kind, id, x + mx, y + my); }
 }
-// freie Stelle für eine Fläche in einer anderen
-function childSpot(p, w, h) {
+// freie Stelle für eine Fläche in einer anderen. m: Abstand zu den Flächen daneben
+function childSpot(p, w, h, m = PAD) {
   for (let i = 0; i < 60; i++) {
     for (let y = p.y + HEAD[p.kind]; y + h <= p.y + p.h - PAD; y += 10) for (let x = p.x + PAD; x + w <= p.x + p.w - PAD; x += 10) {
       const box = {x, y, w, h};
-      if (!childrenOf(p).some(c => overlap(c, box, PAD)) && !M.nodes.some(n => overlap(nodeBox(n), box, PAD))) return box;
+      if (!childrenOf(p).some(c => overlap(c, box, m)) && !M.nodes.some(n => overlap(nodeBox(n), box, PAD))) return box;
     }
     if (p.w < w + 2 * PAD) grow(p, w + 2 * PAD, p.h);
     else if (p.h < h + HEAD[p.kind] + PAD) grow(p, p.w, h + HEAD[p.kind] + PAD);
-    else if (p.h > p.w) grow(p, p.w + w + PAD, p.h);
-    else grow(p, p.w, p.h + h + PAD);
+    else if (p.h > p.w) grow(p, p.w + w + m, p.h);
+    else grow(p, p.w, p.h + h + m);
   }
   return fail(`In „${p.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
 }
@@ -193,7 +193,7 @@ function model() {
   for (const r of D.rules) st[r.status] = (st[r.status] || 0) + 1;
   return {
     project: lean({...M.meta, file: act.doc.name, unsaved: act.doc.dirty}),
-    areas: M.areas.map(a => lean({id: a.id, kind: a.kind, label: a.label, sub: a.sub, prov: a.prov, in: (parentOf(a) || {}).id, x: a.x, y: a.y, w: a.w, h: a.h})),
+    areas: M.areas.map(a => lean({id: a.id, kind: a.kind, role: a.role, label: a.label, sub: a.sub, prov: a.prov, in: (parentOf(a) || {}).id, x: a.x, y: a.y, w: a.w, h: a.h})),
     junctions: M.junctions.map(j => ({id: j.id, kind: 'junction', label: j.name})),
     nodes: M.nodes.map(n => lean({id: n.id, name: n.name, type: n.type, tech: n.tech, in: (homeOf(n) || {}).id, zone: zoneId(n.seg), x: n.x, y: n.y, owner: n.owner, crit: n.crit, desc: n.desc, addresses: n.grp.m})),
     firewalls: M.fws.map(f => lean({id: f.id, name: f.name, kind: f.kind, vendor: f.vendor, mgmt: f.mgmt, x: f.x, y: f.y})),
@@ -257,8 +257,16 @@ function setConn(c, o) {
     }
   }
 }
+// Rolle einer Fläche: passt zu genau einer Art, leer nimmt sie weg
+function roleFor(o, kind) {
+  const fit = Object.keys(ROLES).filter(k => ROLES[k].kind === kind);
+  if (!has(o, 'role') || o.role === '') return '';
+  if (!fit.length) fail(`„role“ gibt es bei „${kind}“ nicht.`);
+  return pick(o, 'role', fit);
+}
 function setArea(a, o) {
   const set = (p, v) => act.setField('area', a.id, p, v);
+  if ('role' in o) set('role', roleFor(o, a.kind));
   if (has(o, 'label')) set('label', str(o, 'label', {req: true, max: 80}));
   if (has(o, 'sub')) set('sub', str(o, 'sub', {max: 160}));
   if (a.seg && has(o, 'prov')) set('prov', pick(o, 'prov', Object.keys(PROV)));
@@ -268,11 +276,12 @@ function setArea(a, o) {
 }
 const META = ['name', 'env', 'modelVersion', 'ticketSystem', 'ticketUrl', 'ticketPrefix'];
 const F = {
-  area: ['kind', 'label', 'sub', 'prov', 'in', 'x', 'y', 'w', 'h', 'inline'],
+  area: ['kind', 'role', 'label', 'sub', 'prov', 'in', 'x', 'y', 'w', 'h', 'inline'],
   node: ['type', 'name', 'tech', 'in', 'x', 'y', 'owner', 'crit', 'desc', 'group', 'addresses', 'more', 'adr', 'links'],
   fw: ['name', 'between', 'x', 'y', 'vendor', 'kind', 'mgmt', 'a', 'b', 'shape', 'labelPos'],
   conn: ['from', 'to', 'proto', 'port', 'transport', 'purpose', 'status', 'ticket', 'valid', 'per']
 };
+const AREA_SET = ['label', 'sub', 'role', 'prov', 'inline', 'x', 'y', 'w', 'h'];
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 /* ---------- Werkzeuge: anlegen ---------- */
@@ -280,18 +289,19 @@ function addAreas(args) {
   const created = [];
   for (const o of items(args, 'areas')) {
     only(o, F.area, 'areas');
-    const kind = pick(o, 'kind', ['zone', 'subzone', 'cluster', 'ns', 'junction'], 'zone'), label = str(o, 'label', {req: true, max: 80});
+    const kind = pick(o, 'kind', ['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone'), label = str(o, 'label', {req: true, max: 80});
     if (kind === 'junction') { created.push({id: act.addJunction(label), kind, label}); continue; }
     if (M.areas.some(a => a.label === label)) fail(`Eine Fläche „${label}“ gibt es schon.`);
     const host = has(o, 'in') ? areaOf(o.in) : null, p = pos(o);
-    if (kind === 'zone' && host) fail(`„${label}“: Eine Zone liegt nicht in einer anderen Fläche. Für ein Netz in einer Zone „subzone“ nehmen.`);
-    // ohne Angabe so breit, dass der Titel hineinpasst
-    const w = snap5(num(o, 'w', {min: 90, max: 6000}) || Math.max(SIZE[kind][0], kind === 'zone' ? 90 + label.length * 9 : 60 + label.length * 7)), h = snap5(num(o, 'h', {min: 60, max: 6000}) || SIZE[kind][1]);
-    const box = p ? {x: p[0], y: p[1]} : host ? childSpot(host, w, h) : zoneSpot(w, h);
+    if (kind === 'zone' && host && host.kind !== 'group') fail(`„${label}“: Eine Zone liegt höchstens in einer Gruppe, nicht in „${host.label}“. Für ein Netz in einer Zone „subzone“ nehmen.`);
+    const role = roleFor(o, kind), mark = role ? ROLES[role].short.length * 7 + 16 : 0;
+    // ohne Angabe so breit, dass Marke und Titel hineinpassen
+    const w = snap5(num(o, 'w', {min: 90, max: 6000}) || Math.max(SIZE[kind][0], (kind === 'zone' ? 90 + label.length * 9 : 60 + label.length * 7) + mark)), h = snap5(num(o, 'h', {min: 60, max: 6000}) || SIZE[kind][1]);
+    const box = p ? {x: p[0], y: p[1]} : host ? childSpot(host, w, h, kind === 'zone' ? GAP : PAD) : zoneSpot(w, h);
     const prov = has(o, 'prov') ? pick(o, 'prov', Object.keys(PROV)) : undefined;
-    const id = act.addArea(kind, prov, box.x + w / 2, box.y + h / 2, {w, h, label, sub: str(o, 'sub', {max: 160, def: ''}), inline: !!o.inline});
+    const id = act.addArea(kind, prov, box.x + w / 2, box.y + h / 2, role, {w, h, label, sub: str(o, 'sub', {max: 160, def: ''}), inline: !!o.inline});
     const a = M.areas.find(x => x.id === id);
-    created.push({id, kind, label, x: a.x, y: a.y, w: a.w, h: a.h});
+    created.push(lean({id, kind, role: a.role, label, x: a.x, y: a.y, w: a.w, h: a.h}));
   }
   return {created};
 }
@@ -322,7 +332,7 @@ function addFirewalls(args) {
     }
     if (!pair && !p) fail(`„${name}“: „between“ (zwei Zonen) oder „x“ und „y“ angeben.`);
     const [x, y] = p || fwSpot(pair[0], pair[1]);
-    const f = fwBy(act.addFw(x, y, pair, name));
+    const f = fwBy(act.addFw(x, y, {name}, pair));
     setFw(f, without(o, ['name']));
     created.push(lean({id: f.id, name: f.name, between: [f.a, f.b].filter(Boolean), x: f.x, y: f.y}));
   }
@@ -361,7 +371,7 @@ function update(args) {
     if (kind === 'project') { only(o, META, 'project'); act.setMeta(Object.fromEntries(META.filter(k => has(o, k)).map(k => [k, str(o, k, {max: 300})]))); changed.push('project'); continue; }
     if (kind === 'area') {
       const a = areaOf(it.id);
-      only(o, ['label', 'sub', 'prov', 'inline', 'x', 'y', 'w', 'h'], 'area');
+      only(o, AREA_SET, 'area');
       setArea(a, o);
       if (p) act.moveItem('area', a.id, p[0], p[1]);
     } else if (kind === 'node') {
@@ -428,7 +438,7 @@ const NODE_FIELDS = {type: S.of(Object.keys(TYPES), Object.entries(TYPES).map(([
   addresses: S.d(S.list({}), 'Adressen der Objektgruppe: Texte oder Paare [Adresse, Bezeichnung]'), more: S.d(S.list(S.str), 'weitere Absätze der Komponentenseite'), adr: S.d(S.list(S.str), 'Architekturentscheidungen, je ein Satz'), links: S.d(S.list({}), 'Paare [Titel, Ziel], z. B. ["Repository", "…"]')};
 const FW_FIELDS = {name: S.str, vendor: S.d(S.str, 'Hersteller oder Produkt'), kind: S.d(S.str, 'z. B. Firewall, Security Group, Network Policy'), mgmt: S.d(S.str, 'womit sie verwaltet wird'), a: S.d(S.str, 'Beschriftung der einen Seite, sonst der Zonenname'), b: S.str,
   shape: S.of(['x', 'y', 'hub'], 'Form in der 3D-Ansicht'), labelPos: S.of(Object.keys(FW_LBL), 'Lage der Beschriftung im Canvas')};
-const AREA_FIELDS = {label: S.d(S.str, 'kurzer Name, z. B. „AWS Produktion“'), sub: S.d(S.str, 'Unterzeile: Region, Netzname, CIDR'), prov: S.of(Object.keys(PROV), 'Anbieter, bestimmt Farbe und Kürzel. Nur bei zone und subzone.'), inline: S.d(S.bool, 'Unterzeile neben dem Titel statt darunter'),
+const AREA_FIELDS = {label: S.d(S.str, 'kurzer Name, z. B. „AWS Produktion“'), role: S.of(['', ...Object.keys(ROLES)], `wie die Fläche beim Anbieter heißt, erscheint als Marke im Kopf, leer nimmt sie weg. ${['subzone', 'group', 'cluster'].map(k => `${k}: ${Object.keys(ROLES).filter(r => ROLES[r].kind === k).map(r => `${r} = ${ROLES[r].label}`).join(', ')}`).join('. ')}`), sub: S.d(S.str, 'Unterzeile: Region, Netzname, CIDR'), prov: S.of(Object.keys(PROV), 'Anbieter, bestimmt Farbe und Kürzel. Nur bei zone und subzone.'), inline: S.d(S.bool, 'Unterzeile neben dem Titel statt darunter'),
   w: S.d(S.num, 'Breite. Flächen wachsen mit, wenn Komponenten ohne x, y hineinkommen.'), h: S.num};
 const REF = S.d(S.str, 'Kennung oder eindeutiger Name');
 
@@ -439,11 +449,11 @@ function tools(host) {
       inputSchema: S.obj({}), run: () => host.guide},
     {name: 'get_model', title: 'Modell lesen', readOnly: true, description: 'Das offene Projekt: Flächen, Komponenten, Firewalls, Übergänge, Verbindungen mit abgeleitetem Freigabestatus, Szenarien, Tickets und unter „issues“, was noch nicht stimmt.',
       inputSchema: S.obj({}), run: () => model()},
-    {name: 'add_areas', title: 'Flächen anlegen', description: 'Legt Zonen, Teilnetze, Cluster, Namespaces und Verteilerknoten an. Zonen zuerst, danach mit „in“ die Flächen darin. x, y ist die linke obere Ecke.',
-      inputSchema: S.obj({areas: S.list(S.obj({kind: S.of(['zone', 'subzone', 'cluster', 'ns', 'junction'], 'zone = Netz mit eigener Grenze (Vorgabe), subzone = Teilnetz in einer Zone, cluster und ns gliedern nur die Zeichnung, junction = Verteilerknoten ohne Fläche wie ein Transit-Hub'),
-        ...AREA_FIELDS, in: S.d(S.str, 'Fläche, in der diese liegt (Kennung oder Name). Nicht bei zone.'), ...XY}, ['label']), {minItems: 1})}, ['areas']), run: change(addAreas)},
+    {name: 'add_areas', title: 'Flächen anlegen', description: 'Legt Zonen, Teilnetze, Gruppen, Cluster, Namespaces und Verteilerknoten an. Von außen nach innen: erst die umschließende Fläche, danach mit „in“ die Flächen darin. x, y ist die linke obere Ecke.',
+      inputSchema: S.obj({areas: S.list(S.obj({kind: S.of(['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone = Netz mit eigener Grenze (Vorgabe), subzone = Teilnetz in einer Zone, group = ordnende Fläche des Anbieters wie Subscription, Account, Region oder Resource Group, cluster und ns gliedern ebenfalls nur die Zeichnung, junction = Verteilerknoten ohne Fläche wie ein Transit-Hub'),
+        ...AREA_FIELDS, in: S.d(S.str, 'Fläche, in der diese liegt (Kennung oder Name). Eine zone liegt höchstens in einer group.'), ...XY}, ['label']), {minItems: 1})}, ['areas']), run: change(addAreas)},
     {name: 'add_nodes', title: 'Komponenten anlegen', description: 'Legt Komponenten an. „in“ nennt die Fläche, die Zone ergibt sich aus der Lage. x, y ist die Mitte der Karte (156 × 44).',
-      inputSchema: S.obj({nodes: S.list(S.obj({...NODE_FIELDS, in: S.d(S.str, 'Fläche (Kennung oder Name): Zone, Teilnetz, Cluster oder Namespace'), ...XY}, ['name']), {minItems: 1})}, ['nodes']), run: change(addNodes)},
+      inputSchema: S.obj({nodes: S.list(S.obj({...NODE_FIELDS, in: S.d(S.str, 'Fläche (Kennung oder Name): Zone, Teilnetz, Gruppe, Cluster oder Namespace'), ...XY}, ['name']), {minItems: 1})}, ['nodes']), run: change(addNodes)},
     {name: 'add_firewalls', title: 'Firewalls anlegen', description: 'Legt Firewalls, Security Groups oder Network Policies an. „between“ nennt die zwei Zonen, zwischen denen sie steht: Der Übergang entsteht mit, Verbindungen zwischen den Zonen laufen hindurch und bekommen dort eine Regel. Gibt es den Übergang schon, kommt die Firewall in Reihe dazu.',
       inputSchema: S.obj({firewalls: S.list(S.obj({...FW_FIELDS, between: S.d(S.list(S.str, {minItems: 2, maxItems: 2}), 'zwei Zonen, Teilnetze oder Verteilerknoten (Kennung oder Name)'), ...XY}, ['name']), {minItems: 1})}, ['firewalls']), run: change(addFirewalls)},
     {name: 'add_connections', title: 'Verbindungen anlegen', description: 'Legt gerichtete Verbindungen vom Aufrufer zum Ziel an. Je Richtung gibt es zwischen zwei Komponenten eine Verbindung. Die Antwort nennt die Firewalls auf dem Weg und den Freigabestatus.',
@@ -451,7 +461,7 @@ function tools(host) {
     {name: 'add_scenarios', title: 'Szenarien anlegen', description: 'Fasst Verbindungen zu einem benannten Ablauf zusammen, etwa „Anmeldung“. Im Canvas lässt sich ein Szenario hervorheben.',
       inputSchema: S.obj({scenarios: S.list(S.obj({label: S.str, connections: S.list(S.d(S.str, 'Kennung der Verbindung'))}, ['label']), {minItems: 1})}, ['scenarios']), run: change(addScenarios)},
     {name: 'update', title: 'Ändern', description: 'Ändert Felder, verschiebt oder ändert die Größe. Nur die genannten Felder ändern sich. Eine Fläche zu verschieben nimmt ihren Inhalt mit. kind „project“ ändert die Projektangaben und braucht keine id.',
-      inputSchema: S.obj({items: S.list(S.obj({kind: S.of(KINDS), id: REF, set: S.d({type: 'object'}, `Felder je Art. area: ${['label', 'sub', 'prov', 'inline', 'x', 'y', 'w', 'h'].join(', ')}. node: ${F.node.join(', ')}. firewall: ${F.fw.filter(k => k !== 'between').join(', ')}. connection: ${F.conn.slice(2).join(', ')}. scenario: label, connections. ticket: title, by, date, state, url. project: ${META.join(', ')}.`)}, ['kind', 'set']), {minItems: 1})}, ['items']), run: change(update)},
+      inputSchema: S.obj({items: S.list(S.obj({kind: S.of(KINDS), id: REF, set: S.d({type: 'object'}, `Felder je Art. area: ${AREA_SET.join(', ')}. node: ${F.node.join(', ')}. firewall: ${F.fw.filter(k => k !== 'between').join(', ')}. connection: ${F.conn.slice(2).join(', ')}. scenario: label, connections. ticket: title, by, date, state, url. project: ${META.join(', ')}.`)}, ['kind', 'set']), {minItems: 1})}, ['items']), run: change(update)},
     {name: 'remove', title: 'Löschen', destructive: true, description: 'Löscht Elemente. Mit einer Komponente gehen ihre Verbindungen, mit einer Firewall ihre Übergänge. Der Inhalt einer gelöschten Fläche bleibt stehen.',
       inputSchema: S.obj({items: S.list(S.obj({kind: S.of(['area', 'node', 'firewall', 'connection', 'transition', 'scenario', 'ticket']), id: REF}, ['kind', 'id']), {minItems: 1})}, ['items']), run: change(remove)},
     {name: 'undo', title: 'Rückgängig', description: 'Nimmt die letzten Schritte zurück. Jeder ändernde Aufruf ist ein Schritt, ebenso jede Änderung des Menschen in der App.',
