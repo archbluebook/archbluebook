@@ -10,7 +10,7 @@ Stand: Version 0.1.0, eine frühe Fassung. Was noch fehlt, steht unter [Grenzen]
 
 ## Was es kann
 
-- **Canvas.** Zonen, Teilnetze, Cluster und Namespaces als Flächen, Bausteine aus Paletten (generisch, ArchiMate, Kubernetes/OpenShift, AWS, Azure, GCP), Firewalls als Übergänge zwischen Zonen. Verschieben, Größe ändern, verbinden, zoomen, Ebenen ein- und ausblenden, Szenarien hervorheben.
+- **Canvas.** Zonen, Teilnetze, Gruppen, Cluster und Namespaces als Flächen, die sich schachteln lassen (etwa Subscription, Resource Group, VNet, Subnetz, AKS, Namespace). Rund 300 Bausteine aus Paletten mit Suche (generisch, Azure, AWS, Google Cloud, Kubernetes/OpenShift, verbreitete Produkte, ArchiMate), Firewalls als Übergänge zwischen Zonen. Verschieben, Größe ändern, verbinden, zoomen, Ebenen ein- und ausblenden, Szenarien hervorheben.
 - **Firewall-Freigaben.** Je Verbindung und passierter Firewall entsteht eine Regel mit Quelle, Ziel, Dienst, Status und Ticket. Objektgruppen (IP-Gruppen) hängen am Baustein. Dazu Zusatzregeln, die nur auf der Firewall stehen, eine Zonenmatrix und die Ticketliste.
 - **Deployment View.** Ein Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
 - **Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Schnittstellen, Entscheidungen, Links zu Runbook, Repository und Dashboard.

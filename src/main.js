@@ -160,7 +160,7 @@ const inField = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 
 // Bedienung der Zeichenfläche: steht hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in der Seitenleiste
 const HELP = {
-  canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'],
+  canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'], ['Firewall zwischen zwei Zonen', 'legt den Übergang an'], ['Firewall auf dem Rand eines Teilnetzes', 'trennt es von der Zone darum'],
     ['Pfeiltasten', 'Auswahl rücken, mit Umschalt weiter'], ['Entf', 'Auswahl löschen'], [MOD + 'D', 'Baustein duplizieren'], ['V, H, C', 'Auswahl, Verschieben, Verbinden']],
   'ansicht-3d': [['Ziehen', 'frei drehen'], ['Mausrad', 'zoomen'], ['Umschalt + Ziehen', 'verschieben'], ['Doppelklick', 'Ansicht zurücksetzen'], ['Klick auf einen Block', 'seine Verbindungen hervorheben'],
     ['Orangefarbene Wände', 'Firewalls'], ['Gelbe und rote Punkte', 'offene Freigaben']]

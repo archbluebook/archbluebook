@@ -29,7 +29,9 @@ index.html             App-Gerüst mit Content-Security-Policy
 src/main.js            Einstieg: Kopfzeile, Befehle (Datei, Export, Rückgängig), Verdrahtung
 src/core/              Fachlogik, läuft ohne DOM und ist getestet
   brand.js             Name, Kennung und Dateiendung des Werkzeugs
-  catalog.js           Bausteintypen, Paletten, Anbieter, Statuswerte
+  catalog.js           Bausteintypen, Anbieter, Flächenarten und ihre Rollen, Statuswerte
+  palette.js           Schablonen der Palette: Bausteine, Flächen und Firewalls je Satz, Suche
+  icons.js             eigene Strichsymbole im 24er Raster
   project.js           Projektdatei: leeres Projekt, prüfen und auffüllen, lesen, schreiben
   routing.js           Wegführung der Verbindungen, abgeleitete Firewall-Regeln, Status
   state.js             Modell M, abgeleitete Daten R und D, Oberflächenzustand S, Ereignisse

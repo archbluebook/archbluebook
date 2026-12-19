@@ -1,8 +1,8 @@
 // Deployment-Sicht: ein Zeichnungsblatt in ArchiMate-naher Notation, erzeugt aus dem Modell.
 import { $, esc, cut, today } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
-import { TYPES, AMC, GLY, W, H } from '../core/catalog.js';
-import { M, R, bounds } from '../core/state.js';
+import { TYPES, AMC, GLY, W, H, roleOf } from '../core/catalog.js';
+import { M, R, bounds, stacked } from '../core/state.js';
 import { fold, sect } from './ui.js';
 
 // Die Stile stehen im SVG selbst, damit das Blatt als Datei genauso aussieht wie am Bildschirm.
@@ -12,8 +12,12 @@ const STYLE = `.sh-g{font:700 12px ${COND};letter-spacing:.07em;fill:#1b1f27}.sh
 /** Das Blatt als eigenständiges SVG. */
 export function deploySvg() {
   let box = '', lab = '', edges = '', nodes = '';
-  for (const a of M.areas) {
-    if (a.kind === 'zone' || a.kind === 'subzone') {
+  for (const a of stacked()) {
+    if (a.kind === 'group') {   // Gruppe ohne eigenes Netz: Grouping ohne Füllung, die Rolle als Stereotyp
+      const ro = roleOf(a);
+      box += `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="none" stroke="#6B7280" stroke-dasharray="3 3"/>`;
+      lab += `<text class="sh-n" x="${a.x + 8}" y="${a.y + 17}">${ro ? `<tspan class="sh-st">«${esc(ro.label)}» </tspan>` : ''}${esc(a.label)}</text>`;
+    } else if (a.kind === 'zone' || a.kind === 'subzone') {
       const inl = a.inline || a.kind === 'subzone';
       box += `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${a.kind === 'zone' ? '#FAFAFA' : '#fff'}" stroke="#374151" stroke-dasharray="8 4"/>`;
       lab += `<text class="sh-g" x="${a.x + 10}" y="${a.y + 19}">${esc(a.label.toUpperCase())}</text><text class="sh-s" x="${inl ? a.x + 22 + a.label.length * 8.6 : a.x + 10}" y="${inl ? a.y + 19 : a.y + 34}">${esc(a.sub)}</text>`;
@@ -54,7 +58,7 @@ export function renderDeploy() {
   if (plat + M.fws.length) { cnt['Node'] = cnt['Node'] || {n: 0, layer: 'tech'}; cnt['Node'].n += plat + M.fws.length; }
   $('#deploy-side').innerHTML = `<div><div class="eyebrow">Blatt</div><h2>${esc(M.meta.name)}</h2></div>
     <div class="btns"><button class="btn" data-cmd="export-svg">${ico('download')} SVG</button><button class="btn" data-cmd="export-png">${ico('download')} PNG</button><button class="btn" data-cmd="print">${ico('print')} Drucken</button></div>
-    ${sect('Elemente', `<div class="cnt">${Object.entries(cnt).map(([k, v]) => `<i style="background:${AMC[v.layer]}"></i><span>${k}</span><b>${v.n}</b>`).join('')}<i style="background:#FAFAFA;border-style:dashed"></i><span>Grouping (Zone)</span><b>${M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length}</b></div>`)}
+    ${sect('Elemente', `<div class="cnt">${Object.entries(cnt).map(([k, v]) => `<i style="background:${AMC[v.layer]}"></i><span>${k}</span><b>${v.n}</b>`).join('')}<i style="background:#FAFAFA;border-style:dashed"></i><span>Grouping (Zone, Gruppe)</span><b>${M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone' || a.kind === 'group').length}</b></div>`)}
     ${fold('dep.about', 'Einordnung', `<p class="hint">Das Blatt entsteht aus dem Modell. Die Darstellung lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. Inhaltlich entspricht sie dem Networked Computing/Hardware Diagram aus TOGAF Phase D.</p>
       <p class="hint" style="margin-top:8px">Noch nicht umgesetzt: Environments and Locations, Network and Communications, Platform Decomposition.</p>`)}
     ${fold('dep.am', 'ArchiMate-Austausch', `<p class="hint">Experimentell: Elemente und Beziehungen ohne Diagrammlayout, noch nicht gegen Archi geprüft.</p><button class="btn" data-cmd="export-archimate">${ico('download')} Austauschdatei</button>`)}`;

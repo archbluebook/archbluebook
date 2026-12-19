@@ -1,7 +1,7 @@
 // Alle Änderungen am Modell laufen über dieses Modul: anlegen, löschen, Felder setzen, rückgängig, wiederholen.
 // Jede abgeschlossene Änderung endet mit commit(). Das legt einen Stand für "Rückgängig" ab und meldet 'change'.
 import { M, setM, S, R, D, nd, fwBy, cn, areaBy, segBy, segAt, segName, recompute, emit, fwsOf, inRect } from './state.js';
-import { TYPES, PROV, FW_LBL } from './catalog.js';
+import { TYPES, PROV, ROLES, FW_LBL } from './catalog.js';
 import { nextId, slug, snap, today, setPath } from './util.js';
 
 /* ---------- Dokumentzustand und Verlauf ---------- */
@@ -132,20 +132,26 @@ export function duplicateNode(id) {
   commit();
 }
 
-const AREA_SIZE = {zone: [360, 260], subzone: [280, 170], cluster: [320, 200], ns: [180, 110]};
-/** Legt eine Fläche an: Zone, Teilnetz, Cluster oder Namespace. */
-export function addArea(kind, prov, x, y) {
-  const [w, h] = AREA_SIZE[kind], id = nextId('a', M.areas), before = clearancesBefore();
+const AREA_SIZE = {zone: [480, 340], subzone: [280, 170], group: [340, 230], cluster: [320, 200], ns: [180, 110]};
+const AREA_NAME = {subzone: 'Teilnetz', group: 'Gruppe', cluster: 'Cluster', ns: 'ns: neu'};
+/**
+ * Legt eine Fläche an: Zone, Teilnetz, Gruppe, Cluster oder Namespace.
+ * role: wahlweise eine Rolle aus ROLES, etwa 'az-rg' für eine Resource Group. Sie bestimmt Namen, Größe und Marke im Kopf.
+ */
+export function addArea(kind, prov, x, y, role) {
+  const ro = ROLES[role] && ROLES[role].kind === kind ? ROLES[role] : null;
+  const [w, h] = (ro && ro.size) || AREA_SIZE[kind], id = nextId('a', M.areas), before = clearancesBefore();
   const a = {id, kind, label: '', sub: '', x: snap(x - w / 2), y: snap(y - h / 2), w, h};
+  if (ro) a.role = role;
   if (kind === 'zone' || kind === 'subzone') {
     const host = kind === 'subzone' ? M.areas.filter(o => o.kind === 'zone' && inRect(o, x, y))[0] : null;
     a.prov = PROV[prov] ? prov : host ? host.prov : 'other';
-    a.label = uniqueName(kind === 'zone' ? PROV[a.prov].label.split(' / ')[0] : 'Teilnetz', [...M.areas, ...M.segments.map(s => ({label: s.name}))], 'label');
+    a.label = uniqueName(kind === 'zone' ? PROV[a.prov].label.split(' / ')[0] : ro ? ro.name : AREA_NAME[kind], [...M.areas, ...M.segments.map(s => ({label: s.name}))], 'label');
     a.seg = nextId('s', M.segments);
     M.segments.push({id: a.seg, name: a.label});
-  } else a.label = uniqueName(kind === 'cluster' ? 'Cluster' : 'ns: neu', M.areas, 'label');
-  // Flächen liegen in der Reihenfolge Zone, Teilnetz, Cluster, Namespace übereinander
-  const rank = {zone: 0, subzone: 1, cluster: 2, ns: 3};
+  } else a.label = uniqueName(ro ? ro.name : AREA_NAME[kind], M.areas, 'label');
+  // Reihenfolge in der Datei: Zone, Teilnetz und Gruppe, Cluster, Namespace. Gezeichnet wird nach Größe, siehe stacked().
+  const rank = {zone: 0, subzone: 1, group: 1, cluster: 2, ns: 3};
   let i = M.areas.length;
   while (i > 0 && rank[M.areas[i - 1].kind] > rank[kind]) i--;
   M.areas.splice(i, 0, a);
@@ -159,10 +165,13 @@ export function addArea(kind, prov, x, y) {
 // Abstand eines Punkts zu einer Fläche, 0 wenn er darin liegt
 const distTo = (a, x, y) => Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h));
 
-/** Legt eine Firewall an. Liegt sie zwischen zwei Zonen, entsteht der Übergang gleich mit. */
-export function addFw(x, y) {
+/**
+ * Legt eine Firewall an. Liegt sie zwischen zwei Zonen oder auf dem Rand eines Teilnetzes, entsteht der Übergang gleich mit.
+ * preset: wahlweise {name, kind, vendor}, etwa für eine Network Security Group.
+ */
+export function addFw(x, y, preset = {}) {
   const id = nextId('fw', M.fws), before = clearancesBefore();
-  const f = {id, name: uniqueName('fw-neu-01', M.fws), vendor: '', kind: 'Firewall', mgmt: '', a: '', b: '', x: snap(x), y: snap(y), lbl: [...FW_LBL.unten], shape: 'hub'};
+  const f = {id, name: uniqueName(preset.name || 'fw-neu-01', M.fws), vendor: preset.vendor || '', kind: preset.kind || 'Firewall', mgmt: '', a: '', b: '', x: snap(x), y: snap(y), lbl: [...FW_LBL.unten], shape: 'hub'};
   // die zwei nächsten Segmente in Reichweite
   const near = [];
   for (const a of [...M.areas].filter(o => o.seg).sort((p, q) => distTo(p, f.x, f.y) - distTo(q, f.x, f.y) || p.w * p.h - q.w * q.h)) {
@@ -326,6 +335,11 @@ export function setField(kind, id, path, value) {
   } else if ((kind === 'conn' || kind === 'xrule') && path === 'ticket') value = value ? ensureTicket(value, kind === 'conn' ? o : null) : null;
   if (kind === 'area' && path === 'label') { const s = segBy(o.seg); if (s && s.name === o.label) s.name = value; }
   if (kind === 'area' && path === 'prov' && !PROV[value]) return;
+  if (kind === 'area' && path === 'role') {   // leer heißt: ohne Rolle
+    if (value && !(ROLES[value] && ROLES[value].kind === o.kind)) return;
+    if (value) o.role = value; else delete o.role;
+    return commit();
+  }
   if (kind === 'area' && (path === 'w' || path === 'h')) {
     if (value == null) { emit('change'); return; }
     const before = clearancesBefore();
