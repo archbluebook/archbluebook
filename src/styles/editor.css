@@ -2,15 +2,14 @@
 
 /* ---------- Formularfelder ---------- */
 select,textarea{font:inherit;color:inherit}
-.fld select,.fld textarea{border:1px solid var(--line);background:var(--panel-2);border-radius:7px;padding:6px 8px;min-width:0;width:100%}
+.fld select,.fld textarea{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--radius-md);padding:6px 8px;min-width:0;width:100%}
 .fld textarea{resize:vertical;line-height:1.45;min-height:34px;display:block}
 .fld input.mono,.fld textarea.mono{font:12px/1.5 var(--f-mono)}
 .fld input:focus-visible,.fld select:focus-visible,.fld textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
-.fld .hint{font-size:11px}
 .fld2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
-.fld2.tight{margin-top:7px}
-.fld+.fld,.fld+.fld2,.fld2+.fld,.fld2+.fld2{margin-top:9px}
-.insp>.fld+.fld,.insp>.fld+.fld2,.insp>.fld2+.fld,.insp>.fld2+.fld2{margin-top:-5px}
+.fld+.fld,.fld+.fld2,.fld2+.fld,.fld2+.fld2{margin-top:var(--space-2)}
+.fld2>.fld+.fld{margin-top:0}   /* nebeneinander: beide Beschriftungen auf einer Linie */
+.insp>.fld+.fld,.insp>.fld+.fld2,.insp>.fld2+.fld,.insp>.fld2+.fld2{margin-top:-12px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 .btns .btn{flex:1 1 auto}
 .btn.danger{color:var(--miss-ink)}
@@ -22,20 +21,20 @@ select,textarea{font:inherit;color:inherit}
 .ibtn.sm:hover{color:var(--miss-ink);background:var(--miss-soft)}
 .row.edit{cursor:default;padding:4px 4px 4px 9px}
 .row.edit:hover{border-color:var(--line)}
-.row.edit input{flex:1;min-width:0;border:0;background:none;padding:4px 0;font-weight:600;border-radius:4px}
-.row.edit small{color:var(--ink-2);font:10.5px var(--f-mono)}
+.row.edit input{flex:1;min-width:0;border:0;background:none;padding:4px 0;font-weight:600;border-radius:var(--radius-sm)}
+.row.edit small{color:var(--ink-2);font-size:12px}
 .pills{display:flex;flex-wrap:wrap;gap:5px}
 .checks{display:flex;flex-direction:column;gap:5px}
 .checks label{display:flex;gap:7px;align-items:center}
 .checks input,.ctl input{accent-color:var(--accent)}
-.callout{margin:0;padding:9px 11px;border-radius:8px;background:var(--miss-soft);color:var(--miss-ink);font-size:12.5px;line-height:1.45}
+.callout{margin:0;padding:9px 11px;border-radius:var(--radius-md);background:var(--miss-soft);color:var(--miss-ink);line-height:1.45}
 .grow{flex:1}
 .lnk a{color:var(--accent)}
 
 /* ---------- Kopfzeile ---------- */
 button.proj{border:0;border-left:1px solid var(--line);background:none;border-radius:0;padding:4px 0 4px 14px;text-align:left;max-width:24vw;overflow:hidden;text-overflow:ellipsis}
 button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px}
-.savest{font-size:11.5px;color:var(--ink-3)}
+.savest{font-size:12px;color:var(--ink-3)}
 .savest.dirty{color:var(--pend-ink)}
 .top-r{gap:6px}
 .top-r .savest{margin-right:4px}
@@ -60,10 +59,12 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 .cv-empty b{font:600 20px var(--f-disp);color:var(--ink)}
 
 /* ---------- Dialog und Menü ---------- */
-.dlg{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;box-shadow:var(--shadow);width:min(470px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+.dlg{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink);padding:0;box-shadow:var(--shadow);width:min(470px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
 .dlg::backdrop{background:rgba(10,15,21,.45)}
 .dlg form{padding:20px;display:flex;flex-direction:column;gap:11px}
-.dlg h2{font:600 19px/1.2 var(--f-disp);margin:0}
+.dlg h2{font:600 18px/1.2 var(--f-disp);margin:0}
+.dlg .kv{grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:4px 0}
+.dlg .kv dt{color:var(--ink);font-weight:600}
 .dlg p{margin:0;color:var(--ink-2);line-height:1.5}
 .dlg .fld+.fld{margin-top:0}
 .dlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -71,19 +72,18 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 .dlg.mcp textarea{resize:none;white-space:pre-wrap;overflow-wrap:anywhere}
 .dlg.mcp p .mono{font:12px var(--f-mono);color:var(--ink)}
 .mcp-more{display:flex;gap:8px;flex-wrap:wrap;margin-right:auto}
-.menu{position:fixed;z-index:70;min-width:240px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px;display:flex;flex-direction:column;max-height:calc(100vh - 70px);overflow-y:auto}
-.menu button{border:0;background:none;border-radius:6px;padding:6px 10px;text-align:left;display:flex;justify-content:space-between;gap:18px;align-items:center}
+.menu{position:fixed;z-index:70;min-width:240px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:5px;display:flex;flex-direction:column;max-height:calc(100vh - 70px);overflow-y:auto}
+.menu button{border:0;background:none;border-radius:var(--radius-sm);padding:6px 10px;text-align:left;display:flex;justify-content:space-between;gap:18px;align-items:center}
 .menu button:hover,.menu button:focus-visible{background:var(--accent-soft);color:var(--accent);outline:none}
 .menu button:disabled{opacity:.4;cursor:default}
-.menu kbd{font:10.5px var(--f-mono);color:var(--ink-3)}
+.menu kbd{font:12px var(--f-mono);color:var(--ink-3)}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
-.menu-h{font:600 10px var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);padding:6px 10px 2px}
+.menu-h{font:600 12px/1.4 var(--f-body);color:var(--ink-2);padding:6px 10px 2px}
 
 .tab .tx-s{display:none}
 @media (max-width: 1420px){
   .tab .tx-l{display:none}
   .tab .tx-s{display:inline}
-  .savest{display:none}
 }
 @media (max-width: 920px){
   button.proj{display:none}
@@ -109,9 +109,6 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 
 /* Schmale Zeichenfläche: Werkzeugleiste ohne Text, Übersichtskarte weicht */
 #stage{container-type:inline-size}
-@container (max-width: 760px){
-  .tl kbd,.tl .tx{display:none}
-}
 @container (max-width: 560px){
   .mini{display:none}
 }

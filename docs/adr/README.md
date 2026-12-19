@@ -14,6 +14,7 @@ Hier steht, warum ArchBluebook so gebaut ist. Jede Entscheidung ist eine kurze D
 | [0008](0008-name-archbluebook.md) | Der Name ArchBluebook | angenommen |
 | [0009](0009-oberflaeche-zunaechst-deutsch.md) | Oberfläche zunächst deutsch | angenommen |
 | [0010](0010-rueckgaengig-ueber-schnappschuesse.md) | Rückgängig über Schnappschüsse | angenommen |
+| [0011](0011-confluence-export-als-paket.md) | Confluence-Export als Paket mit Hochladeskript | angenommen |
 | [0012](0012-mcp-server-in-der-desktop-app.md) | MCP-Server in der Desktop-App | angenommen |
 
 Eine neue Entscheidung beginnt als Kopie von [vorlage.md](vorlage.md) mit der nächsten Nummer und bekommt eine Zeile in dieser Tabelle.

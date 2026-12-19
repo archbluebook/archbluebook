@@ -15,7 +15,7 @@ Stand: Version 0.1.0, eine frühe Fassung. Was noch fehlt, steht unter [Grenzen]
 - **Deployment View.** Ein Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
 - **Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Schnittstellen, Entscheidungen, Links zu Runbook, Repository und Dashboard.
 - **3D-Ansicht.** Dieselben Daten räumlich, frei drehbar, mit animierten Datenflüssen.
-- **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation als Markdown, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
+- **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation als Markdown, Confluence-Paket, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
 - **Projektdatei.** Eine JSON-Datei mit der Endung `.archbluebook`, ein Eintrag je Zeile, damit Änderungen in Git lesbar bleiben. Aufbau: [docs/dateiformat.md](docs/dateiformat.md).
 - **KI-Werkzeuge.** Die Desktop-App bringt einen MCP-Server mit. Claude Code, Codex und andere legen darüber aus einer Codebasis das Modell an und führen es nach. Siehe [Mit KI-Werkzeugen arbeiten](#mit-ki-werkzeugen-arbeiten).
 - **Offline.** Kein Konto, keine Telemetrie, keine Verbindung nach außen.
@@ -72,6 +72,27 @@ Der Aufbau des Codes und die Regeln für Änderungen stehen in [AGENTS.md](AGENT
 
 Auf dem Mac steht `Cmd` an Stelle von `Strg`.
 
+## Nach Confluence
+
+„Exportieren › Confluence-Paket“ schreibt ein ZIP-Archiv. Darin liegen alle Seiten im Format von Confluence, die Diagramme und ein Skript, das daraus einen Seitenbaum anlegt:
+
+```
+Kundenportal, Produktion – Architektur        Übersichtsdiagramm, Kennzahlen
+├─ … – Deployment View                        das Blatt als Bild und SVG
+├─ … – Netzwerkzonen                          Zonen, Übergänge, Zonenmatrix
+├─ … – Komponenten                            Verzeichnis, darunter je Komponente eine Seite
+├─ … – Verbindungen                           alle Verbindungen mit Weg und Freigabe, Szenarien
+└─ … – Firewall-Freigaben                     Übersicht, darunter je Firewall eine Seite und die Tickets
+```
+
+Archiv entpacken und im Ordner aufrufen, Node.js ab 18 vorausgesetzt:
+
+```bash
+node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architektur"
+```
+
+Das Skript fragt nach dem Token. Für Confluence Cloud kommt `--user` mit der E-Mail-Adresse dazu. Ein neues Paket lädt man genauso hoch: Geändert wird nur, was sich im Modell geändert hat, und nur Seiten, die aus ArchBluebook stammen. `--dry-run` zeigt vorher, was geschehen würde. Die Einzelheiten stehen in `LIESMICH.txt` im Archiv, die Gründe in [ADR 0011](docs/adr/0011-confluence-export-als-paket.md).
+
 ## Mit KI-Werkzeugen arbeiten
 
 Die Desktop-App startet einen MCP-Server mit, der nur auf dem eigenen Rechner erreichbar ist (`http://127.0.0.1:47821/mcp`) und einen Zugangsschlüssel verlangt. Unter „MCP-Verbindung …“ im Menü „Datei“ steht die fertige Einrichtung zum Kopieren, für Claude Code, Codex und als JSON für andere Werkzeuge. Dort lässt sich der Server auch ausschalten.
@@ -96,6 +117,8 @@ Wie es dabei vorgeht, steht im Skill [architekturdokumentation](skills/architekt
 Warum der Server so gebaut ist und was er absichert, steht in [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
 
 ## Grenzen
+
+- Der Confluence-Export ist gegen ein nachgebautes Confluence getestet, noch nicht gegen eine echte Cloud- oder Data-Center-Instanz. Vor dem ersten Hochladen `--dry-run` und einen Testbereich verwenden.
 
 - Die Oberfläche ist deutsch, eine Übersetzung gibt es noch nicht.
 - Die Deployment View lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. TOGAF selbst schreibt keine Notation vor.

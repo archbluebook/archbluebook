@@ -18,4 +18,6 @@ Die Gründe stehen in [docs/adr/0006-sicherheitsmodell-der-desktop-app.md](docs/
 
 Eine Projektdatei enthält, was du hineinschreibst: Netze, IP-Gruppen, Firewall-Regeln, Ticketnummern. Behandle sie so vertraulich wie die Systeme, die sie beschreibt. Die App legt außerdem eine Zwischenkopie des offenen Projekts im Profilordner des Benutzers ab, damit nach einem Absturz nichts verloren geht.
 
+Ein Confluence-Paket enthält dasselbe wie die Projektdatei, dazu die Projektdatei selbst als Anhang. Das beiliegende Skript schickt alles an die Adresse, die du ihm nennst, und nur dorthin. Das Token liest es aus der Umgebung oder einer verdeckten Eingabe und speichert es nicht.
+
 Wer ein KI-Werkzeug über MCP verbindet, gibt ihm das offene Projekt zu lesen und zu ändern. Der Inhalt geht damit auch an den Anbieter des Werkzeugs. Der Zugangsschlüssel steht in der Einrichtung des Werkzeugs im Klartext: Behandle ihn wie ein Passwort und erneuere ihn unter „MCP-Verbindung …“, wenn er in falsche Hände geraten sein könnte. Wer den Server nicht braucht, schaltet ihn dort aus.

@@ -1,5 +1,6 @@
 // Gemeinsame Bausteine der Oberfläche: Formularfelder mit Modellbindung, Dialoge, Hinweise.
 import { $, esc } from '../core/util.js';
+import { S } from '../core/state.js';
 
 let toastT;
 export function toast(msg) {
@@ -25,6 +26,14 @@ export function fld(label, o, id, p, v, opt = {}) {
 }
 export const fld2 = (...f) => `<div class="fld2">${f.join('')}</div>`;
 
+/**
+ * Einklappbarer Abschnitt für alles, was selten gebraucht wird. Zu Beginn geschlossen.
+ * Der Zustand hängt am Schlüssel, nicht am Objekt: Wer „Objektgruppe“ einmal öffnet, sieht sie bei jedem Baustein.
+ */
+export const fold = (key, title, body, count = null) => `<details class="fold" data-fold="${key}"${S.open[key] ? ' open' : ''}><summary><span>${title}${count == null ? '' : `<span class="n">${count}</span>`}</span></summary><div class="fold-b">${body}</div></details>`;
+/** Abschnitt mit Beschriftung, immer sichtbar. */
+export const sect = (title, body, count = null) => `<div><h3>${title}${count == null ? '' : `<span class="n">${count}</span>`}</h3>${body}</div>`;
+
 // Listen als Text bearbeiten: eine Zeile je Eintrag
 export const pairsText = m => (m || []).map(([a, b]) => (b ? `${a}  ${b}` : a)).join('\n');
 export const linksText = m => (m || []).map(([a, b]) => `${a} | ${b}`).join('\n');
@@ -41,18 +50,18 @@ export function convert(as, v) {
 
 /**
  * Dialog mit Formular. Liefert die Feldwerte oder null bei Abbruch.
- * fields: [{name, label, value, options, rows, ph, hint}]
+ * fields: [{name, label, value, options, rows, ph, hint}], body: fertiges HTML zwischen Einleitung und Feldern, cancel: false für reine Hinweise
  */
-export function formDialog({title, intro = '', fields = [], ok = 'Übernehmen', alt = '', danger = false}) {
+export function formDialog({title, intro = '', body = '', fields = [], ok = 'Übernehmen', alt = '', danger = false, cancel = true}) {
   const d = document.createElement('dialog');
   d.className = 'dlg';
-  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${intro ? `<p>${intro}</p>` : ''}${fields.map((f, i) => {
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${intro ? `<p>${intro}</p>` : ''}${body}${fields.map((f, i) => {
     const id = 'dlg-' + i, val = f.value == null ? '' : f.value;
     const input = f.options ? `<select id="${id}" name="${f.name}">${f.options.map(([x, l]) => `<option value="${esc(x)}"${String(x) === String(val) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
       : f.rows ? `<textarea id="${id}" name="${f.name}" rows="${f.rows}" placeholder="${esc(f.ph || '')}">${esc(val)}</textarea>`
       : `<input id="${id}" name="${f.name}" value="${esc(val)}" placeholder="${esc(f.ph || '')}" autocomplete="off">`;
     return `<div class="fld"><label for="${id}">${esc(f.label)}</label>${input}${f.hint ? `<span class="hint">${f.hint}</span>` : ''}</div>`;
-  }).join('')}<div class="dlg-b"><button class="btn" value="cancel" formnovalidate>Abbrechen</button>${alt ? `<button class="btn" value="alt" formnovalidate>${esc(alt)}</button>` : ''}<button class="btn pri${danger ? ' danger' : ''}" value="ok">${esc(ok)}</button></div></form>`;
+  }).join('')}<div class="dlg-b">${cancel ? '<button class="btn" value="cancel" formnovalidate>Abbrechen</button>' : ''}${alt ? `<button class="btn" value="alt" formnovalidate>${esc(alt)}</button>` : ''}<button class="btn pri${danger ? ' danger' : ''}" value="ok">${esc(ok)}</button></div></form>`;
   document.body.appendChild(d);
   d.showModal();
   const first = d.querySelector('input,select,textarea');

@@ -36,6 +36,8 @@ src/core/              Fachlogik, läuft ohne DOM und ist getestet
   actions.js           alle Änderungen am Modell, Rückgängig, ungespeicherte Änderungen
   exporters.js         CSV, Markdown, ArchiMate-XML
   mcp.js               MCP-Schnittstelle: Werkzeuge für KI-Agenten und die Antworten auf JSON-RPC-Nachrichten
+  confluence.js        Confluence-Export: Seitenbaum im Speicherformat, Paket mit Inhaltsverzeichnis
+  zip.js               ZIP-Archiv ohne Kompression
 src/views/             je Ansicht ein Modul, dazu ui.js (Dialoge, Menüs, Formularfelder) und image.js (SVG, PNG)
 src/platform/io.js     Dateizugriff: im Browser über dessen Dialoge, in der Desktop-App über window.desktop
 src/styles/            app.css (Grundgestaltung), editor.css (Formulare, Dialoge, Druck)
@@ -43,7 +45,7 @@ src/data/sample.json   das eingebaute Beispiel „Kundenportal“
 electron/main.cjs      Hauptprozess: Fenster, Menü, Dateidialoge, Protokoll app://, MCP-Server (HTTP auf 127.0.0.1)
 electron/preload.cjs   die Brücke window.desktop
 skills/                der Skill „architekturdokumentation“, den der MCP-Server mitliefert
-scripts/               Entwicklungsstart, Symbol, Beispieldatei, Release
+scripts/               Entwicklungsstart, Symbol, Beispieldatei, Release, Hochladeskript für Confluence
 tests/                 vitest
 docs/adr/              Architekturentscheidungen
 docs/dateiformat.md    Aufbau der Projektdatei
@@ -66,7 +68,7 @@ mockup/                der ursprüngliche Prototyp als Gestaltungsreferenz, nich
 4. **`src/core/` bleibt ohne DOM.** Die Tests laufen in Node. Neue Fachlogik gehört dorthin und bekommt einen Test in `tests/`.
 5. **Der Name steht an vier Stellen:** `src/core/brand.js`, `package.json`, `electron/main.cjs` und im Seitentitel von `index.html`. `tests/brand.test.js` prüft, dass sie übereinstimmen. Im übrigen Code `BRAND` verwenden.
 6. **Das Dateiformat ist ein Versprechen.** Neue Felder brauchen einen Vorgabewert in `normalize()`. Eine Änderung, die alte Dateien anders liest, hebt `VERSION`, bekommt eine Umwandlung in `normalize()`, einen Test, einen Eintrag in `docs/dateiformat.md` und ein ADR.
-7. **Kein Netzwerk nach außen.** Keine Telemetrie, keine nachgeladenen Schriften oder Skripte. Die Content-Security-Policy in `index.html` bleibt bei `'self'`. Die einzige offene Tür ist der MCP-Server: nur `127.0.0.1`, nur mit Zugangsschlüssel, siehe [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
+7. **Kein Netzwerk nach außen.** Keine Telemetrie, keine nachgeladenen Schriften oder Skripte. Die Content-Security-Policy in `index.html` bleibt bei `'self'`. Nach Confluence lädt deshalb nicht die App, sondern `scripts/confluence-upload.mjs`, das jedem Confluence-Paket beiliegt, siehe [ADR 0011](docs/adr/0011-confluence-export-als-paket.md). Die einzige offene Tür ist der MCP-Server: nur `127.0.0.1`, nur mit Zugangsschlüssel, siehe [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
 8. **Die Desktop-Hülle bleibt eng.** Kein Node in der Oberfläche. Jeder neue Kanal in `electron/main.cjs` prüft `trusted(e)` und seine Argumente. Geschrieben wird nur in Pfade, die in einem Dialog gewählt wurden (`approved`). Siehe [ADR 0006](docs/adr/0006-sicherheitsmodell-der-desktop-app.md).
 9. **`mockup/` nicht anfassen.** Es ist die Gestaltungsreferenz.
 10. **MCP-Werkzeuge stehen in `src/core/mcp.js`.** Sie prüfen ihre Eingaben, ändern das Modell nur über `actions.js` in `act.batch()` und lesen oder schreiben keine Dateien: Pfade bestätigt der Mensch in einem Dialog. Wer ein Werkzeug ändert, hält `skills/architekturdokumentation/SKILL.md` und `tests/mcp.test.js` mit.

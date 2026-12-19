@@ -133,25 +133,23 @@ export function renderScen() {
   $('#scen').innerHTML = '<span class="eyebrow">Szenario</span>' + b('all', 'Alle') + M.scenarios.map(s => b(s.id, s.label)).join('') + b('open', 'Offene Freigaben');
 }
 export function renderTools() {
-  const tl = (k, icon, label, key) => `<button class="tl" data-tool="${k}" aria-pressed="${S.tool === k}" title="${label} (${key})">${ico(icon)}<span class="tx">${label}</span><kbd>${key}</kbd></button>`;
+  const tl = (k, icon, label, key) => `<button class="tl" data-tool="${k}" aria-pressed="${S.tool === k}" title="${label} (${key})" aria-label="${label}">${ico(icon)}</button>`;
   $('#tools').innerHTML = tl('select', 'cursor', 'Auswahl', 'V') + tl('hand', 'hand', 'Verschieben', 'H') + tl('connect', 'link', 'Verbinden', 'C')
-    + '<span class="sep"></span><button class="tl" data-zoom="-" aria-label="Verkleinern">−</button><span class="zoomv" id="zoomv"></span><button class="tl" data-zoom="+" aria-label="Vergrößern">+</button>'
-    + `<button class="tl" data-zoom="fit" title="Alles einpassen" aria-label="Alles einpassen">${ico('fit')}</button>`;
+    + '<span class="sep"></span><button class="tl" data-zoom="-" title="Verkleinern" aria-label="Verkleinern">−</button><span class="zoomv" id="zoomv"></span><button class="tl" data-zoom="+" title="Vergrößern" aria-label="Vergrößern">+</button>'
+    + `<button class="tl" data-zoom="fit" title="Alles einpassen" aria-label="Alles einpassen">${ico('fit')}</button><span class="sep"></span><button class="tl" data-cmd="help" title="Bedienung" aria-label="Bedienung">?</button>`;
   cv.classList.toggle('tool-hand', S.tool === 'hand'); cv.classList.toggle('tool-connect', S.tool === 'connect');
   applyCam();
 }
 const stencilItems = () => (S.set === 'struct' ? STRUCT : SETS[S.set].items);
 export function renderPalette() {
-  $('#sets').innerHTML = [['struct', 'Struktur'], ...Object.entries(SETS).map(([k, v]) => [k, v.label])].map(([k, l]) => `<button class="set" data-set="${k}" aria-pressed="${S.set === k}">${l}</button>`).join('');
+  $('#sets').innerHTML = [['struct', 'Struktur'], ...Object.entries(SETS).map(([k, v]) => [k, v.label])].map(([k, l]) => `<option value="${k}"${S.set === k ? ' selected' : ''}>${l}</option>`).join('');
+  // Ein Satz für die Bedienung als Tooltip statt als stehender Hinweis
+  const tip = S.set === 'struct' ? 'Auf die Zeichenfläche ziehen. Eine Firewall zwischen zwei Zonen verbindet sie.' : 'Auf die Zeichenfläche ziehen oder anklicken. Die Zone ergibt sich aus der Ablageposition.';
   $('#stencils').innerHTML = S.set === 'struct'
-    ? STRUCT.map((it, i) => `<button class="st" data-st="${i}" style="--cc:var(--${it.k === 'fw' ? 'fw-ic' : it.prov ? 'p-' + it.prov : 'ink-2'})"><i>${ico(it.icon)}</i><span>${esc(it.label)}</span></button>`).join('')
-    : SETS[S.set].items.map((it, i) => `<button class="st" data-st="${i}" style="--cc:var(--c-${TYPES[it[0]].cat})"><i>${ico(TYPES[it[0]].icon)}</i><span>${esc(it[1])}</span></button>`).join('');
-  $('#st-hint').textContent = S.set === 'struct'
-    ? 'Zone, Teilnetz, Cluster oder Firewall auf die Zeichenfläche ziehen. Eine Firewall zwischen zwei Zonen verbindet sie.'
-    : 'Baustein auf die Zeichenfläche ziehen oder anklicken. Die Zone wird aus der Ablageposition erkannt.';
-  const n = f => M.areas.filter(f).length;
-  const L = [['zones', 'Zonen und Netze', n(a => a.kind === 'zone' || a.kind === 'subzone')], ['plat', 'Cluster und Namespaces', n(a => a.kind === 'cluster' || a.kind === 'ns')], ['fws', 'Firewalls', M.fws.length], ['nodes', 'Komponenten', M.nodes.length], ['conns', 'Verbindungen', M.conns.length], ['labels', 'Protokoll und Port', '']];
-  $('#layers').innerHTML = L.map(([k, l, c]) => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${l}</span><span class="n">${c}</span></button>`).join('');
+    ? STRUCT.map((it, i) => `<button class="st" data-st="${i}" title="${tip}" style="--cc:var(--${it.k === 'fw' ? 'fw-ic' : it.prov ? 'p-' + it.prov : 'ink-2'})"><i>${ico(it.icon)}</i><span>${esc(it.label)}</span></button>`).join('')
+    : SETS[S.set].items.map((it, i) => `<button class="st" data-st="${i}" title="${tip}" style="--cc:var(--c-${TYPES[it[0]].cat})"><i>${ico(TYPES[it[0]].icon)}</i><span>${esc(it[1])}</span></button>`).join('');
+  const L = [['zones', 'Zonen und Netze'], ['plat', 'Cluster und Namespaces'], ['fws', 'Firewalls'], ['nodes', 'Komponenten'], ['conns', 'Verbindungen'], ['labels', 'Protokoll und Port']];
+  $('#layers').innerHTML = L.map(([k, l]) => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${l}</span></button>`).join('');
 }
 function addStencil(it, x, y) {
   if (S.set !== 'struct') act.addNode(it, x, y);
@@ -304,8 +302,8 @@ export function initCanvas() {
     if ((b = q('[data-scen]'))) { S.scen = b.dataset.scen; select(null); }
     else if ((b = q('[data-tool]'))) { S.tool = b.dataset.tool; renderTools(); }
     else if ((b = q('[data-zoom]'))) { const r = cv.getBoundingClientRect(), z = b.dataset.zoom; if (z === 'fit') fit(); else zoomAt(r.left + r.width / 2, r.top + r.height / 2, z === '+' ? 1.25 : .8); }
-    else if ((b = q('[data-set]'))) { S.set = b.dataset.set; renderPalette(); }
     else if ((b = q('[data-layer]'))) { const k = b.dataset.layer; S.layers[k] = !S.layers[k]; renderPalette(); renderCanvas(); }
   });
+  $('#sets').addEventListener('change', e => { S.set = e.target.value; renderPalette(); });
   renderTools();
 }

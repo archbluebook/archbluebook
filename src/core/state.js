@@ -13,7 +13,8 @@ export const S = {
   view: 'canvas', sel: null, cam: {x: 0, y: 0, k: 1}, fitted: false, tool: 'select',
   layers: {zones: true, plat: true, nodes: true, fws: true, conns: true, labels: false},
   scen: 'all', set: 'gen', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, docSel: null, docEdit: false,
-  iso: {th: 32, ph: 38, spread: 0, zoom: 1, px: 0, py: 0, flow: true, labels: true, pick: null}
+  iso: {th: 32, ph: 38, spread: 0, zoom: 1, px: 0, py: 0, flow: true, labels: true, pick: null},
+  open: {}   // aufgeklappte Abschnitte der Seitenleisten, je Schlüssel
 };
 
 export const nd = id => M.nodes.find(n => n.id === id);
