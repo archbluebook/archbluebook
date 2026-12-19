@@ -1,7 +1,7 @@
 // Inspektor: rechte Spalte im Canvas. Zeigt und bearbeitet, was ausgewählt ist.
 import { $, esc, cut } from '../core/util.js';
 import { ico } from '../core/icons.js';
-import { TYPES, PROV, ST, RULE_STATUS, AREA_KIND, CRIT, FW_SHAPE, FW_LBL, fwLblKey, pill } from '../core/catalog.js';
+import { TYPES, PROV, ROLES, ST, RULE_STATUS, AREA_KIND, areaKindLabel, CRIT, FW_SHAPE, FW_LBL, fwLblKey, pill } from '../core/catalog.js';
 import { M, S, R, D, nd, fwBy, cn, areaBy, segName, connStatus, fwsOf, inRect } from '../core/state.js';
 import { fld, fld2, fold, sect, pairsText } from './ui.js';
 
@@ -84,8 +84,10 @@ function fwPanel(f) {
 
 function areaPanel(a) {
   const inside = M.nodes.filter(n => inRect(a, n.x, n.y)), net = a.kind === 'zone' || a.kind === 'subzone';
-  return `<div><div class="eyebrow">${AREA_KIND[a.kind]}</div><h2>${esc(a.label)}</h2></div>
+  const roles = Object.entries(ROLES).filter(([, r]) => r.kind === a.kind).map(([k, r]) => [k, `${PROV[r.prov].label}: ${r.label}`]);
+  return `<div><div class="eyebrow">${esc(areaKindLabel(a))}</div><h2>${esc(a.label)}</h2></div>
     ${fld('Name', 'area', a.id, 'label', a.label)}
+    ${roles.length ? fld('Art', 'area', a.id, 'role', a.role || '', {options: [['', AREA_KIND[a.kind]], ...roles]}) : ''}
     ${fld(net ? 'Netz, Standort' : 'Unterzeile', 'area', a.id, 'sub', a.sub, {mono: true, ph: net ? 'Region · Netz 10.0.0.0/16' : ''})}
     ${net ? fld2(fld('Anbieter', 'area', a.id, 'prov', a.prov, {options: Object.entries(PROV).map(([k, v]) => [k, v.label])}), fld('Netzsegment', 'seg', a.seg, 'name', segName(a.seg))) : ''}
     ${inside.length ? fold('area.nodes', 'Komponenten', `<div class="rows">${inside.map(n => `<button class="row" data-go="node:${n.id}">${dot('c-' + TYPES[n.type].cat)}<span class="rt"><b>${esc(n.name)}</b><small>${esc(n.tech)}</small></span></button>`).join('')}</div>`, inside.length) : ''}

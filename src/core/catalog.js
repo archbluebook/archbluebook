@@ -1,4 +1,4 @@
-// Fester Katalog: Bausteintypen, Schablonensätze, Anbieter und Statuswerte.
+// Fester Katalog: Bausteintypen, Anbieter, Flächenarten und Statuswerte. Die Schablonen der Palette stehen in palette.js.
 // Was hier steht, ist Teil des Werkzeugs. Alles Projektspezifische liegt in der Projektdatei.
 export const W = 156, H = 44;   // Kartengröße eines Bausteins im Canvas
 
@@ -15,37 +15,35 @@ export const TYPES = {
   bucket:    {label: 'Object Storage',           icon: 'bucket',    cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 22},
   idp:       {label: 'Identity Provider',        icon: 'idp',       cat: 'sec',  am: ['Application Component', 'app', 'appc'],    h: 32},
   directory: {label: 'Verzeichnisdienst',        icon: 'directory', cat: 'sec',  am: ['System Software', 'tech', 'sysw'],         h: 30},
-  queue:     {label: 'Messaging / Stream',       icon: 'queue',     cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 20},
+  queue:     {label: 'Messaging / Queue',        icon: 'queue',     cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 20},
   server:    {label: 'Anwendungssystem',         icon: 'server',    cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 42},
   analytics: {label: 'Analytics',                icon: 'analytics', cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 30},
   monitor:   {label: 'Monitoring / SIEM',        icon: 'monitor',   cat: 'sec',  am: ['Technology Service', 'tech', 'tsvc'],      h: 24},
-  saas:      {label: 'SaaS-Dienst',              icon: 'saas',      cat: 'ext',  am: ['Technology Service', 'tech', 'tsvc'],      h: 20}
+  saas:      {label: 'SaaS-Dienst',              icon: 'saas',      cat: 'ext',  am: ['Technology Service', 'tech', 'tsvc'],      h: 20},
+  vm:        {label: 'Virtuelle Maschine',       icon: 'vm',        cat: 'app',  am: ['Node', 'tech', 'node'],                    h: 38},
+  webapp:    {label: 'Web-App',                  icon: 'webapp',    cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 26},
+  function:  {label: 'Serverless-Funktion',      icon: 'function',  cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 18},
+  workflow:  {label: 'Workflow / Orchestrierung', icon: 'workflow', cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 22},
+  ai:        {label: 'KI / Machine Learning',    icon: 'ai',        cat: 'app',  am: ['Technology Service', 'tech', 'tsvc'],      h: 28},
+  registry:  {label: 'Registry / Artefakte',     icon: 'registry',  cat: 'app',  am: ['System Software', 'tech', 'sysw'],         h: 24},
+  cicd:      {label: 'CI/CD',                    icon: 'cicd',      cat: 'app',  am: ['Technology Service', 'tech', 'tsvc'],      h: 22},
+  dns:       {label: 'DNS',                      icon: 'dns',       cat: 'net',  am: ['Technology Service', 'tech', 'tsvc'],      h: 16},
+  cdn:       {label: 'CDN / Edge',               icon: 'cdn',       cat: 'net',  am: ['Technology Service', 'tech', 'tsvc'],      h: 18},
+  vpn:       {label: 'VPN / private Verbindung', icon: 'vpn',       cat: 'net',  am: ['Technology Service', 'tech', 'tsvc'],      h: 16},
+  router:    {label: 'Router / NAT / Transit',   icon: 'router',    cat: 'net',  am: ['Node', 'tech', 'node'],                    h: 22},
+  cache:     {label: 'Cache',                    icon: 'cache',     cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 24},
+  storage:   {label: 'Datei- / Blockspeicher',   icon: 'storage',   cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 22},
+  backup:    {label: 'Backup',                   icon: 'backup',    cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 22},
+  stream:    {label: 'Event-Streaming',          icon: 'stream',    cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 22},
+  events:    {label: 'Event-Bus',                icon: 'events',    cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 18},
+  dwh:       {label: 'Data Warehouse',           icon: 'dwh',       cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 38},
+  lake:      {label: 'Datenplattform / Lakehouse', icon: 'lake',    cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 40},
+  etl:       {label: 'Datenpipeline / Integration', icon: 'etl',    cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 24},
+  search:    {label: 'Suche',                    icon: 'search',    cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 26},
+  vault:     {label: 'Secrets / Schlüssel',      icon: 'vault',     cat: 'sec',  am: ['Technology Service', 'tech', 'tsvc'],      h: 26},
+  iot:       {label: 'IoT / Gerät',              icon: 'iot',       cat: 'ext',  am: ['Node', 'tech', 'node'],                    h: 16},
+  mail:      {label: 'Benachrichtigung / E-Mail', icon: 'mail',     cat: 'ext',  am: ['Technology Service', 'tech', 'tsvc'],      h: 16}
 };
-
-export const SETS = {
-  gen:   {label: 'Generisch', items: [['service', 'Container-Service', 'Deployment'], ['server', 'Anwendung', 'VM / Host'], ['lb', 'Load Balancer', 'Layer 7'], ['proxy', 'Reverse Proxy', ''], ['gateway', 'API-Gateway', ''], ['waf', 'WAF', ''], ['idp', 'Identity Provider', 'OAuth 2.0 / OIDC'], ['directory', 'Verzeichnis', 'LDAP'], ['db', 'Datenbank', ''], ['bucket', 'Object Storage', ''], ['queue', 'Queue / Stream', ''], ['analytics', 'Analytics', ''], ['monitor', 'Monitoring', ''], ['saas', 'SaaS-Dienst', ''], ['actor', 'Akteur', ''], ['partner', 'Externes System', '']]},
-  am:    {label: 'ArchiMate', items: [['server', 'Node', 'ArchiMate · Technology'], ['db', 'System Software', 'ArchiMate · Technology'], ['lb', 'Technology Service', 'ArchiMate · Technology'], ['bucket', 'Artifact', 'ArchiMate · Technology'], ['gateway', 'Technology Interface', 'ArchiMate · Technology'], ['service', 'Application Component', 'ArchiMate · Application'], ['actor', 'Business Actor', 'ArchiMate · Business'], ['saas', 'Application Service', 'ArchiMate · Application']]},
-  k8s:   {label: 'K8s / OpenShift', items: [['service', 'Deployment', 'Kubernetes'], ['service', 'StatefulSet', 'Kubernetes'], ['lb', 'Service', 'ClusterIP'], ['gateway', 'Ingress / Route', 'OpenShift Route'], ['queue', 'Operator', 'OLM'], ['bucket', 'Persistent Volume', 'CSI'], ['idp', 'OAuth-Proxy', 'Sidecar'], ['monitor', 'Prometheus', 'Monitoring-Stack']]},
-  aws:   {label: 'AWS', items: [['server', 'EC2', 'AWS EC2'], ['service', 'EKS-Workload', 'AWS EKS'], ['lb', 'ALB', 'AWS ALB'], ['gateway', 'API Gateway', 'AWS'], ['db', 'RDS', 'AWS RDS'], ['bucket', 'S3', 'AWS S3'], ['queue', 'SQS', 'AWS SQS'], ['idp', 'Cognito', 'AWS Cognito']]},
-  azure: {label: 'Azure', items: [['server', 'Virtual Machine', 'Azure VM'], ['service', 'AKS-Workload', 'Azure AKS'], ['lb', 'App Gateway', 'Azure'], ['gateway', 'API Management', 'Azure APIM'], ['db', 'SQL Database', 'Azure SQL'], ['bucket', 'Blob Storage', 'Azure Storage'], ['queue', 'Service Bus', 'Azure'], ['idp', 'Entra ID', 'OIDC']]},
-  gcp:   {label: 'GCP', items: [['server', 'Compute Engine', 'GCP GCE'], ['service', 'GKE-Workload', 'GCP GKE'], ['lb', 'Cloud Load Balancing', 'GCP'], ['gateway', 'Apigee', 'GCP'], ['db', 'Cloud SQL', 'GCP'], ['bucket', 'Cloud Storage', 'GCP GCS'], ['queue', 'Pub/Sub', 'GCP'], ['analytics', 'BigQuery', 'GCP']]}
-};
-
-// Schablonen für Struktur: Zonen, Teilnetze, Cluster und Firewalls
-export const STRUCT = [
-  {k: 'zone', prov: 'onprem', label: 'Zone On-Prem', icon: 'zone'},
-  {k: 'zone', prov: 'dmz', label: 'Zone DMZ', icon: 'zone'},
-  {k: 'zone', prov: 'inet', label: 'Zone Internet', icon: 'zone'},
-  {k: 'zone', prov: 'aws', label: 'Zone AWS', icon: 'zone'},
-  {k: 'zone', prov: 'azure', label: 'Zone Azure', icon: 'zone'},
-  {k: 'zone', prov: 'gcp', label: 'Zone GCP', icon: 'zone'},
-  {k: 'zone', prov: 'otc', label: 'Zone OTC', icon: 'zone'},
-  {k: 'zone', prov: 'other', label: 'Zone sonstige', icon: 'zone'},
-  {k: 'subzone', label: 'Teilnetz', icon: 'subzone'},
-  {k: 'cluster', label: 'Cluster', icon: 'cluster'},
-  {k: 'ns', label: 'Namespace', icon: 'ns'},
-  {k: 'fw', label: 'Firewall', icon: 'firewall'}
-];
 
 // short: Kürzel im Zonenkopf, pt: Schriftfarbe auf der Anbieterfarbe
 export const PROV = {
@@ -55,11 +53,44 @@ export const PROV = {
   otc: {label: 'Open Telekom Cloud', short: 'OTC', pt: '#FFFFFF'},
   onprem: {label: 'On-Premises / Rechenzentrum', short: 'DC', pt: '#FFFFFF'},
   dmz: {label: 'DMZ', short: 'DC', pt: '#FFFFFF'},
+  intranet: {label: 'Intranet', short: 'INT', pt: '#FFFFFF'},
   inet: {label: 'Internet / extern', short: 'EXT', pt: '#10151C'},
   other: {label: 'Sonstiges Netz', short: 'NET', pt: '#FFFFFF'}
 };
 
-export const AREA_KIND = {zone: 'Netzwerkzone', subzone: 'Teilnetz', cluster: 'Cluster', ns: 'Namespace'};
+// Arten von Flächen. Zone und Teilnetz sind Netzsegmente, Gruppe, Cluster und Namespace ordnen nur.
+export const AREA_KIND = {zone: 'Netzwerkzone', subzone: 'Teilnetz', group: 'Gruppe', cluster: 'Cluster', ns: 'Namespace'};
+
+// Rollen: wie eine Fläche bei einem Anbieter heißt. kind legt fest, wie sie sich verhält.
+// short steht als Marke im Kopf der Fläche, name ist der Vorschlag für eine neue, size ihre Größe beim Anlegen.
+// Netzsegmente sind nur die Subnetze: Dort sitzen Security Groups und Netzwerk-ACLs. VNet und VPC ordnen, wie Subscription oder Account.
+// Wer ein ganzes VNet als Netzgrenze führen will, zeichnet es als Zone.
+export const ROLES = {
+  'az-sub':      {kind: 'group',   prov: 'azure', label: 'Subscription',               short: 'SUBSCRIPTION',   name: 'sub-neu',       size: [440, 300]},
+  'az-region':   {kind: 'group',   prov: 'azure', label: 'Region',                     short: 'REGION',         name: 'West Europe',   size: [400, 270]},
+  'az-rg':       {kind: 'group',   prov: 'azure', label: 'Resource Group',             short: 'RESOURCE GROUP', name: 'rg-neu',        size: [380, 250]},
+  'az-vnet':     {kind: 'group',   prov: 'azure', label: 'Virtual Network',            short: 'VNET',           name: 'vnet-neu',      size: [340, 220]},
+  'az-subnet':   {kind: 'subzone', prov: 'azure', label: 'Subnetz',                    short: 'SUBNET',         name: 'snet-neu',      size: [260, 160]},
+  'az-aks':      {kind: 'cluster', prov: 'azure', label: 'AKS-Cluster',                short: 'AKS',            name: 'aks-neu',       size: [300, 180]},
+  'az-cae':      {kind: 'cluster', prov: 'azure', label: 'Container Apps Environment', short: 'CONTAINER APPS', name: 'cae-neu',       size: [300, 180]},
+  'aws-account': {kind: 'group',   prov: 'aws',   label: 'Account',                    short: 'ACCOUNT',        name: 'account-neu',   size: [440, 300]},
+  'aws-region':  {kind: 'group',   prov: 'aws',   label: 'Region',                     short: 'REGION',         name: 'eu-central-1',  size: [400, 270]},
+  'aws-az':      {kind: 'group',   prov: 'aws',   label: 'Availability Zone',          short: 'AZ',             name: 'eu-central-1a', size: [340, 230]},
+  'aws-vpc':     {kind: 'group',   prov: 'aws',   label: 'VPC',                        short: 'VPC',            name: 'vpc-neu',       size: [340, 220]},
+  'aws-subnet':  {kind: 'subzone', prov: 'aws',   label: 'Subnet',                     short: 'SUBNET',         name: 'subnet-neu',    size: [260, 160]},
+  'aws-eks':     {kind: 'cluster', prov: 'aws',   label: 'EKS-Cluster',                short: 'EKS',            name: 'eks-neu',       size: [300, 180]},
+  'aws-ecs':     {kind: 'cluster', prov: 'aws',   label: 'ECS-Cluster',                short: 'ECS',            name: 'ecs-neu',       size: [300, 180]},
+  'gcp-folder':  {kind: 'group',   prov: 'gcp',   label: 'Ordner',                     short: 'ORDNER',         name: 'ordner-neu',    size: [460, 320]},
+  'gcp-project': {kind: 'group',   prov: 'gcp',   label: 'Projekt',                    short: 'PROJEKT',        name: 'projekt-neu',   size: [440, 300]},
+  'gcp-region':  {kind: 'group',   prov: 'gcp',   label: 'Region',                     short: 'REGION',         name: 'europe-west3',  size: [400, 270]},
+  'gcp-vpc':     {kind: 'group',   prov: 'gcp',   label: 'VPC-Netzwerk',               short: 'VPC',            name: 'vpc-neu',       size: [340, 220]},
+  'gcp-subnet':  {kind: 'subzone', prov: 'gcp',   label: 'Subnetz',                    short: 'SUBNET',         name: 'subnet-neu',    size: [260, 160]},
+  'gcp-gke':     {kind: 'cluster', prov: 'gcp',   label: 'GKE-Cluster',                short: 'GKE',            name: 'gke-neu',       size: [300, 180]}
+};
+/** Rolle einer Fläche, wenn sie eine trägt, die zu ihrer Art passt. */
+export const roleOf = a => (ROLES[a.role] && ROLES[a.role].kind === a.kind ? ROLES[a.role] : null);
+/** Wie die Fläche heißt: „Resource Group“, sonst die Art, etwa „Teilnetz“. */
+export const areaKindLabel = a => (roleOf(a) || {}).label || AREA_KIND[a.kind];
 export const CRIT = ['hoch', 'mittel', 'niedrig'];
 export const SLO = {hoch: '99,9 %, Bereitschaft rund um die Uhr', mittel: '99,5 %, Betrieb zu Geschäftszeiten', niedrig: '99,0 %, bestmöglicher Betrieb'};
 

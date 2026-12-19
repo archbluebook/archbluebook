@@ -1,8 +1,9 @@
 // Canvas: Zeichenfläche mit Zonen, Bausteinen, Firewalls und Verbindungen. Zeichnen und Bedienung.
 import { $, $$, esc, cut, clamp, f1, snap } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
-import { TYPES, SETS, STRUCT, PROV, ST, W, H } from '../core/catalog.js';
-import { M, S, R, D, nd, fwBy, cn, areaBy, isSel, select, recompute, connStatus, bounds, fwsOf, segName } from '../core/state.js';
+import { TYPES, PROV, ST, W, H, roleOf } from '../core/catalog.js';
+import { SETS, setGroups, stencil, stencilLabel, stencilLook, searchStencils } from '../core/palette.js';
+import { M, S, R, D, nd, fwBy, cn, areaBy, isSel, select, recompute, connStatus, bounds, fwsOf, segName, stacked } from '../core/state.js';
 import { pointAt, quietSpot, worst } from '../core/routing.js';
 import * as act from '../core/actions.js';
 import { renderInsp } from './inspector.js';
@@ -26,7 +27,16 @@ function hlSets() {
   }
   return {active, conns, nodes, fws};
 }
-const areaStyle = a => `style="--pc:var(--p-${a.prov || 'onprem'});--pt:${(PROV[a.prov] || {}).pt || '#fff'}"`;
+// Farbe einer Fläche: der Anbieter der Zone, sonst der Anbieter ihrer Rolle (Resource Group -> Azure)
+const provOf = a => a.prov || (roleOf(a) || {}).prov || 'onprem';
+const areaStyle = a => `style="--pc:var(--p-${provOf(a)});--pt:${(PROV[provOf(a)] || {}).pt || '#fff'}"`;
+// Marke im Kopf einer Fläche, etwa „RESOURCE GROUP“. Liefert das SVG und die Stelle, an der der Titel beginnt.
+function badge(a, x) {
+  const ro = roleOf(a);
+  if (!ro) return ['', x];
+  const bw = ro.short.length * 6.6 + 12;
+  return [`<rect class="ar-badge" x="${x}" y="${a.y + 8}" width="${f1(bw)}" height="17" rx="4"/><text class="ar-badge-t" x="${f1(x + bw / 2)}" y="${a.y + 20}">${ro.short}</text>`, x + bw + 8];
+}
 function areaBox(a) {
   const r = a.kind === 'zone' ? 14 : a.kind === 'ns' ? 8 : 11;
   return `<g class="ar ar-${a.kind} p-${a.prov || 'x'}${isSel('area', a.id) ? ' sel' : ''}" data-area="${a.id}" ${areaStyle(a)}><rect class="ar-box" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="${r}"/><rect class="ar-grip" data-grip="${a.id}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.kind === 'ns' ? 22 : 32}" rx="${r}"/></g>`;
@@ -37,8 +47,10 @@ function areaLabel(a) {
     const sub = a.inline ? `<text class="ar-sub" x="${tx + title.length * 8.7 + 12}" y="${a.y + 24}">${esc(a.sub)}</text>` : `<text class="ar-sub" x="${a.x + 13}" y="${a.y + 42}">${esc(a.sub)}</text>`;
     return `<g class="al al-zone" ${areaStyle(a)}><rect class="ar-badge" x="${a.x + 12}" y="${a.y + 11}" width="${bw}" height="17" rx="4"/><text class="ar-badge-t" x="${a.x + 12 + bw / 2}" y="${a.y + 23}">${P.short}</text><text class="ar-title" x="${tx}" y="${a.y + 24.5}">${esc(title)}</text>${sub}</g>`;
   }
-  if (a.kind === 'cluster') return `<g class="al al-cluster"><g class="ar-cicon" transform="translate(${a.x + 10},${a.y + 7}) scale(.78)">${IC.cluster}</g><text class="ar-ctitle" x="${a.x + 34}" y="${a.y + 20.5}">${esc(a.label)}</text><text class="ar-sub" x="${a.x + a.w - 10}" y="${a.y + 20.5}" text-anchor="end">${esc(a.sub)}</text></g>`;
-  if (a.kind === 'subzone') return `<g class="al al-subzone"><text class="ar-title" style="font-size:11.5px" x="${a.x + 12}" y="${a.y + 21}">${esc(a.label.toUpperCase())}</text><text class="ar-sub" x="${a.x + a.w - 10}" y="${a.y + 20.5}" text-anchor="end">${esc(a.sub)}</text></g>`;
+  const sub = `<text class="ar-sub" x="${a.x + a.w - 10}" y="${a.y + 20.5}" text-anchor="end">${esc(a.sub)}</text>`;
+  if (a.kind === 'cluster') { const [b, tx] = badge(a, a.x + 34); return `<g class="al al-cluster" ${areaStyle(a)}><g class="ar-cicon" transform="translate(${a.x + 10},${a.y + 7}) scale(.78)">${IC.cluster}</g>${b}<text class="ar-ctitle" x="${f1(tx)}" y="${a.y + 20.5}">${esc(a.label)}</text>${sub}</g>`; }
+  if (a.kind === 'subzone') { const [b, tx] = badge(a, a.x + 10); return `<g class="al al-subzone" ${areaStyle(a)}>${b}<text class="ar-title" style="font-size:11.5px" x="${f1(b ? tx : a.x + 12)}" y="${a.y + 21}">${esc(a.label.toUpperCase())}</text>${sub}</g>`; }
+  if (a.kind === 'group') { const [b, tx] = badge(a, a.x + 10); return `<g class="al al-group" ${areaStyle(a)}>${b}<text class="ar-ctitle" x="${f1(b ? tx : a.x + 12)}" y="${a.y + 20.5}">${esc(a.label)}</text>${sub}</g>`; }
   return `<g class="al al-ns"><text class="ar-ns-t" x="${a.x + 8}" y="${a.y + 15}">${esc(a.label)}</text></g>`;
 }
 function nodeSVG(n, rel) {
@@ -50,14 +62,26 @@ function fwSVG(f, rel) {
   const lw = f.name.length * 6.1 + 12, [lx, ly, an] = f.lbl, rx = an === 'e' ? lx - lw : an === 'm' ? lx - lw / 2 : lx;
   return `<g class="fw${isSel('fw', f.id) ? ' sel' : ''}${rel ? ' rel' : ''}" data-fw="${f.id}" transform="translate(${f.x},${f.y})"><rect class="fw-box" x="-20" y="-20" width="40" height="40" rx="8"/><g class="fw-icon" transform="translate(-12,-12)">${IC.firewall}</g>${w !== 'ok' ? `<circle class="fw-dot" cx="18" cy="-18" r="5.5" fill="var(--${ST[w].c})"/>` : ''}<g class="fw-lbl"><rect x="${rx}" y="${ly - 9}" width="${lw}" height="18" rx="5"/><text x="${rx + 6}" y="${ly + 3.5}">${esc(f.name)}</text></g></g>`;
 }
-// Legende als eine Zeile unter der Zeichnung, damit sie auch im Export steht
+// Legende als eine Zeile unter der Zeichnung, damit sie auch im Export steht.
+// Sie erklärt Linien und das Firewall-Zeichen: Solange es weder Verbindungen noch Firewalls gibt, fehlt sie,
+// und sie nennt nur, was in der Zeichnung vorkommt.
+const LEGEND = [['st-ok', 'Freigabe umgesetzt', ['ok']], ['st-pending', 'beantragt', ['pending']], ['st-missing', 'Ticket fehlt', ['missing', 'undoc']], ['st-expired', 'abgelaufen', ['expired']],
+  ['st-nopath', 'kein Übergang', ['nopath']], ['st-intra', 'zonenintern', ['intra']]];
+const LEGEND_GAP = 64;   // Abstand zur Zeichnung
+function legendRows() {
+  const seen = new Set(M.conns.map(connStatus));
+  return LEGEND.filter(l => l[2].some(s => seen.has(s)));
+}
+/** Platz, den die Legende unter der Zeichnung braucht. 0, wenn es keine gibt. */
+export const legendSpace = () => (legendRows().length || M.fws.length ? LEGEND_GAP + 20 : 0);
 function legendSVG() {
+  const rows = legendRows();
+  if (!rows.length && !M.fws.length) return '';
   const b = bounds();
   let x = 78, h = '';
-  const row = (cls, label) => { h += `<g class="${cls}"><path class="ed-line" d="M${x},0H${x + 30}"/></g><text class="lg-l" x="${x + 38}" y="4">${label}</text>`; x += 52 + label.length * 5.9; };
-  row('st-ok', 'Freigabe umgesetzt'); row('st-pending', 'beantragt'); row('st-missing', 'Ticket fehlt'); row('st-intra', 'zonenintern');
-  h += `<rect class="fw-box" x="${x}" y="-8" width="16" height="16" rx="4"/><text class="lg-l" x="${x + 24}" y="4">Firewall, Security Group</text>`;
-  return `<g class="legend" transform="translate(${b.x + 4},${b.y + b.h + 30})"><text class="lg-t" y="4">LEGENDE</text>${h}</g>`;
+  for (const [cls, label] of rows) { h += `<g class="${cls}"><path class="ed-line" d="M${x},0H${x + 30}"/></g><text class="lg-l" x="${x + 38}" y="4">${label}</text>`; x += 52 + label.length * 5.9; }
+  if (M.fws.length) h += `<rect class="fw-box" x="${x}" y="-8" width="16" height="16" rx="4"/><text class="lg-l" x="${x + 24}" y="4">Firewall, Security Group</text>`;
+  return `<g class="legend" transform="translate(${b.x + 4},${b.y + b.h + LEGEND_GAP})"><text class="lg-t" y="4">LEGENDE</text>${h}</g>`;
 }
 function handles(a) {
   const s = clamp(9 / S.cam.k, 5, 30), mx = a.x + a.w / 2, my = a.y + a.h / 2, x1 = a.x + a.w, y1 = a.y + a.h;
@@ -70,8 +94,9 @@ export function renderCanvas() {
   world.classList.toggle('has-sel', active);
   const empty = !M.areas.length && !M.nodes.length && !M.fws.length;
   $('#cv-empty').hidden = !empty;
-  $('#g-areas').innerHTML = M.areas.map(areaBox).join('') + (empty ? '' : legendSVG());
-  $('#g-alabels').innerHTML = M.areas.map(areaLabel).join('');
+  const areas = stacked();
+  $('#g-areas').innerHTML = areas.map(areaBox).join('') + legendSVG();
+  $('#g-alabels').innerHTML = areas.map(areaLabel).join('');
   let top = '', back = '', front = '', i = 0;
   for (const c of M.conns) {
     const r = R.get(c.id);
@@ -113,7 +138,7 @@ function applyCam() {
 export function fit() {
   const r = cv.getBoundingClientRect();
   if (!r.width) return;
-  const b = bounds(10), bw = b.w, bh = b.h + 44, padT = 52, padB = 58, pad = 18;
+  const b = bounds(10), bw = b.w, bh = b.h + legendSpace(), padT = 52, padB = 58, pad = 18;
   const k = clamp(Math.min((r.width - 2 * pad) / bw, (r.height - padT - padB) / bh), .15, 1.6);
   S.cam = {k, x: (r.width - bw * k) / 2 - b.x * k, y: padT + Math.min(24, (r.height - padT - padB - bh * k) / 2) - b.y * k};
   S.fitted = true;
@@ -140,21 +165,24 @@ export function renderTools() {
   cv.classList.toggle('tool-hand', S.tool === 'hand'); cv.classList.toggle('tool-connect', S.tool === 'connect');
   applyCam();
 }
-const stencilItems = () => (S.set === 'struct' ? STRUCT : SETS[S.set].items);
+// Ein Satz für die Bedienung als Tooltip statt als stehender Hinweis
+const stencilTip = it => (Array.isArray(it) ? `${it[2] || TYPES[it[0]].label}. Auf die Zeichenfläche ziehen oder anklicken.`
+  : it.k === 'fw' ? 'Zwischen zwei Zonen oder auf den Rand eines Teilnetzes ziehen: Der Übergang entsteht mit.'
+  : it.k === 'zone' || it.k === 'subzone' ? 'Auf die Zeichenfläche ziehen. Ein eigenes Netzsegment: Verbindungen hinein und hinaus brauchen einen Übergang.'
+  : 'Auf die Zeichenfläche ziehen. Ordnet nur, ohne eigenes Netzsegment.');
 export function renderPalette() {
-  $('#sets').innerHTML = [['struct', 'Struktur'], ...Object.entries(SETS).map(([k, v]) => [k, v.label])].map(([k, l]) => `<option value="${k}"${S.set === k ? ' selected' : ''}>${l}</option>`).join('');
-  // Ein Satz für die Bedienung als Tooltip statt als stehender Hinweis
-  const tip = S.set === 'struct' ? 'Auf die Zeichenfläche ziehen. Eine Firewall zwischen zwei Zonen verbindet sie.' : 'Auf die Zeichenfläche ziehen oder anklicken. Die Zone ergibt sich aus der Ablageposition.';
-  $('#stencils').innerHTML = S.set === 'struct'
-    ? STRUCT.map((it, i) => `<button class="st" data-st="${i}" title="${tip}" style="--cc:var(--${it.k === 'fw' ? 'fw-ic' : it.prov ? 'p-' + it.prov : 'ink-2'})"><i>${ico(it.icon)}</i><span>${esc(it.label)}</span></button>`).join('')
-    : SETS[S.set].items.map((it, i) => `<button class="st" data-st="${i}" title="${tip}" style="--cc:var(--c-${TYPES[it[0]].cat})"><i>${ico(TYPES[it[0]].icon)}</i><span>${esc(it[1])}</span></button>`).join('');
-  const L = [['zones', 'Zonen und Netze'], ['plat', 'Cluster und Namespaces'], ['fws', 'Firewalls'], ['nodes', 'Komponenten'], ['conns', 'Verbindungen'], ['labels', 'Protokoll und Port']];
+  $('#sets').innerHTML = Object.entries(SETS).map(([k, v]) => `<option value="${k}"${S.set === k ? ' selected' : ''}>${v.label}</option>`).join('');
+  const q = S.stq.trim(), groups = q ? searchStencils(q) : setGroups(S.set);
+  $('#stencils').innerHTML = groups.map(([label, items]) => `<div class="st-g">${esc(label)}</div>` + items.map(([ref, it]) => { const [icon, color] = stencilLook(it);
+    return `<button class="st" data-st="${ref}" title="${esc(stencilTip(it))}" style="--cc:var(--${color})"><i>${ico(icon)}</i><span>${esc(stencilLabel(it))}</span></button>`; }).join('')).join('')
+    || '<span class="hint">Nichts gefunden.</span>';
+  const L = [['zones', 'Zonen und Netze'], ['plat', 'Gruppen und Cluster'], ['fws', 'Firewalls'], ['nodes', 'Komponenten'], ['conns', 'Verbindungen'], ['labels', 'Protokoll und Port']];
   $('#layers').innerHTML = L.map(([k, l]) => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${l}</span></button>`).join('');
 }
 function addStencil(it, x, y) {
-  if (S.set !== 'struct') act.addNode(it, x, y);
-  else if (it.k === 'fw') act.addFw(x, y);
-  else act.addArea(it.k, it.prov, x, y);
+  if (Array.isArray(it)) act.addNode(it, x, y);
+  else if (it.k === 'fw') act.addFw(x, y, it);
+  else act.addArea(it.k, it.prov, x, y, it.role);
 }
 
 /** Zeichnet die ganze Canvas-Ansicht. */
@@ -256,8 +284,8 @@ export function initCanvas() {
   let pd = null;
   $('#stencils').addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-st]'); if (!b) return;
-    const it = stencilItems()[+b.dataset.st];
-    pd = {it, label: Array.isArray(it) ? it[1] : it.label, sx: e.clientX, sy: e.clientY, ghost: null};
+    const it = stencil(b.dataset.st); if (!it) return;
+    pd = {it, label: stencilLabel(it), sx: e.clientX, sy: e.clientY, ghost: null};
     e.preventDefault();
   });
   window.addEventListener('pointermove', e => {
@@ -304,6 +332,7 @@ export function initCanvas() {
     else if ((b = q('[data-zoom]'))) { const r = cv.getBoundingClientRect(), z = b.dataset.zoom; if (z === 'fit') fit(); else zoomAt(r.left + r.width / 2, r.top + r.height / 2, z === '+' ? 1.25 : .8); }
     else if ((b = q('[data-layer]'))) { const k = b.dataset.layer; S.layers[k] = !S.layers[k]; renderPalette(); renderCanvas(); }
   });
-  $('#sets').addEventListener('change', e => { S.set = e.target.value; renderPalette(); });
+  $('#sets').addEventListener('change', e => { S.set = e.target.value; S.stq = ''; $('#st-q').value = ''; renderPalette(); });
+  $('#st-q').addEventListener('input', e => { S.stq = e.target.value; renderPalette(); });
   renderTools();
 }
