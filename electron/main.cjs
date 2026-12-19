@@ -199,7 +199,7 @@ ipcMain.on('app:close-now', e => { if (trusted(e)) { closing = true; win.close()
 ipcMain.on('app:close-cancelled', e => { if (trusted(e)) quitAfterClose = false; });
 
 /* ---------- MCP-Server ---------- */
-// Ein KI-Werkzeug auf demselben Rechner bearbeitet darüber das offene Projekt (ADR 0011). Der Server lauscht nur auf 127.0.0.1,
+// Ein KI-Werkzeug auf demselben Rechner bearbeitet darüber das offene Projekt (ADR 0012). Der Server lauscht nur auf 127.0.0.1,
 // verlangt einen Zugangsschlüssel und reicht jede Nachricht an die Oberfläche weiter: Dort liegen die Werkzeuge (src/core/mcp.js).
 const MCP_PORT = 47821;              // fest, damit die Einrichtung im KI-Werkzeug einen Neustart übersteht
 const MCP_MAX = 4 * 1024 * 1024;

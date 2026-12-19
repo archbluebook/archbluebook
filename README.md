@@ -93,7 +93,7 @@ Wie es dabei vorgeht, steht im Skill [architekturdokumentation](skills/architekt
 | `get_image`, `export` | Ansicht als PNG, Exporte als Text |
 | `new_project`, `open_project`, `save_project` | Projektdatei, mit Rückfrage in der App |
 
-Warum der Server so gebaut ist und was er absichert, steht in [ADR 0011](docs/adr/0011-mcp-server-in-der-desktop-app.md).
+Warum der Server so gebaut ist und was er absichert, steht in [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
 
 ## Grenzen
 

@@ -12,7 +12,7 @@ Bitte nicht als öffentliches Issue. Nutze im Repository unter „Security“ di
 - Der MCP-Server der Desktop-App lauscht nur auf `127.0.0.1`, verlangt einen Zugangsschlüssel und weist Anfragen aus Webseiten ab. Dateien öffnet und speichert er nur, nachdem der Mensch in der App zugestimmt hat.
 - Links aus einer Projektdatei öffnen sich im Browser des Systems, und nur wenn sie mit `http://` oder `https://` beginnen.
 
-Die Gründe stehen in [docs/adr/0006-sicherheitsmodell-der-desktop-app.md](docs/adr/0006-sicherheitsmodell-der-desktop-app.md) und [docs/adr/0011-mcp-server-in-der-desktop-app.md](docs/adr/0011-mcp-server-in-der-desktop-app.md).
+Die Gründe stehen in [docs/adr/0006-sicherheitsmodell-der-desktop-app.md](docs/adr/0006-sicherheitsmodell-der-desktop-app.md) und [docs/adr/0012-mcp-server-in-der-desktop-app.md](docs/adr/0012-mcp-server-in-der-desktop-app.md).
 
 ## Was du selbst beachten solltest
 

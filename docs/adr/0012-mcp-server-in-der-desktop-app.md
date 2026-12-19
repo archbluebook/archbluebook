@@ -1,4 +1,4 @@
-# ADR 0011: MCP-Server in der Desktop-App
+# ADR 0012: MCP-Server in der Desktop-App
 
 - Status: angenommen
 - Datum: 2026-12-19
