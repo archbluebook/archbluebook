@@ -10,7 +10,7 @@ export const EXT = BRAND.ext;
 export function emptyProject(name = 'Neues Projekt') {
   return {
     format: FORMAT, version: VERSION,
-    meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ'},
+    meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ', confluencePrefix: ''},
     segments: [],     // Netzsegmente: {id, name}. Jede Zone und jedes Teilnetz gehört zu einem Segment.
     junctions: [],    // gedachte Knoten ohne Komponenten, z. B. ein Transit-Hub: {id, name}
     areas: [],        // Flächen: Zone, Teilnetz, Cluster, Namespace

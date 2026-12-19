@@ -16,3 +16,5 @@ Die Gründe stehen in [docs/adr/0006-sicherheitsmodell-der-desktop-app.md](docs/
 ## Was du selbst beachten solltest
 
 Eine Projektdatei enthält, was du hineinschreibst: Netze, IP-Gruppen, Firewall-Regeln, Ticketnummern. Behandle sie so vertraulich wie die Systeme, die sie beschreibt. Die App legt außerdem eine Zwischenkopie des offenen Projekts im Profilordner des Benutzers ab, damit nach einem Absturz nichts verloren geht.
+
+Ein Confluence-Paket enthält dasselbe wie die Projektdatei, dazu die Projektdatei selbst als Anhang. Das beiliegende Skript schickt alles an die Adresse, die du ihm nennst, und nur dorthin. Das Token liest es aus der Umgebung oder einer verdeckten Eingabe und speichert es nicht.

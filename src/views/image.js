@@ -52,15 +52,18 @@ function finish(dst, x, y, w, h, bg, title) {
   return new XMLSerializer().serializeToString(dst);
 }
 
+/** Das Canvas als SVG-Text, auch wenn gerade eine andere Ansicht offen ist. Gezeichnet wird, was im Canvas steht. */
+export function canvasSvg(title) {
+  const src = $('#cv'), dst = inlined(src), b = bounds(24);
+  dst.querySelector('#world').removeAttribute('transform');
+  const dots = dst.querySelector('#dots'); if (dots) dots.remove();
+  return finish(dst, b.x, b.y, b.w, b.h + 44, fixColor(getComputedStyle(src).backgroundColor), title);
+}
+
 /** Die aktuelle Ansicht als SVG-Text. Liefert null, wenn die Ansicht kein Bild hat. */
 export function viewSvg(title) {
   if (S.view === 'deployment') return deploySvg();
-  if (S.view === 'canvas') {
-    const src = $('#cv'), dst = inlined(src), b = bounds(24);
-    dst.querySelector('#world').removeAttribute('transform');
-    const dots = dst.querySelector('#dots'); if (dots) dots.remove();
-    return finish(dst, b.x, b.y, b.w, b.h + 44, fixColor(getComputedStyle(src).backgroundColor), title);
-  }
+  if (S.view === 'canvas') return canvasSvg(title);
   if (S.view === 'ansicht-3d') {
     const src = $('#iso'), r = src.getBoundingClientRect();
     return finish(inlined(src), 0, 0, r.width, r.height, fixColor(getComputedStyle(src).backgroundColor), title);

@@ -1,7 +1,7 @@
 {
   "format": "archbluebook",
   "version": 1,
-  "meta": {"name":"Kundenportal","env":"Produktion","modelVersion":"1.4","ticketSystem":"ServiceNow","ticketUrl":"","ticketPrefix":"REQ"},
+  "meta": {"name":"Kundenportal","env":"Produktion","modelVersion":"1.4","ticketSystem":"ServiceNow","ticketUrl":"","ticketPrefix":"REQ","confluencePrefix":""},
   "segments": [
     {"id":"inet","name":"Internet"},
     {"id":"dmz","name":"DMZ"},

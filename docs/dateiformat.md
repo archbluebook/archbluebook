@@ -10,7 +10,7 @@ In der Datei steht nur, was ein Mensch eingegeben hat. Wege der Verbindungen, Fi
 | --- | --- |
 | `format` | immer `"archbluebook"` |
 | `version` | Formatversion, zurzeit `1`. Eine neuere Version als die App kennt, lehnt sie mit einem Hinweis ab. |
-| `meta` | `name`, `env` (Umgebung), `modelVersion`, `ticketSystem`, `ticketUrl` (mit `{id}` als Platzhalter für die Ticketnummer), `ticketPrefix` |
+| `meta` | `name`, `env` (Umgebung), `modelVersion`, `ticketSystem`, `ticketUrl` (mit `{id}` als Platzhalter für die Ticketnummer), `ticketPrefix`, `confluencePrefix` (Vorsatz der Seitentitel im Confluence-Export, leer heißt Projektname und Umgebung) |
 
 ## Listen
 

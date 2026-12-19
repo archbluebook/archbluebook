@@ -197,7 +197,7 @@ function buildMenu() {
       item('Speichern', 'save', 'CmdOrCtrl+S'), item('Speichern unter …', 'save-as', 'Shift+CmdOrCtrl+S'), sep,
       {label: 'Exportieren', submenu: [
         item('Ansicht als SVG', 'export-svg'), item('Ansicht als PNG', 'export-png'), sep,
-        item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
+        item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('Confluence-Paket …', 'export-confluence'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
       item('Drucken, PDF …', 'print', 'CmdOrCtrl+P'), sep,
       item('Projektangaben …', 'project'),
       ...(isMac ? [] : [sep, {role: 'quit', label: 'Beenden'}])]},

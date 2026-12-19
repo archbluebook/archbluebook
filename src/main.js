@@ -16,14 +16,17 @@ import { M, S, R, D, on, fwBy } from './core/state.js';
 import * as act from './core/actions.js';
 import { emptyProject, normalize, parse, serialize, EXT } from './core/project.js';
 import { rulesCsv, docsMarkdown, archimateXml } from './core/exporters.js';
+import { confluencePackage, defaultPrefix } from './core/confluence.js';
+import { zip } from './core/zip.js';
 import * as io from './platform/io.js';
 import { toast, formDialog, confirmDialog, popMenu, convert } from './views/ui.js';
-import { initCanvas, renderCanvasView, fit } from './views/canvas.js';
-import { renderDeploy } from './views/deploy.js';
+import { initCanvas, renderCanvasView, renderCanvas, fit } from './views/canvas.js';
+import { renderDeploy, deploySvg } from './views/deploy.js';
 import { initFw, renderFw } from './views/firewall.js';
 import { initDocs, renderDocs } from './views/docs.js';
 import { initIso, renderIso } from './views/iso.js';
-import { viewSvg, svgToPng } from './views/image.js';
+import { viewSvg, canvasSvg, svgToPng } from './views/image.js';
+import uploadScript from '../scripts/confluence-upload.mjs?raw';
 import sample from './data/sample.json';
 
 // Kennung (auch im Adress-Hash), Titel, Symbol, Abschnitt, Zeichenfunktion, Kurztitel für schmale Fenster
@@ -146,6 +149,34 @@ async function exportText(suffix, ext, mime, label, data) {
   const name = `${baseName()}-${suffix}.${ext}`;
   if (await io.exportFile({name, data, mime, label, ext})) toast(`Exportiert: ${name}`);
 }
+// Das Canvas für ein Dokument: hell, alle Ebenen, ohne Auswahl und Szenario. Danach steht wieder, was vorher zu sehen war.
+function overviewSvg() {
+  const el = document.documentElement, keep = {sel: S.sel, scen: S.scen, layers: {...S.layers}, theme: el.dataset.theme};
+  try {
+    Object.assign(S, {sel: null, scen: 'all'});
+    Object.assign(S.layers, {zones: true, plat: true, nodes: true, fws: true, conns: true});
+    el.dataset.theme = 'light';
+    renderCanvas();
+    return canvasSvg(M.meta.name);
+  } finally {
+    Object.assign(S, {sel: keep.sel, scen: keep.scen}); Object.assign(S.layers, keep.layers);
+    if (keep.theme) el.dataset.theme = keep.theme; else delete el.dataset.theme;
+    renderCanvas();
+  }
+}
+async function exportConfluence() {
+  const std = defaultPrefix(M);
+  const v = await formDialog({title: 'Confluence-Paket', intro: 'Ein ZIP-Archiv mit allen Seiten, den Diagrammen und einem Skript, das daraus den Seitenbaum in Confluence anlegt.', ok: 'Exportieren',
+    fields: [{name: 'prefix', label: 'Vorsatz der Seitentitel', value: M.meta.confluencePrefix || std, hint: 'Titel müssen in einem Confluence-Bereich eindeutig sein.'}]});
+  if (!v) return;
+  const prefix = v.prefix.trim() || std, stored = prefix === std ? '' : prefix;
+  if (stored !== M.meta.confluencePrefix) act.setMeta({confluencePrefix: stored});
+  const deployment = deploySvg();
+  const pack = confluencePackage(M, R, D.rules, {prefix, appVersion: __APP_VERSION__, script: uploadScript, project: serialize(M), csv: rulesCsv(M, D.rules),
+    images: {overview: M.nodes.length || M.areas.length ? await svgToPng(overviewSvg()) : null, deployment: await svgToPng(deployment), deploymentSvg: deployment}});
+  const name = `${pack.folder}.zip`;
+  if (await io.exportFile({name, data: zip(pack.files), mime: 'application/zip', label: 'ZIP-Archiv', ext: 'zip'})) toast(`Exportiert: ${name}. Das Hochladen beschreibt LIESMICH.txt im Archiv.`);
+}
 function print() {
   if (S.view === 'canvas' || S.view === 'ansicht-3d') { toast('Zum Drucken bitte die Deployment View, die Firewall-Freigaben oder die Komponenten öffnen. Canvas und 3D-Ansicht lassen sich als PNG oder SVG exportieren.'); return; }
   window.print();
@@ -166,6 +197,7 @@ const COMMANDS = {
   'export-csv': () => exportText('firewall-regeln', 'csv', 'text/csv;charset=utf-8', 'CSV-Tabelle', rulesCsv(M, D.rules)),
   'export-md': () => exportText('dokumentation', 'md', 'text/markdown;charset=utf-8', 'Markdown', docsMarkdown(M, R, D.rules)),
   'export-archimate': () => exportText('archimate', 'xml', 'application/xml', 'ArchiMate-Austauschdatei', archimateXml(M)),
+  'export-confluence': exportConfluence,
   print, theme: toggleTheme, fit: () => { if (S.view === 'canvas') fit(); },
   about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen'}),
   // nur aus der Desktop-App
@@ -183,7 +215,7 @@ function openMenu(anchor) {
     {head: 'Datei'}, {cmd: 'new', label: 'Neues Projekt …'}, {cmd: 'open', label: 'Öffnen …', key: MOD + 'O'}, {cmd: 'sample', label: 'Beispiel laden'},
     {cmd: 'save', label: 'Speichern', key: MOD + 'S'}, {cmd: 'save-as', label: 'Speichern unter …', key: (io.isMac ? '⇧⌘' : 'Strg+Umschalt+') + 'S'}, '-',
     {head: 'Exportieren'}, {cmd: 'export-svg', label: 'Ansicht als SVG'}, {cmd: 'export-png', label: 'Ansicht als PNG'}, {cmd: 'export-csv', label: 'Firewall-Regeln als CSV'},
-    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
+    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-confluence', label: 'Confluence-Paket …'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
     {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'about', label: `Über ${BRAND.name}`}
   ], run);
 }
@@ -298,4 +330,4 @@ function start() {
 }
 start();
 // Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
-if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, archimateXml};
+if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, archimateXml, confluencePackage, zip, overviewSvg};
