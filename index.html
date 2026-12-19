@@ -22,10 +22,7 @@
       <button class="ibtn" id="b-undo" data-cmd="undo" aria-label="Rückgängig" title="Rückgängig"></button>
       <button class="ibtn" id="b-redo" data-cmd="redo" aria-label="Wiederholen" title="Wiederholen"></button>
       <button class="ibtn" id="b-save" data-cmd="save" aria-label="Speichern" title="Speichern"></button>
-      <button class="ibtn" id="b-menu" aria-haspopup="menu" aria-label="Datei und Export" title="Datei und Export"></button>
-      <button class="ibtn" id="theme" data-cmd="theme" aria-label="Helles oder dunkles Farbschema umschalten" title="Farbschema umschalten">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
-      </button>
+      <button class="ibtn" id="b-menu" aria-haspopup="menu" aria-label="Datei, Export und Einstellungen" title="Datei, Export und Einstellungen"></button>
     </div>
   </header>
 
@@ -34,18 +31,15 @@
     <section class="view" id="v-canvas" aria-label="Canvas">
       <div class="side left">
         <div class="sec">
-          <div class="eyebrow">Bausteine</div>
-          <div class="sets" id="sets"></div>
+          <label class="eyebrow" for="sets">Bausteine</label>
+          <select class="sel" id="sets"></select>
           <div class="stencils" id="stencils"></div>
-          <div class="hint" id="st-hint"></div>
         </div>
         <div class="sec">
-          <div class="eyebrow">Ebenen</div>
-          <div id="layers"></div>
-        </div>
-        <div class="sec" style="border-bottom:0">
-          <div class="eyebrow">Bedienung</div>
-          <div class="hint">Mausrad zoomt, Ziehen auf freier Fläche verschiebt die Ansicht. Am blauen Punkt eines Bausteins ziehen, um eine Verbindung zu legen. Zonen an der Kopfzeile verschieben, an den Griffen in der Größe ändern. Pfeiltasten rücken die Auswahl, Entf löscht sie.</div>
+          <details class="fold">
+            <summary>Ebenen</summary>
+            <div class="fold-b" id="layers"></div>
+          </details>
         </div>
       </div>
       <div class="stage" id="stage">
@@ -62,7 +56,7 @@
             <g id="g-areas"></g><g id="g-edges"></g><g id="g-alabels"></g><g id="g-fws"></g><g id="g-nodes"></g><g id="g-top"></g>
           </g>
         </svg>
-        <div class="cv-empty" id="cv-empty" hidden><div><b>Leeres Projekt</b><span>Links unter „Struktur“ eine Zone auf die Zeichenfläche ziehen. Danach Bausteine hineinlegen und am blauen Punkt verbinden.</span></div></div>
+        <div class="cv-empty" id="cv-empty" hidden><div><b>Leeres Projekt</b><span>Links „Struktur“ wählen und eine Zone auf die Zeichenfläche ziehen.</span></div></div>
         <div class="float scen" id="scen"></div>
         <div class="float tools" id="tools"></div>
         <div class="float mini"><svg id="mini" aria-label="Übersichtskarte"></svg></div>
@@ -104,17 +98,16 @@
           </div>
           <label for="iso-rot"><span>Drehung</span><input type="range" id="iso-rot" min="-180" max="180" value="32"><output id="iso-rot-o" for="iso-rot"></output></label>
           <label for="iso-tilt"><span>Neigung</span><input type="range" id="iso-tilt" min="0" max="90" value="38"><output id="iso-tilt-o" for="iso-tilt"></output></label>
-          <label for="iso-spread"><span>Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
+          <label for="iso-spread" title="Hebt Plattform und Komponenten von den Netzwerkzonen ab"><span>Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
           <label for="iso-flow"><input type="checkbox" id="iso-flow" checked> Datenflüsse animieren</label>
           <label for="iso-lbl"><input type="checkbox" id="iso-lbl" checked> Beschriftung</label>
-          <div class="hint">Ziehen dreht frei um 360°. Mausrad zoomt, Umschalt + Ziehen verschiebt, Doppelklick setzt die Ansicht zurück. Der Regler Ebenen hebt Plattform und Komponenten von den Netzwerkzonen ab.</div>
         </div>
         <div class="card3" id="card3"></div>
       </aside>
       <div class="stage">
         <svg class="iso" id="iso" role="img" aria-label="3D-Ansicht der Architektur, frei drehbar, mit animierten Datenflüssen"></svg>
         <div class="float tools3" role="group" aria-label="Zoom">
-          <button class="tl" data-z3="-" aria-label="Verkleinern">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" aria-label="Vergrößern">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen"></button>
+          <button class="tl" data-z3="-" title="Verkleinern" aria-label="Verkleinern">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" title="Vergrößern" aria-label="Vergrößern">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen"></button><span class="sep"></span><button class="tl" data-cmd="help" title="Bedienung" aria-label="Bedienung">?</button>
         </div>
       </div>
     </section>

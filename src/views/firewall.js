@@ -3,7 +3,7 @@ import { $, esc, cut } from '../core/util.js';
 import { ico } from '../core/icons.js';
 import { ST, RANK, RULE_STATUS, pill } from '../core/catalog.js';
 import { M, S, R, D, nd, fwBy, cn, connStatus, ticketInfo, fwsOf, segName } from '../core/state.js';
-import { fld, fld2, pairsText } from './ui.js';
+import { fld, fld2, sect, pairsText } from './ui.js';
 import { ticketList } from './inspector.js';
 
 const grpBox = g => `<div class="grp"><h4><span>${esc(g.name)}</span><span style="color:var(--ink-2)">${g.m.length}</span></h4><ul>${g.m.map(m => `<li><span>${esc(m[0])}</span><span>${esc(m[1])}</span></li>`).join('') || '<li><span style="color:var(--ink-2)">noch keine Adressen</span></li>'}</ul></div>`;
@@ -13,8 +13,8 @@ const statePill = s => `<span class="pill ${s === 'In Genehmigung' ? 'pend' : s 
 
 function ruleDetail(r) {
   const f = fwBy(r.fw), c = r.conn ? cn(r.conn) : null, t = r.ticket ? ticketInfo(r.ticket) : null;
-  const head = `<div><div class="eyebrow">Regel ${r.id} auf ${esc(f.name)}</div><h2 class="mono" style="font-size:15px">${esc(r.name)}</h2><div style="margin-top:7px">${pill(r.status)}</div></div>`;
-  const tcard = t ? `<div class="tcard"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip">${esc(t.id)}</span><span style="font-size:11.5px;color:var(--ink-2)">${esc(t.sys)}</span></div><b>${esc(t.title)}</b><dl class="kv"><dt>Status</dt><dd>${esc(t.state)}</dd><dt>Datum</dt><dd>${esc(t.date)}</dd><dt>Antrag</dt><dd>${esc(t.by)}</dd></dl><button class="btn" data-go="ticket:${esc(t.id)}">${ico('ticket')} Ticket bearbeiten</button></div>` : `<p class="hint" style="margin:0">Für diese Regel ist kein Ticket hinterlegt.</p>`;
+  const head = `<div><div class="eyebrow">${r.conn ? 'Regel' : 'Zusatzregel'} ${r.id} · ${esc(f.name)}</div><h2 class="mono">${esc(r.name).replace(/_/g, '_<wbr>')}</h2><div class="pillrow">${pill(r.status)}</div></div>`;
+  const tcard = t ? sect('Ticket', `<div class="tcard"><span class="chip" style="align-self:flex-start">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="hint">${[t.state, t.date, t.by].filter(Boolean).map(esc).join(' · ')}</span><button class="btn" data-go="ticket:${esc(t.id)}">${ico('ticket')} Ticket bearbeiten</button></div>`) : '';
   if (!c) {   // Zusatzregel: steht nur auf der Firewall, alles frei bearbeitbar
     const x = r.extra;
     return `${ticketList()}${head}
@@ -25,45 +25,43 @@ function ruleDetail(r) {
       ${fld('Zweck, Anmerkung', 'xrule', x, 'note', r.note, {rows: 2})}
       <div><h3>Quelle</h3>${fld('Gruppenname', 'xrule', x, 'src.name', r.src.name, {mono: true})}${fld('Adressen', 'xrule', x, 'src.m', pairsText(r.src.m), {rows: 2, as: 'pairs', mono: true, ph: '10.0.0.10  host-01'})}</div>
       <div><h3>Ziel</h3>${fld('Gruppenname', 'xrule', x, 'dst.name', r.dst.name, {mono: true})}${fld('Adressen', 'xrule', x, 'dst.m', pairsText(r.dst.m), {rows: 2, as: 'pairs', mono: true, ph: '10.0.0.20  host-02'})}</div>
-      <div><h3>Ticket</h3>${tcard}</div>
-      <p class="hint" style="margin:0">Zu dieser Regel gibt es keine Verbindung im Modell. Sie steht nur auf der Firewall und ist ein Kandidat für die Bereinigung.</p>
+      ${tcard}
       <div class="btns"><button class="btn danger" data-act="xrule-del:${x}">${ico('trash')} Regel löschen</button></div>`;
   }
   // abgeleitete Regel: Quelle, Ziel und Dienst kommen aus der Verbindung. Bearbeitbar ist die Freigabe.
   const multi = fwsOf(c).length > 1, ps = multi ? `per.${r.fw}.status` : 'status', pt = multi ? `per.${r.fw}.ticket` : 'ticket';
   return `${ticketList()}${head}
     <dl class="kv"><dt>Aktion</dt><dd>${esc(r.action)}</dd><dt>Dienst</dt><dd class="mono">${esc(r.svc)} · ${esc(r.proto)}</dd><dt>Gültig</dt><dd>${esc(r.valid)}</dd>${r.note ? `<dt>Zweck</dt><dd>${esc(r.note)}</dd>` : ''}</dl>
-    <div><h3>Freigabe</h3>${fld2(fld('Status', 'conn', c.id, ps, r.status, {options: statusOpts}), fld('Ticket', 'conn', c.id, pt, r.ticket || '', {list: 'dl-tickets', ph: 'kein Ticket', mono: true, as: multi ? 'tk' : ''}))}</div>
-    <div><h3>Quelle</h3>${grpBox(r.src)}</div><div><h3>Ziel</h3>${grpBox(r.dst)}</div>
-    <div><h3>Ticket</h3>${tcard}</div>
-    <button class="btn pri" data-go="conn:${c.id}">${ico('canvas')} ${esc(nd(c.from).name)} → ${esc(nd(c.to).name)} im Canvas zeigen</button>
-    ${r.status === 'missing' ? `<button class="btn" data-act="ticket:${c.id}">${ico('ticket')} Ticket anlegen</button>` : ''}
-    <p class="hint" style="margin:0">Quelle, Ziel und Dienst folgen der Verbindung im Modell und den Objektgruppen der Komponenten.</p>`;
+    ${fld2(fld('Freigabe', 'conn', c.id, ps, r.status, {options: statusOpts}), fld('Ticket', 'conn', c.id, pt, r.ticket || '', {list: 'dl-tickets', ph: 'kein Ticket', mono: true, as: multi ? 'tk' : ''}))}
+    ${sect('Quelle', grpBox(r.src))}${sect('Ziel', grpBox(r.dst))}
+    ${tcard}
+    <div class="btns"><button class="btn" data-go="conn:${c.id}" title="${esc(nd(c.from).name)} → ${esc(nd(c.to).name)}">${ico('canvas')} Im Canvas</button>${r.status === 'missing' ? `<button class="btn" data-act="ticket:${c.id}">${ico('ticket')} Ticket anlegen</button>` : ''}</div>`;
 }
 
 function ticketDetail(id) {
   const t = M.tickets[id], info = ticketInfo(id);
-  return `<div><div class="eyebrow">Ticket</div><h2 class="mono" style="font-size:16px">${esc(id)}</h2><div style="margin-top:7px">${statePill(info.state)}</div></div>
+  return `<div><div class="eyebrow">Ticket</div><h2 class="mono">${esc(id)}</h2><div class="pillrow">${statePill(info.state)}</div></div>
     ${fld('Ticketnummer', 'ticket', id, 'id', id, {mono: true})}
     ${fld('Titel', 'ticket', id, 'title', t.title, {rows: 2})}
     ${fld2(fld('Antragsteller', 'ticket', id, 'by', t.by), fld('Datum', 'ticket', id, 'date', t.date, {ph: 'TT.MM.JJJJ'}))}
     ${fld('Bearbeitungsstand', 'ticket', id, 'state', t.state || '', {options: TSTATE.map(s => [s, s || 'automatisch aus den Regeln'])})}
     ${fld('Link', 'ticket', id, 'url', t.url || '', {ph: M.meta.ticketUrl ? 'aus den Projektangaben' : 'https://…', mono: true})}
-    ${info.url ? `<p class="hint" style="margin:0;overflow-wrap:anywhere">Adresse: ${esc(info.url)}</p>` : ''}
-    <div><h3>Verknüpfte Regeln (${info.rules.length})</h3><div class="rows">${info.rules.map(r => `<button class="row" data-go="rule:${r.id}"><span class="dot" style="background:var(--${ST[r.status].c})"></span><span class="rt"><b>${esc(r.name)}</b><small>${r.id} · ${esc(fwBy(r.fw).name)}</small></span></button>`).join('') || '<span class="hint">Mit keiner Regel verknüpft.</span>'}</div></div>
+    ${info.url ? `<p class="hint" style="overflow-wrap:anywhere">${esc(info.url)}</p>` : ''}
+    ${sect('Regeln', `<div class="rows">${info.rules.map(r => `<button class="row" data-go="rule:${r.id}"><span class="dot" style="background:var(--${ST[r.status].c})"></span><span class="rt"><b>${esc(r.name)}</b><small>${r.id} · ${esc(fwBy(r.fw).name)}</small></span></button>`).join('') || '<span class="hint">Mit keiner Regel verknüpft.</span>'}</div>`, info.rules.length || null)}
     <div class="btns"><button class="btn danger" data-act="ticket-del:${esc(id)}">${ico('trash')} Ticket löschen</button></div>`;
 }
 
 export function renderFw() {
   const of = id => (id === 'all' ? D.rules : D.rules.filter(r => r.fw === id));
-  $('#fw-list').innerHTML = [{id: 'all', name: 'Alle Freigaben', vendor: `${M.fws.length} Firewalls und Security Groups`}, ...M.fws].map(f => {
+  $('#fw-list').innerHTML = [{id: 'all', name: 'Alle Freigaben', vendor: `${M.fws.length} Firewalls`}, ...M.fws].map(f => {
     const rs = of(f.id), p = rs.filter(r => r.status === 'pending').length, m = rs.filter(r => r.status === 'missing' || r.status === 'undoc').length, x = rs.filter(r => r.status === 'expired').length;
-    return `<button class="fwi${S.fwSel === f.id ? ' on' : ''}" data-fwsel="${f.id}"><span class="fwi-n">${esc(f.name)}</span><span class="fwi-v">${esc(f.vendor)}${f.a ? ' · ' + esc(f.a) + ' ↔ ' + esc(f.b) : ''}</span><span class="fwi-c"><span>${rs.length} Regeln</span>${p ? `<span class="pill pend">${p}</span>` : ''}${m ? `<span class="pill miss">${m}</span>` : ''}${x ? `<span class="pill exp">${x}</span>` : ''}</span></button>`;
+    const tip = [p && `${p} beantragt`, m && `${m} ohne Ticket`, x && `${x} abgelaufen`].filter(Boolean).join(', ');
+    return `<button class="fwi${S.fwSel === f.id ? ' on' : ''}" data-fwsel="${f.id}"><span class="fwi-h"><span class="fwi-n${f.id === 'all' ? ' plain' : ''}">${esc(f.name)}</span><span class="fwi-c" title="${tip}">${p ? `<span class="pill pend">${p}</span>` : ''}${m ? `<span class="pill miss">${m}</span>` : ''}${x ? `<span class="pill exp">${x}</span>` : ''}</span></span><span class="fwi-v">${esc(f.vendor)}</span></button>`;
   }).join('');
   const f = S.fwSel === 'all' ? null : fwBy(S.fwSel), all = of(S.fwSel);
   $('#fw-head').innerHTML = f
-    ? `<div><div class="eyebrow">${esc(f.kind)}</div><h1>${esc(f.name)}</h1></div><div class="meta"><span>${esc(f.vendor)}</span>${f.mgmt ? `<span>Verwaltung: ${esc(f.mgmt)}</span>` : ''}${f.a ? `<span>${esc(f.a)} ↔ ${esc(f.b)}</span>` : ''}<span>${all.length} Regeln</span></div>`
-    : `<div><div class="eyebrow">Regelwerk</div><h1 style="font-family:var(--f-disp);font-size:22px">Alle Freigaben</h1></div><div class="meta"><span>${D.rules.length} Regeln auf ${M.fws.length} Firewalls</span><span>abgeleitet aus ${M.conns.filter(c => fwsOf(c).length).length} zonenübergreifenden Verbindungen</span></div>`;
+    ? `<h1 class="mono">${esc(f.name)}</h1><div class="meta">${[f.kind, f.vendor, `${all.length} Regeln`].filter(Boolean).map(esc).join(' · ')}</div>`
+    : `<h1>Alle Freigaben</h1><div class="meta">${D.rules.length} Regeln auf ${M.fws.length} Firewalls</div>`;
   const tabs = [['rules', 'Regeln'], ['groups', 'Objektgruppen'], ['tickets', 'Tickets'], ['matrix', 'Zonenmatrix']];
   const flt = [['all', 'Alle'], ['ok', 'Umgesetzt'], ['pending', 'Beantragt'], ['missing', 'Ohne Ticket'], ['expired', 'Abgelaufen']];
   $('#fw-bar').innerHTML = `<div class="seg">${tabs.map(([k, l]) => `<button data-fwtab="${k}" aria-pressed="${S.fwTab === k}">${l}</button>`).join('')}</div>`
@@ -77,7 +75,7 @@ export function renderFw() {
   } else if (S.fwTab === 'groups') {
     const gs = new Map();
     all.forEach(r => [r.src, r.dst].forEach(g => gs.set(g.name, g)));
-    body.innerHTML = `<div class="groups">${[...gs.values()].sort((a, b) => a.name.localeCompare(b.name)).map(grpBox).join('') || '<p class="hint">Noch keine Objektgruppen in Regeln verwendet.</p>'}</div><p class="hint" style="margin:0 16px 16px;max-width:70ch">Objektgruppen gehören zu den Komponenten und werden dort im Inspektor oder in der Dokumentation gepflegt.</p>`;
+    body.innerHTML = `<div class="groups">${[...gs.values()].sort((a, b) => a.name.localeCompare(b.name)).map(grpBox).join('') || '<p class="hint">Noch keine Objektgruppen in Regeln verwendet.</p>'}</div><p class="hint" style="margin:0 16px 16px">Gepflegt werden Objektgruppen an der Komponente.</p>`;
   } else if (S.fwTab === 'tickets') {
     const ids = f ? [...new Set(all.map(r => r.ticket).filter(Boolean))] : Object.keys(M.tickets);
     body.innerHTML = `<table class="tbl"><thead><tr><th>Ticket</th><th>Titel</th><th>Status</th><th>Datum</th><th>Antragsteller</th><th>Regeln</th></tr></thead><tbody>${ids.map(id => { const t = ticketInfo(id);
@@ -90,11 +88,13 @@ export function renderFw() {
       let w = 'ok'; cs.forEach(c => { const s = connStatus(c); if (RANK[s] > RANK[w]) w = s; });
       return `<td class="${w === 'nopath' || w === 'undoc' ? 'missing' : w === 'expired' ? 'pending' : w}" title="${esc(cs.map(c => nd(c.from).name + ' → ' + nd(c.to).name).join(', '))}">${cs.length}</td>`;
     };
-    body.innerHTML = zs.length ? `<table class="matrix"><thead><tr><th>von \\ nach</th>${zs.map(z => `<th>${esc(cut(z.name.replace('Open Telekom Cloud', 'OTC').replace('Google Cloud', 'GCP'), 16))}</th>`).join('')}</tr></thead><tbody>${zs.map(a => `<tr><th>${esc(a.name)}</th>${zs.map(b => cell(a.id, b.id)).join('')}</tr>`).join('')}</tbody></table><p class="hint" style="margin:0 16px 16px;max-width:70ch">Anzahl dokumentierter Verbindungen je Zonenübergang. Die Farbe zeigt den schlechtesten Freigabestatus im Feld.</p>` : '<p class="hint" style="margin:16px">Noch keine Zonen.</p>';
+    body.innerHTML = zs.length ? `<table class="matrix"><thead><tr><th>von \\ nach</th>${zs.map(z => `<th>${esc(cut(z.name.replace('Open Telekom Cloud', 'OTC').replace('Google Cloud', 'GCP'), 16))}</th>`).join('')}</tr></thead><tbody>${zs.map(a => `<tr><th>${esc(a.name)}</th>${zs.map(b => cell(a.id, b.id)).join('')}</tr>`).join('')}</tbody></table><p class="hint" style="margin:0 16px 16px">Verbindungen je Zonenübergang. Die Farbe zeigt den schlechtesten Status im Feld.</p>` : '<p class="hint" style="margin:16px">Noch keine Zonen.</p>';
   }
   const d = $('#fw-detail'), r = D.rules.find(x => x.id === S.ruleSel);
-  if (S.fwTab === 'tickets') d.innerHTML = S.ticketSel && M.tickets[S.ticketSel] ? ticketDetail(S.ticketSel) : `<div><div class="eyebrow">Ticket</div><h2>Kein Ticket gewählt</h2></div><p class="hint" style="margin:0">Eine Zeile anklicken, um Titel, Antragsteller, Stand und Link zu bearbeiten. ${esc(M.meta.ticketSystem ? 'Ticketsystem: ' + M.meta.ticketSystem + '.' : 'Das Ticketsystem lässt sich in den Projektangaben hinterlegen.')}</p>`;
-  else d.innerHTML = r ? ruleDetail(r) : `<div><div class="eyebrow">Regeldetails</div><h2>Keine Regel gewählt</h2></div><p class="hint" style="margin:0">Eine Zeile anklicken, um Objektgruppen, Ticket und die zugehörige Verbindung im Diagramm zu sehen.</p>`;
+  // Die Detailspalte erscheint erst mit einer Auswahl. Ohne Auswahl gehört die Breite der Tabelle.
+  const html = S.fwTab === 'tickets' ? (S.ticketSel && M.tickets[S.ticketSel] ? ticketDetail(S.ticketSel) : '') : S.fwTab === 'rules' && r ? ruleDetail(r) : '';
+  d.innerHTML = html;
+  $('#v-fw').classList.toggle('nosel', !html);
 }
 
 export function initFw() {
@@ -104,8 +104,8 @@ export function initFw() {
     if ((b = q('[data-fwsel]'))) { S.fwSel = b.dataset.fwsel; S.ruleSel = null; renderFw(); }
     else if ((b = q('[data-fwtab]'))) { S.fwTab = b.dataset.fwtab; renderFw(); }
     else if ((b = q('[data-fwflt]'))) { S.fwFilter = b.dataset.fwflt; renderFw(); }
-    else if ((b = q('tr[data-rule]'))) { S.ruleSel = b.dataset.rule; S.fwTab = 'rules'; renderFw(); }
-    else if ((b = q('tr[data-ticket]'))) { S.ticketSel = b.dataset.ticket; renderFw(); }
+    else if ((b = q('tr[data-rule]'))) { S.ruleSel = S.ruleSel === b.dataset.rule ? null : b.dataset.rule; S.fwTab = 'rules'; renderFw(); }   // erneuter Klick schließt die Details
+    else if ((b = q('tr[data-ticket]'))) { S.ticketSel = S.ticketSel === b.dataset.ticket ? null : b.dataset.ticket; renderFw(); }
   });
   document.addEventListener('input', e => {
     const t = e.target;

@@ -114,9 +114,9 @@ export function renderIso() {
   }
   svg.innerHTML = h + items.map(i => i.g).join('') + lh;
   const c3 = $('#card3');
-  if (pn) c3.innerHTML = `<div class="eyebrow">${esc(TYPES[pn.type].label)} · ${esc(segName(pn.seg))}</div><b style="font:600 16px var(--f-disp)">${esc(pn.name)}</b><span class="hint">${esc(pn.tech)} · ${hl.size} Verbindungen, im Bild hervorgehoben</span><button class="btn" data-go="node:${pn.id}">${ico('canvas')} Im Canvas zeigen</button>`;
-  else if (pf) { const rs = D.rules.filter(r => r.fw === pf.id); c3.innerHTML = `<div class="eyebrow">${esc(pf.kind)}</div><b class="mono" style="font-size:14px">${esc(pf.name)}</b><span class="hint">${esc(pf.vendor)} · ${rs.length} Regeln · ${hl.size} Verbindungen laufen hindurch</span><button class="btn" data-go="fw:${pf.id}">${ico('table')} Regelwerk öffnen</button>`; }
-  else c3.innerHTML = `<div class="eyebrow">Gleiche Daten, andere Sicht</div><span class="hint">Blöcke sind Komponenten, orangefarbene Wände sind Firewalls. Die Punkte laufen in Flussrichtung, gelb und rot markieren offene Freigaben. Ein Klick auf einen Block hebt seine Verbindungen hervor.</span><button class="btn" data-cmd="export-png">${ico('download')} Bild als PNG</button>`;
+  if (pn) c3.innerHTML = `<div class="eyebrow">${esc(TYPES[pn.type].label)} · ${esc(segName(pn.seg))}</div><b>${esc(pn.name)}</b><span class="hint">${esc(pn.tech)} · ${hl.size} Verbindungen</span><button class="btn" data-go="node:${pn.id}">${ico('canvas')} Im Canvas</button>`;
+  else if (pf) { const rs = D.rules.filter(r => r.fw === pf.id); c3.innerHTML = `<div class="eyebrow">${esc(pf.kind)}</div><b class="mono">${esc(pf.name)}</b><span class="hint">${esc(pf.vendor)} · ${rs.length} Regeln · ${hl.size} Verbindungen</span><button class="btn" data-go="fw:${pf.id}">${ico('table')} Regelwerk</button>`; }
+  else c3.innerHTML = `<button class="btn" data-cmd="export-png">${ico('download')} Bild als PNG</button>`;
   isoSync();
 }
 function isoSync() {

@@ -54,7 +54,7 @@ const schedule = () => { if (!raf) raf = setTimeout(() => { raf = 0; render(); }
 function renderTop() {
   $('#proj').innerHTML = `<b>${esc(M.meta.name)}</b>${M.meta.env ? ' · ' + esc(M.meta.env) : ''}`;
   const st = $('#savest');
-  st.textContent = act.doc.dirty ? 'nicht gespeichert' : act.doc.name ? 'gespeichert' : '';
+  st.textContent = act.doc.dirty ? 'Nicht gespeichert' : '';
   st.classList.toggle('dirty', act.doc.dirty);
   $('#b-undo').disabled = !act.canUndo(); $('#b-redo').disabled = !act.canRedo();
   const title = `${act.doc.dirty ? '• ' : ''}${M.meta.name} – ${BRAND.name}`;
@@ -112,7 +112,7 @@ async function openProject() {
 }
 async function newProject() {
   if (!(await guard())) return;
-  const v = await formDialog({title: 'Neues Projekt', intro: 'Ein leeres Projekt. Zonen, Bausteine und Firewalls kommen über die Palette auf die Zeichenfläche.', ok: 'Anlegen',
+  const v = await formDialog({title: 'Neues Projekt', ok: 'Anlegen',
     fields: [{name: 'name', label: 'Projektname', value: 'Neues Projekt'}, {name: 'env', label: 'Umgebung', value: '', ph: 'z. B. Produktion'}]});
   if (!v) return;
   const p = emptyProject(v.name.trim() || 'Neues Projekt');
@@ -189,6 +189,18 @@ function toggleTheme() {
 }
 const inField = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 
+// Bedienung der Zeichenfläche: steht hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in der Seitenleiste
+const HELP = {
+  canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'],
+    ['Pfeiltasten', 'Auswahl rücken, mit Umschalt weiter'], ['Entf', 'Auswahl löschen'], [MOD + 'D', 'Baustein duplizieren'], ['V, H, C', 'Auswahl, Verschieben, Verbinden']],
+  'ansicht-3d': [['Ziehen', 'frei drehen'], ['Mausrad', 'zoomen'], ['Umschalt + Ziehen', 'verschieben'], ['Doppelklick', 'Ansicht zurücksetzen'], ['Klick auf einen Block', 'seine Verbindungen hervorheben'],
+    ['Orangefarbene Wände', 'Firewalls'], ['Gelbe und rote Punkte', 'offene Freigaben']]
+};
+function help() {
+  const rows = HELP[S.view] || HELP.canvas;
+  return formDialog({title: 'Bedienung', body: `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`, ok: 'Schließen', cancel: false});
+}
+
 const COMMANDS = {
   new: newProject, open: openProject, sample: loadSample, save: () => save(false), 'save-as': () => save(true), project: editProject,
   undo: () => { if (inField()) document.execCommand('undo'); else if (!act.undo()) toast('Nichts rückgängig zu machen.'); },
@@ -198,8 +210,8 @@ const COMMANDS = {
   'export-md': () => exportText('dokumentation', 'md', 'text/markdown;charset=utf-8', 'Markdown', docsMarkdown(M, R, D.rules)),
   'export-archimate': () => exportText('archimate', 'xml', 'application/xml', 'ArchiMate-Austauschdatei', archimateXml(M)),
   'export-confluence': exportConfluence,
-  print, theme: toggleTheme, fit: () => { if (S.view === 'canvas') fit(); },
-  about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen'}),
+  print, theme: toggleTheme, help, fit: () => { if (S.view === 'canvas') fit(); },
+  about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen', cancel: false}),
   // nur aus der Desktop-App
   'open-data': f => guard().then(ok => { if (ok) load(f.text, {name: f.name, path: f.path}); }),
   'request-close': async () => { if (await guard()) { if (act.doc.dirty) discardAutosave(); io.desktop.closeNow(); } else io.desktop.cancelClose(); }
@@ -216,7 +228,7 @@ function openMenu(anchor) {
     {cmd: 'save', label: 'Speichern', key: MOD + 'S'}, {cmd: 'save-as', label: 'Speichern unter …', key: (io.isMac ? '⇧⌘' : 'Strg+Umschalt+') + 'S'}, '-',
     {head: 'Exportieren'}, {cmd: 'export-svg', label: 'Ansicht als SVG'}, {cmd: 'export-png', label: 'Ansicht als PNG'}, {cmd: 'export-csv', label: 'Firewall-Regeln als CSV'},
     {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-confluence', label: 'Confluence-Paket …'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
-    {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'about', label: `Über ${BRAND.name}`}
+    {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'theme', label: 'Hell oder dunkel'}, {cmd: 'about', label: `Über ${BRAND.name}`}
   ], run);
 }
 
@@ -275,7 +287,7 @@ document.addEventListener('click', async e => {
     else if (a === 'xrule-del') act.removeExtraRule(id);
     else if (a === 'tr-del') act.removeTransition(id);
     else if (a === 'tr-add') addTransitionDialog(id);
-    else if (a === 'scen-add') { const v = await formDialog({title: 'Neues Szenario', intro: 'Ein Szenario fasst Verbindungen zu einem Ablauf zusammen. Die Zuordnung geschieht im Inspektor einer Verbindung.', ok: 'Anlegen', fields: [{name: 'label', label: 'Name', value: '', ph: 'z. B. Anmeldung'}]}); if (v && v.label.trim()) act.addScenario(v.label.trim()); }
+    else if (a === 'scen-add') { const v = await formDialog({title: 'Neues Szenario', intro: 'Ein Szenario fasst Verbindungen zu einem Ablauf zusammen. Zugeordnet wird an der Verbindung.', ok: 'Anlegen', fields: [{name: 'label', label: 'Name', value: '', ph: 'z. B. Anmeldung'}]}); if (v && v.label.trim()) act.addScenario(v.label.trim()); }
     else if (a === 'scen-del') act.removeScenario(id);
     else if (a === 'doc-edit') { S.docEdit = !S.docEdit; render(); }
   }
@@ -284,15 +296,18 @@ document.addEventListener('click', async e => {
 async function addTransitionDialog(fwId) {
   const f = fwBy(fwId), ends = [...M.segments, ...M.junctions].map(s => [s.id, s.name]);
   if (ends.length < 1) { toast('Erst mindestens eine Zone anlegen.'); return; }
-  const v = await formDialog({title: `Übergang über ${f.name}`, intro: 'Ein Übergang sagt, zwischen welchen zwei Zonen diese Firewall steht. Verbindungen zwischen den Zonen laufen dann hindurch. Ein Verteilerknoten steht für einen Punkt ohne eigene Komponenten, etwa einen Transit-Hub, an dem mehrere Zonen hängen.', ok: 'Anlegen', fields: [
+  const v = await formDialog({title: `Übergang über ${f.name}`, intro: 'Zwischen welchen zwei Zonen steht diese Firewall? Verbindungen zwischen ihnen laufen dann hindurch.', ok: 'Anlegen', fields: [
     {name: 'a', label: 'Von', options: ends, value: ends[0][0]},
     {name: 'b', label: 'Nach', options: [...ends, ['+', 'Neuer Verteilerknoten …']], value: (ends[1] || ends[0])[0]},
-    {name: 'hub', label: 'Name des neuen Verteilerknotens', value: '', ph: 'nur bei „Neuer Verteilerknoten“'},
+    {name: 'hub', label: 'Name des neuen Verteilerknotens', value: '', ph: 'nur bei „Neuer Verteilerknoten“', hint: 'Ein Punkt ohne eigene Komponenten, etwa ein Transit-Hub.'},
     {name: 'via', label: 'Danach weitere Firewall auf dem Weg', options: [['', 'keine'], ...M.fws.filter(x => x.id !== fwId).map(x => [x.id, x.name])], value: ''}]});
   if (!v) return;
   const b = v.b === '+' ? act.addJunction(v.hub.trim() || 'Verteilerknoten') : v.b;
   act.addTransition(v.a, b, [fwId, v.via].filter(Boolean));
 }
+
+// Aufgeklappte Abschnitte überstehen das Neuzeichnen. toggle steigt nicht auf, deshalb in der Fangphase.
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.fold; if (k) S.open[k] = e.target.open; }, true);
 
 // Formularfelder schreiben beim Verlassen oder mit Enter in das Modell zurück
 document.addEventListener('change', e => {
