@@ -43,7 +43,7 @@ function areaLabel(a) {
 }
 function nodeSVG(n, rel) {
   const t = TYPES[n.type] || TYPES.service;
-  return `<g class="nd${isSel('node', n.id) ? ' sel' : ''}${rel ? ' rel' : ''}" data-node="${n.id}" transform="translate(${n.x - W / 2},${n.y - H / 2})" style="--cc:var(--c-${t.cat})"><rect class="nd-box" width="${W}" height="${H}" rx="9"/><rect class="nd-ic" x="7" y="7" width="30" height="30" rx="7"/><g class="nd-icon" transform="translate(10,10)">${IC[t.icon]}</g><text class="nd-name" x="45" y="19.5">${esc(cut(n.name, 17))}</text><text class="nd-tech" x="45" y="33">${esc(cut(n.tech || t.label, 22))}</text><circle class="nd-handle" data-handle="${n.id}" cx="${W}" cy="${H / 2}" r="6.5"/></g>`;
+  return `<g class="nd${n.ext ? ' ext' : ''}${isSel('node', n.id) ? ' sel' : ''}${rel ? ' rel' : ''}" data-node="${n.id}" transform="translate(${n.x - W / 2},${n.y - H / 2})" style="--cc:var(--c-${t.cat})"><rect class="nd-box" width="${W}" height="${H}" rx="9"/><rect class="nd-ic" x="7" y="7" width="30" height="30" rx="7"/><g class="nd-icon" transform="translate(10,10)">${IC[t.icon]}</g><text class="nd-name" x="45" y="19.5">${esc(cut(n.name, 17))}</text><text class="nd-tech" x="45" y="33">${esc(cut(n.tech || t.label, 22))}</text><circle class="nd-handle" data-handle="${n.id}" cx="${W}" cy="${H / 2}" r="6.5"/></g>`;
 }
 function fwSVG(f, rel) {
   const w = worst(D.rules.filter(r => r.fw === f.id).map(r => r.status));

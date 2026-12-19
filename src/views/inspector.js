@@ -4,6 +4,7 @@ import { ico } from '../core/icons.js';
 import { TYPES, PROV, ST, RULE_STATUS, AREA_KIND, CRIT, FW_SHAPE, FW_LBL, fwLblKey, pill } from '../core/catalog.js';
 import { M, S, R, D, nd, fwBy, cn, areaBy, segName, connStatus, fwsOf, inRect } from '../core/state.js';
 import { fld, fld2, fold, sect, pairsText } from './ui.js';
+import { interfaceOf } from '../core/interfaces.js';
 
 const hopRow = (kind, icon, title, meta) => `<li class="hop ${kind}"><span class="hi">${ico(icon)}</span><div><b>${title}</b><div class="hm">${meta}</div></div></li>`;
 const dot = c => `<span class="dot" style="background:var(--${c})"></span>`;
@@ -39,7 +40,7 @@ function nodePanel(n) {
   return `<div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">${esc(t.label)} · ${esc(segName(n.seg))}</div><h2>${esc(n.name)}</h2></div></div>
     ${fld('Name', 'node', n.id, 'name', n.name)}${fld('Technologie', 'node', n.id, 'tech', n.tech)}
     ${fld2(fld('Typ', 'node', n.id, 'type', n.type, {options: Object.entries(TYPES).map(([k, v]) => [k, v.label])}), fld('Kritikalität', 'node', n.id, 'crit', n.crit, {options: CRIT.map(c => [c, c])}))}
-    ${fld('Verantwortlich', 'node', n.id, 'owner', n.owner, {ph: 'Team oder Person'})}
+    ${fld2(fld('Verantwortlich', 'node', n.id, 'owner', n.owner, {ph: 'Team oder Person'}), fld('Zugehörigkeit', 'node', n.id, 'ext', n.ext ? '1' : '', {as: 'bool', options: [['', 'Teil des Systems'], ['1', 'Nachbarsystem']]}))}
     ${fld('Beschreibung', 'node', n.id, 'desc', n.desc, {rows: 3, ph: 'Was macht diese Komponente?'})}
     ${sect('Verbindungen', `<div class="rows">${cs.map(c => connRow(c, n.id)).join('') || '<span class="hint">Noch keine. Am blauen Punkt ziehen.</span>'}</div>`, cs.length || null)}
     ${fold('node.grp', 'Objektgruppe', fld('Gruppenname', 'node', n.id, 'grp.name', n.grp.name, {mono: true})
@@ -64,7 +65,7 @@ function connPanel(c) {
     ${multi ? fold('conn.per', 'Abweichend je Firewall', per) : ''}
     ${fold('conn.more', 'Transport und Gültigkeit', fld2(fld('Transport', 'conn', c.id, 'transport', c.transport || 'tcp', {options: [['tcp', 'TCP'], ['udp', 'UDP'], ['icmp', 'ICMP'], ['ip', 'IP']]}), fld('Gültig', 'conn', c.id, 'valid', c.valid || '', {ph: 'unbefristet'})))}
     ${M.scenarios.length ? fold('conn.scen', 'Szenarien', `<div class="checks">${M.scenarios.map(s => `<label><input type="checkbox" data-scn="${s.id}" data-conn="${c.id}"${s.conns.includes(c.id) ? ' checked' : ''}> ${esc(s.label)}</label>`).join('')}</div>`, M.scenarios.filter(s => s.conns.includes(c.id)).length) : ''}
-    <div class="btns">${rs.length ? `<button class="btn" data-go="rule:${rs[0].id}">${ico('table')} Im Regelwerk</button>` : ''}<button class="btn" data-act="swap:${c.id}">${ico('swap')} Umkehren</button>${del('Löschen')}</div>`;
+    <div class="btns">${interfaceOf(M, c.id) ? `<button class="btn" data-go="ifc:${c.id}">${ico('context')} Schnittstelle</button>` : ''}${rs.length ? `<button class="btn" data-go="rule:${rs[0].id}">${ico('table')} Im Regelwerk</button>` : ''}<button class="btn" data-act="swap:${c.id}">${ico('swap')} Umkehren</button>${del('Löschen')}</div>`;
 }
 
 function fwPanel(f) {

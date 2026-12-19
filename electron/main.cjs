@@ -197,7 +197,7 @@ function buildMenu() {
       item('Speichern', 'save', 'CmdOrCtrl+S'), item('Speichern unter …', 'save-as', 'Shift+CmdOrCtrl+S'), sep,
       {label: 'Exportieren', submenu: [
         item('Ansicht als SVG', 'export-svg'), item('Ansicht als PNG', 'export-png'), sep,
-        item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
+        item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('Schnittstellen als Markdown', 'export-ifc'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
       item('Drucken, PDF …', 'print', 'CmdOrCtrl+P'), sep,
       item('Projektangaben …', 'project'),
       ...(isMac ? [] : [sep, {role: 'quit', label: 'Beenden'}])]},
@@ -206,8 +206,8 @@ function buildMenu() {
       ...(isMac ? [] : [{label: 'Wiederholen', accelerator: 'Ctrl+Shift+Z', visible: false, click: () => send('redo')}]), sep,
       {role: 'cut', label: 'Ausschneiden'}, {role: 'copy', label: 'Kopieren'}, {role: 'paste', label: 'Einfügen'}, {role: 'selectAll', label: 'Alles auswählen'}]},
     {label: 'Ansicht', submenu: [
-      item('Canvas', 'view:canvas', 'CmdOrCtrl+1'), item('Deployment View', 'view:deployment', 'CmdOrCtrl+2'), item('Firewall-Freigaben', 'view:firewall', 'CmdOrCtrl+3'),
-      item('Komponenten', 'view:komponenten', 'CmdOrCtrl+4'), item('3D-Ansicht', 'view:ansicht-3d', 'CmdOrCtrl+5'), sep,
+      item('Canvas', 'view:canvas', 'CmdOrCtrl+1'), item('Schnittstellen', 'view:schnittstellen', 'CmdOrCtrl+2'), item('Deployment View', 'view:deployment', 'CmdOrCtrl+3'),
+      item('Firewall-Freigaben', 'view:firewall', 'CmdOrCtrl+4'), item('Komponenten', 'view:komponenten', 'CmdOrCtrl+5'), item('3D-Ansicht', 'view:ansicht-3d', 'CmdOrCtrl+6'), sep,
       item('Zeichnung einpassen', 'fit', 'CmdOrCtrl+0'), item('Hell oder dunkel', 'theme'), sep,
       {role: 'togglefullscreen', label: 'Vollbild'},
       ...(app.isPackaged ? [] : [sep, {role: 'reload', label: 'Neu laden'}, {role: 'toggleDevTools', label: 'Entwicklerwerkzeuge'}])]},
@@ -251,7 +251,7 @@ async function smoke() {
     if (info.asked) { await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.value === 'alt').click()`); await wait(700); }
     info.closed = !win;
 
-    const ok = info.brand === NAME && info.tabs === 5 && info.nodes > 0 && info.bridge === 'object' && info.saved
+    const ok = info.brand === NAME && info.tabs === 6 && info.nodes > 0 && info.bridge === 'object' && info.saved
       && info.dirty && info.asked && info.closed && errors.length === 0;
     console.log(JSON.stringify({ok, ...info, errors}));
     app.exit(ok ? 0 : 1);

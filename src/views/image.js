@@ -3,6 +3,7 @@
 import { $, clamp } from '../core/util.js';
 import { S, bounds } from '../core/state.js';
 import { deploySvg } from './deploy.js';
+import { renderIfc } from './interfaces.js';
 import sans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
 import sans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url';
 import sans600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
@@ -15,7 +16,7 @@ const FONTS = [['IBM Plex Sans', 400, sans400], ['IBM Plex Sans', 500, sans500],
 const PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'stroke-opacity', 'opacity', 'paint-order'];
 const TEXT = ['font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-anchor'];
 const SKIP = {'fill-opacity': '1', 'stroke-opacity': '1', opacity: '1', 'stroke-dasharray': 'none', 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'paint-order': 'normal', 'font-style': 'normal', 'letter-spacing': 'normal', 'text-anchor': 'start', 'stroke-width': '1px'};
-const UI_ONLY = '.rz,.ar-grip,.nd-handle,.ed-hit,#cv-bg,.rubber';
+const UI_ONLY = '.rz,.ar-grip,.nd-handle,.ed-hit,.cx-hit,#cv-bg,.rubber';
 
 // color-mix() liefert im Browser color(srgb …). Andere Programme verstehen das oft nicht.
 const fixColor = v => v.replace(/color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+%-]+))?\)/g, (_, r, g, b, a) => {
@@ -60,6 +61,16 @@ export function viewSvg(title) {
     dst.querySelector('#world').removeAttribute('transform');
     const dots = dst.querySelector('#dots'); if (dots) dots.remove();
     return finish(dst, b.x, b.y, b.w, b.h + 44, fixColor(getComputedStyle(src).backgroundColor), title);
+  }
+  if (S.view === 'schnittstellen') {
+    if (!$('#cx')) return null;   // Verzeichnis oder noch keine Schnittstellen
+    // Das Bild zeigt das Diagramm ohne Auswahl: kurz ohne sie zeichnen, danach wieder mit
+    const keep = S.ifc.sel;
+    S.ifc.sel = null; renderIfc();
+    const src = $('#cx'), b = src.viewBox.baseVal;
+    const svg = finish(inlined(src), b.x, b.y, b.width, b.height, fixColor(getComputedStyle(src.parentElement).backgroundColor), title);
+    if (keep) { S.ifc.sel = keep; renderIfc(); }
+    return svg;
   }
   if (S.view === 'ansicht-3d') {
     const src = $('#iso'), r = src.getBoundingClientRect();

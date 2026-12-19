@@ -14,7 +14,9 @@ export const S = {
   layers: {zones: true, plat: true, nodes: true, fws: true, conns: true, labels: false},
   scen: 'all', set: 'gen', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, docSel: null, docEdit: false,
   iso: {th: 32, ph: 38, spread: 0, zoom: 1, px: 0, py: 0, flow: true, labels: true, pick: null},
-  open: {}   // aufgeklappte Abschnitte der Seitenleisten, je Schlüssel
+  ifc: {tab: 'ctx', sel: null, edit: false},   // Schnittstellen: Reiter, Auswahl {t: 'conn' | 'node', id}, Vertrag in Bearbeitung
+  // aufgeklappte Abschnitte der Seitenleisten, je Schlüssel. Die Abschnitte des Vertragsformulars stehen zu Beginn offen.
+  open: {'ifc.partner': true, 'ifc.support': true, 'ifc.service': true, 'ifc.load': true, 'ifc.data': true, 'ifc.access': true, 'ifc.docs': true}
 };
 
 export const nd = id => M.nodes.find(n => n.id === id);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { archimateXml, docsMarkdown, rulesCsv } from '../src/core/exporters.js';
+import { archimateXml, docsMarkdown, interfacesMarkdown, rulesCsv } from '../src/core/exporters.js';
+import { interfacesOf } from '../src/core/interfaces.js';
 import { buildRules, computeRoutes } from '../src/core/routing.js';
 import { sample } from './helpers.js';
 
@@ -41,5 +42,29 @@ describe('Exporte', () => {
     const m = sample();
     m.nodes[0].name = 'A & B <C>';
     expect(archimateXml(m)).toContain('A &amp; B &lt;C&gt;');
+  });
+});
+
+describe('Schnittstellen als Markdown', () => {
+  it('führt jede Schnittstelle im Verzeichnis und beschreibt ihren Vertrag', () => {
+    const md = interfacesMarkdown(M);
+    expect(md.startsWith('# Schnittstellen Kundenportal')).toBe(true);
+    expect(md.match(/^\| .* \| (eingehend|ausgehend) \|/gm)).toHaveLength(interfacesOf(M).length);
+    expect(md).toContain('## SAP S/4HANA: Aufträge in SAP anlegen');
+    expect(md).toContain('- Supportkanal: ServiceNow, Gruppe SAP-BASIS');
+    expect(md).toContain('  - `SVC_PORTAL_ERP`: Rolle Z_SD_ORDER_CREATE');
+    expect(md).toContain('Vertrag: Vertrag fehlt');
+  });
+
+  it('steht als Abschnitt in der Gesamtdokumentation', () => {
+    const md = docsMarkdown(M, R, rules);
+    expect(md).toContain('\n## Schnittstellen\n');
+    expect(md).toContain('### Partner-Systeme: Partner-API mit Client-Zertifikat');
+  });
+
+  it('nennt ohne Vertrag das Team aus dem Nachbarsystem nicht als Vertragsinhalt', () => {
+    const m = sample();
+    delete m.conns.find(c => c.id === 'c17').ifc;
+    expect(interfacesMarkdown(m)).not.toContain('SAP-BASIS');
   });
 });

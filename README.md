@@ -1,6 +1,6 @@
 # ArchBluebook
 
-> Architecture documentation for hybrid enterprise systems. One model of network zones, components and connections drives a drag-and-drop canvas, a deployment view, the firewall rule base, per-component docs and a 3D view. Desktop app for Windows, macOS and Linux; also runs in the browser. Open source under Apache-2.0. The user interface is German for now.
+> Architecture documentation for hybrid enterprise systems. One model of network zones, components and connections drives a drag-and-drop canvas, a context diagram with interface contracts, a deployment view, the firewall rule base, per-component docs and a 3D view. Desktop app for Windows, macOS and Linux; also runs in the browser. Open source under Apache-2.0. The user interface is German for now.
 
 ![Canvas mit dem Beispielprojekt Kundenportal](docs/screenshot-canvas.png)
 
@@ -11,11 +11,12 @@ Stand: Version 0.1.0, eine frühe Fassung. Was noch fehlt, steht unter [Grenzen]
 ## Was es kann
 
 - **Canvas.** Zonen, Teilnetze, Cluster und Namespaces als Flächen, Bausteine aus Paletten (generisch, ArchiMate, Kubernetes/OpenShift, AWS, Azure, GCP), Firewalls als Übergänge zwischen Zonen. Verschieben, Größe ändern, verbinden, zoomen, Ebenen ein- und ausblenden, Szenarien hervorheben.
+- **Schnittstellen.** Ein Kontextdiagramm zeigt das System mit seinen Nachbarsystemen. Jede Verbindung über die Systemgrenze ist eine Schnittstelle und trägt ihren Vertrag: Partner, Support, Verfügbarkeit, Mengen, technische Benutzer und Berechtigungen.
 - **Firewall-Freigaben.** Je Verbindung und passierter Firewall entsteht eine Regel mit Quelle, Ziel, Dienst, Status und Ticket. Objektgruppen (IP-Gruppen) hängen am Baustein. Dazu Zusatzregeln, die nur auf der Firewall stehen, eine Zonenmatrix und die Ticketliste.
 - **Deployment View.** Ein Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
-- **Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Schnittstellen, Entscheidungen, Links zu Runbook, Repository und Dashboard.
+- **Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Verbindungen, Entscheidungen, Links zu Runbook, Repository und Dashboard.
 - **3D-Ansicht.** Dieselben Daten räumlich, frei drehbar, mit animierten Datenflüssen.
-- **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation als Markdown, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
+- **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation und Schnittstellenverträge als Markdown, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
 - **Projektdatei.** Eine JSON-Datei mit der Endung `.archbluebook`, ein Eintrag je Zeile, damit Änderungen in Git lesbar bleiben. Aufbau: [docs/dateiformat.md](docs/dateiformat.md).
 - **Offline.** Kein Konto, keine Telemetrie, kein Netzwerkzugriff zur Laufzeit.
 

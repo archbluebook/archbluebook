@@ -15,19 +15,20 @@ import { ico } from './core/icons.js';
 import { M, S, R, D, on, fwBy } from './core/state.js';
 import * as act from './core/actions.js';
 import { emptyProject, normalize, parse, serialize, EXT } from './core/project.js';
-import { rulesCsv, docsMarkdown, archimateXml } from './core/exporters.js';
+import { rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml } from './core/exporters.js';
 import * as io from './platform/io.js';
 import { toast, formDialog, confirmDialog, popMenu, convert } from './views/ui.js';
 import { initCanvas, renderCanvasView, fit } from './views/canvas.js';
 import { renderDeploy } from './views/deploy.js';
 import { initFw, renderFw } from './views/firewall.js';
 import { initDocs, renderDocs } from './views/docs.js';
+import { initIfc, renderIfc } from './views/interfaces.js';
 import { initIso, renderIso } from './views/iso.js';
 import { viewSvg, svgToPng } from './views/image.js';
 import sample from './data/sample.json';
 
 // Kennung (auch im Adress-Hash), Titel, Symbol, Abschnitt, Zeichenfunktion, Kurztitel für schmale Fenster
-const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas', renderCanvasView, 'Canvas'], ['deployment', 'Deployment View', 'sheet', 'v-deploy', renderDeploy, 'Deployment'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw', renderFw, 'Firewall'], ['komponenten', 'Komponenten', 'doc', 'v-docs', renderDocs, 'Doku'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d', renderIso, '3D']];
+const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas', renderCanvasView, 'Canvas'], ['schnittstellen', 'Schnittstellen', 'context', 'v-ifc', renderIfc, 'Kontext'], ['deployment', 'Deployment View', 'sheet', 'v-deploy', renderDeploy, 'Deployment'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw', renderFw, 'Firewall'], ['komponenten', 'Komponenten', 'doc', 'v-docs', renderDocs, 'Doku'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d', renderIso, '3D']];
 const KEY = BRAND.id + '.autosave', THEME = BRAND.id + '.theme';
 const MOD = io.isMac ? '⌘' : 'Strg+';
 let started = false, raf = 0;
@@ -77,6 +78,7 @@ function go(target) {
   else if (t === 'fw') { rules(); S.fwSel = id; S.ruleSel = null; show('firewall'); }
   else if (t === 'ticket') { S.fwTab = 'tickets'; S.fwSel = 'all'; S.ticketSel = id; show('firewall'); const row = document.querySelector('tr.sel'); if (row) row.scrollIntoView({block: 'nearest'}); }
   else if (t === 'doc') { S.docSel = id; show('komponenten'); }
+  else if (t === 'ifc') { S.ifc.sel = {t: 'conn', id}; show('schnittstellen'); }
 }
 
 /* ---------- Datei ---------- */
@@ -136,7 +138,7 @@ async function editProject() {
 /* ---------- Export ---------- */
 async function exportImage(kind) {
   const svg = viewSvg(M.meta.name);
-  if (!svg) { toast('Diese Ansicht hat kein Bild. Bitte Canvas, Deployment View oder 3D-Ansicht öffnen.'); return; }
+  if (!svg) { toast('Diese Ansicht hat kein Bild. Bitte Canvas, Kontextdiagramm, Deployment View oder 3D-Ansicht öffnen.'); return; }
   const name = `${baseName()}-${S.view}.${kind}`;
   const ok = kind === 'svg' ? await io.exportFile({name, data: svg, mime: 'image/svg+xml', label: 'SVG-Grafik', ext: 'svg'})
     : await io.exportFile({name, data: await svgToPng(svg), mime: 'image/png', label: 'PNG-Bild', ext: 'png'});
@@ -177,6 +179,7 @@ const COMMANDS = {
   'export-svg': () => exportImage('svg'), 'export-png': () => exportImage('png'),
   'export-csv': () => exportText('firewall-regeln', 'csv', 'text/csv;charset=utf-8', 'CSV-Tabelle', rulesCsv(M, D.rules)),
   'export-md': () => exportText('dokumentation', 'md', 'text/markdown;charset=utf-8', 'Markdown', docsMarkdown(M, R, D.rules)),
+  'export-ifc': () => exportText('schnittstellen', 'md', 'text/markdown;charset=utf-8', 'Markdown', interfacesMarkdown(M)),
   'export-archimate': () => exportText('archimate', 'xml', 'application/xml', 'ArchiMate-Austauschdatei', archimateXml(M)),
   print, theme: toggleTheme, help, fit: () => { if (S.view === 'canvas') fit(); },
   about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen', cancel: false}),
@@ -195,7 +198,7 @@ function openMenu(anchor) {
     {head: 'Datei'}, {cmd: 'new', label: 'Neues Projekt …'}, {cmd: 'open', label: 'Öffnen …', key: MOD + 'O'}, {cmd: 'sample', label: 'Beispiel laden'},
     {cmd: 'save', label: 'Speichern', key: MOD + 'S'}, {cmd: 'save-as', label: 'Speichern unter …', key: (io.isMac ? '⇧⌘' : 'Strg+Umschalt+') + 'S'}, '-',
     {head: 'Exportieren'}, {cmd: 'export-svg', label: 'Ansicht als SVG'}, {cmd: 'export-png', label: 'Ansicht als PNG'}, {cmd: 'export-csv', label: 'Firewall-Regeln als CSV'},
-    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
+    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-ifc', label: 'Schnittstellen als Markdown'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
     {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'theme', label: 'Hell oder dunkel'}, {cmd: 'about', label: `Über ${BRAND.name}`}
   ], run);
 }
@@ -258,6 +261,9 @@ document.addEventListener('click', async e => {
     else if (a === 'scen-add') { const v = await formDialog({title: 'Neues Szenario', intro: 'Ein Szenario fasst Verbindungen zu einem Ablauf zusammen. Zugeordnet wird an der Verbindung.', ok: 'Anlegen', fields: [{name: 'label', label: 'Name', value: '', ph: 'z. B. Anmeldung'}]}); if (v && v.label.trim()) act.addScenario(v.label.trim()); }
     else if (a === 'scen-del') act.removeScenario(id);
     else if (a === 'doc-edit') { S.docEdit = !S.docEdit; render(); }
+    else if (a === 'ifc-edit') { S.ifc.edit = !S.ifc.edit; render(); }
+    else if (a === 'ifc-add') { S.ifc.edit = true; act.addContract(id); }
+    else if (a === 'ifc-del') { if (await confirmDialog({title: 'Vertrag entfernen?', intro: 'Alle Angaben zum Vertrag gehen verloren. Die Schnittstelle selbst bleibt bestehen.', ok: 'Entfernen', danger: true})) { S.ifc.edit = false; act.removeContract(id); } }
   }
 });
 
@@ -294,7 +300,7 @@ if (!io.isDesktop) window.addEventListener('keydown', e => {
   else if (mod && k === 'o') { e.preventDefault(); run('open'); }
   else if (mod && k === 'z' && !inField()) { e.preventDefault(); run(e.shiftKey ? 'redo' : 'undo'); }
   else if (mod && k === 'y' && !inField()) { e.preventDefault(); run('redo'); }
-  else if (e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); show(VIEWS[+e.key - 1][0]); }
+  else if (e.altKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); show(VIEWS[+e.key - 1][0]); }
 });
 window.addEventListener('hashchange', () => show(location.hash.slice(1), false));
 window.addEventListener('resize', () => { if (S.view === 'canvas') fit(); else if (S.view === 'ansicht-3d') renderIso(); else S.fitted = false; });
@@ -305,7 +311,7 @@ function start() {
   $('#brand').textContent = BRAND.name;
   $('#b-undo').innerHTML = ico('undo'); $('#b-redo').innerHTML = ico('redo'); $('#b-save').innerHTML = ico('save'); $('#b-menu').innerHTML = ico('menu');
   act.onToast(toast);
-  initCanvas(); initFw(); initDocs(); initIso();
+  initCanvas(); initFw(); initDocs(); initIfc(); initIso();
   if (!restore()) act.loadProject(normalize(structuredClone(sample)).project);
   started = true;
   show(location.hash.slice(1) || 'canvas', false);
@@ -313,4 +319,4 @@ function start() {
 }
 start();
 // Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
-if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, archimateXml};
+if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml};

@@ -15,6 +15,10 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Rückgängig und Wiederholen für alle Änderungen am Modell.
 - Export als SVG, PNG, CSV, Markdown und ArchiMate-Austauschdatei (experimentell), Drucken.
 - Desktop-App für Windows, macOS und Linux mit nativem Menü und Dateizuordnung.
+- Ansicht „Schnittstellen“: Ein Kontextdiagramm zeigt das System mit seinen Nachbarsystemen, je Schnittstelle eine Kante mit Zweck und Technologie. Ein Verzeichnis listet alle Schnittstellen als Tabelle.
+- Schnittstellenvertrag je Kante: Partner, Support, Verfügbarkeit, Mengen, Daten, technische Benutzer mit Berechtigungen und Verweise. Der Stand (Vertrag fehlt, Entwurf, vereinbart, beendet) steht im Diagramm und im Verzeichnis.
+- Bausteine lassen sich im Canvas als Nachbarsystem kennzeichnen. Jede Verbindung zwischen dem System und einem Nachbarsystem gilt als Schnittstelle.
+- Export „Schnittstellen als Markdown“, das Kontextdiagramm als SVG und PNG. Beim Drucken der Ansicht folgen alle Verträge auf das Diagramm.
 
 ### Geändert
 
@@ -23,3 +27,6 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Bedienhinweise stehen im Dialog „Bedienung“ hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in den Seitenleisten.
 - Palette als Liste mit Auswahlfeld für den Bausteinsatz, Werkzeugleiste als Symbolknöpfe, Farbschema im Menü.
 - Firewall-Freigaben: Die Detailspalte erscheint erst, wenn eine Regel oder ein Ticket gewählt ist.
+- Die Tabelle auf der Komponentenseite heißt „Verbindungen“ statt „Schnittstellen“. Schnittstellen sind jetzt nur noch die Verbindungen über die Systemgrenze.
+- Die Tastenkürzel der Ansichten haben sich um eins verschoben: „Schnittstellen“ liegt auf 2, die 3D-Ansicht auf 6.
+- Das Beispiel „Kundenportal“ kennzeichnet neun Nachbarsysteme und enthält sieben Schnittstellenverträge.

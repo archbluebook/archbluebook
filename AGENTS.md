@@ -4,7 +4,7 @@ Anleitung für KI-Agenten und Menschen, die an ArchBluebook arbeiten. Sie beschr
 
 ## Was das Projekt ist
 
-ArchBluebook dokumentiert die Architektur von Enterprise-Systemen über mehrere Netze hinweg. Ein Modell (Zonen, Bausteine, Firewalls, Verbindungen) speist fünf Ansichten: Canvas, Deployment View, Firewall-Freigaben, Komponenten, 3D-Ansicht. Die Oberfläche ist eine Web-Anwendung ohne Framework, die Desktop-App eine Electron-Hülle darum.
+ArchBluebook dokumentiert die Architektur von Enterprise-Systemen über mehrere Netze hinweg. Ein Modell (Zonen, Bausteine, Firewalls, Verbindungen) speist sechs Ansichten: Canvas, Schnittstellen, Deployment View, Firewall-Freigaben, Komponenten, 3D-Ansicht. Die Oberfläche ist eine Web-Anwendung ohne Framework, die Desktop-App eine Electron-Hülle darum.
 
 Das Projekt ist Open Source unter Apache-2.0 und verfolgt zunächst keinen kommerziellen Zweck.
 
@@ -32,6 +32,7 @@ src/core/              Fachlogik, läuft ohne DOM und ist getestet
   catalog.js           Bausteintypen, Paletten, Anbieter, Statuswerte
   project.js           Projektdatei: leeres Projekt, prüfen und auffüllen, lesen, schreiben
   routing.js           Wegführung der Verbindungen, abgeleitete Firewall-Regeln, Status
+  interfaces.js        Schnittstellen über die Systemgrenze, Aufbau des Vertrags, Lage im Kontextdiagramm
   state.js             Modell M, abgeleitete Daten R und D, Oberflächenzustand S, Ereignisse
   actions.js           alle Änderungen am Modell, Rückgängig, ungespeicherte Änderungen
   exporters.js         CSV, Markdown, ArchiMate-XML
@@ -58,7 +59,7 @@ mockup/                der ursprüngliche Prototyp als Gestaltungsreferenz, nich
 ## Regeln
 
 1. **Das Modell ändert nur `actions.js`.** Ansichten und `main.js` schreiben nie direkt in `M`. Jede Aktion endet mit `commit()`, sonst fehlen Rückgängig-Schritt und Neuberechnung.
-2. **Abgeleitetes wird nicht gespeichert.** Routen, Regeln und Status stehen nie in der Projektdatei. Eine Regel entsteht aus Verbindung mal Firewall auf ihrem Weg. Abweichungen je Firewall stehen in `conn.per`.
+2. **Abgeleitetes wird nicht gespeichert.** Routen, Regeln und Status stehen nie in der Projektdatei. Eine Regel entsteht aus Verbindung mal Firewall auf ihrem Weg. Abweichungen je Firewall stehen in `conn.per`. Auch Schnittstellen sind abgeleitet: Verbindungen, bei denen genau ein Ende ein Nachbarsystem ist (`node.ext`). Gespeichert wird nur ihr Vertrag in `conn.ifc`. Ein neues Vertragsfeld gehört in `IFC_SECTIONS`, daraus entstehen Formular, Leseansicht, Prüfung beim Laden und Markdown-Export.
 3. **Wer Lage oder Topologie ändert, erhält die Freigaben.** Vor der Änderung `clearancesBefore()` (oder `dragStart()`), danach `keepClearances()` (oder `dragEnd()`). Firewalls, die auf dem Weg bleiben, behalten Status und Ticket, neue brauchen eine Freigabe.
 4. **`src/core/` bleibt ohne DOM.** Die Tests laufen in Node. Neue Fachlogik gehört dorthin und bekommt einen Test in `tests/`.
 5. **Der Name steht an vier Stellen:** `src/core/brand.js`, `package.json`, `electron/main.cjs` und im Seitentitel von `index.html`. `tests/brand.test.js` prüft, dass sie übereinstimmen. Im übrigen Code `BRAND` verwenden.

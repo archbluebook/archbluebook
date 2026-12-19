@@ -25,6 +25,7 @@ export const IC = {
   eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
   eyeoff: '<path d="M3 3l18 18M10 6a9.5 9.5 0 0 1 2-.2c6.4 0 10 6.2 10 6.2a16 16 0 0 1-3 3.7M6.2 7.7A15 15 0 0 0 2 12s3.6 6.5 10 6.5c1.5 0 2.9-.4 4.1-.9"/>',
   canvas: '<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4.5a2 2 0 0 1 2 2v5"/>',
+  context: '<rect x="8.5" y="7.5" width="7" height="9" rx="1.5"/><circle cx="3.6" cy="12" r="1.7"/><circle cx="20.4" cy="6" r="1.7"/><circle cx="20.4" cy="18" r="1.7"/><path d="M5.3 12h3.2M15.5 10.2l3.4-2.9M15.5 13.8l3.4 2.9"/>',
   sheet: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M12 16h4"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 4v16"/>',
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',

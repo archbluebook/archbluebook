@@ -93,13 +93,20 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
   .top,.side,.float,.toast,.fwbar,.docin aside{display:none!important}
   #app{display:block;height:auto}
   .view,.view.on{display:none!important}
-  #v-deploy.on,#v-fw.on,#v-docs.on{display:block!important;height:auto}
+  #v-deploy.on,#v-fw.on,#v-docs.on,#v-ifc.on{display:block!important;height:auto}
   .sheetwrap{padding:0;overflow:visible;background:none}
   .sheet{border:0;box-shadow:none;max-width:none;min-width:0}
   /* Blatt und Regelwerk im Querformat: das Blatt passt auf eine Seite, die Regeltabelle behält alle Spalten */
-  #v-deploy,#v-fw{page:blatt}
+  #v-deploy,#v-fw,#v-ifc{page:blatt}
   .sheet svg{width:100%;height:auto;max-height:186mm}
-  .fwmain,.doc,.tblwrap{display:block;overflow:visible;height:auto}
+  .fwmain,.ifmain,.ifbody,.doc,.tblwrap{display:block;overflow:visible;height:auto}
+  /* Schnittstellen: Diagramm oder Verzeichnis, danach alle Verträge */
+  .cxwrap{background:none;padding:0;min-height:0;overflow:visible}
+  .cx{min-width:0!important}
+  .if-print{display:block;break-before:page;columns:2;column-gap:12mm}
+  .if-doc{display:block;padding:0 0 9mm}
+  .if-doc>*+*{margin-top:10px}
+  .if-doc>div,.acc{break-inside:avoid}
   .docin{display:block;padding:0;max-width:none}
 }
 

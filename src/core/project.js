@@ -2,6 +2,7 @@
 // Hier stehen das leere Projekt, die Prüfung beim Laden und das Schreiben.
 import { TYPES, PROV, FW_LBL, RULE_STATUS } from './catalog.js';
 import { BRAND } from './brand.js';
+import { normalizeContract } from './interfaces.js';
 
 export const FORMAT = BRAND.id;
 export const VERSION = 1;
@@ -14,10 +15,10 @@ export function emptyProject(name = 'Neues Projekt') {
     segments: [],     // Netzsegmente: {id, name}. Jede Zone und jedes Teilnetz gehört zu einem Segment.
     junctions: [],    // gedachte Knoten ohne Komponenten, z. B. ein Transit-Hub: {id, name}
     areas: [],        // Flächen: Zone, Teilnetz, Cluster, Namespace
-    nodes: [],        // Komponenten
+    nodes: [],        // Komponenten. ext: Nachbarsystem außerhalb des eigenen Systems
     fws: [],          // Firewalls und Security Groups
     transitions: [],  // Übergänge zwischen Segmenten: {id, a, b, hops, sa, sb}
-    conns: [],        // Verbindungen zwischen Komponenten
+    conns: [],        // Verbindungen zwischen Komponenten. ifc: Schnittstellenvertrag, wenn ein Ende ein Nachbarsystem ist
     extraRules: [],   // Regeln, die auf einer Firewall liegen, aber zu keiner Verbindung gehören
     tickets: {},      // Tickets: {id: {title, by, date, state, url}}
     scenarios: []     // benannte Abläufe: {id, label, conns}
@@ -65,7 +66,9 @@ export function normalize(raw) {
   for (const n of list(raw.nodes)) {
     const id = uniq(n.id, 'Komponente '); if (!id) continue;
     const d = n.doc || {};
-    p.nodes.push({id, name: str(n.name, id), tech: str(n.tech), type: TYPES[n.type] ? n.type : 'service', seg: segs.has(n.seg) ? n.seg : null, x: num(n.x), y: num(n.y),
+    const type = TYPES[n.type] ? n.type : 'service';
+    // ext fehlt in älteren Dateien: Akteure, externe Systeme und SaaS-Dienste gelten dann als Nachbarsysteme
+    p.nodes.push({id, name: str(n.name, id), tech: str(n.tech), type, ext: n.ext == null ? TYPES[type].cat === 'ext' : !!n.ext, seg: segs.has(n.seg) ? n.seg : null, x: num(n.x), y: num(n.y),
       owner: str(n.owner), crit: str(n.crit, 'mittel'), desc: str(n.desc), grp: group(n.grp, 'G_' + id.toUpperCase()),
       doc: {more: list(d.more).map(x => str(x)), adr: list(d.adr).map(x => str(x)), links: pairs(d.links)}});
   }
@@ -94,6 +97,8 @@ export function normalize(raw) {
       o.per = {};
       for (const [f, v] of Object.entries(c.per)) if (fwIds.has(f) && v && typeof v === 'object') o.per[f] = {...(v.ticket !== undefined ? {ticket: v.ticket ? str(v.ticket) : null} : {}), ...(RULE_STATUS.includes(v.status) ? {status: v.status} : {})};
     }
+    const ifc = normalizeContract(c.ifc);
+    if (ifc) o.ifc = ifc;
     p.conns.push(o);
   }
   const connIds = new Set(p.conns.map(c => c.id));

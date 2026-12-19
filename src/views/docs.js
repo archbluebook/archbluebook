@@ -32,7 +32,7 @@ export function renderDocs() {
     <div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">${esc(t.label)} · ${esc(segName(n.seg))}</div><h1>${esc(n.name)}</h1><div class="lead">${esc(n.tech)}</div></div></div>
     <h2>Zweck und Verantwortung</h2>${purpose}
     <h2>Betrieb</h2>${ops}
-    <h2>Schnittstellen</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Richtung</th><th>Gegenstelle</th><th>Protokoll</th><th>Firewalls</th><th>Freigabe</th></tr></thead><tbody>${cs.map(c => { const out = c.from === n.id, o = nd(out ? c.to : c.from), st = connStatus(c);
+    <h2>Verbindungen</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Richtung</th><th>Gegenstelle</th><th>Protokoll</th><th>Firewalls</th><th>Freigabe</th></tr></thead><tbody>${cs.map(c => { const out = c.from === n.id, o = nd(out ? c.to : c.from), st = connStatus(c);
       return `<tr data-go="conn:${c.id}"><td>${out ? 'ausgehend' : 'eingehend'}</td><td><b style="font-weight:600">${esc(o.name)}</b><div class="r-note">${esc(c.purpose || '')}</div></td><td class="num">${esc(c.proto)} · ${esc(c.port)}</td><td class="num">${fwsOf(c).map(f => esc(fwBy(f).name)).join('<br>') || '—'}</td><td>${st === 'intra' ? '<span class="pill exp">zonenintern</span>' : pill(st)}</td></tr>`; }).join('') || '<tr><td colspan="5" style="color:var(--ink-2)">Keine Verbindungen dokumentiert.</td></tr>'}</tbody></table></div>
     ${adr}${links}
     </article>

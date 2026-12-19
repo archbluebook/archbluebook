@@ -284,6 +284,53 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .matrix td.missing{background:var(--miss-soft);color:var(--miss-ink)}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:16px;align-content:start}
 
+/* ---------- Schnittstellen ---------- */
+#v-ifc{grid-template-columns:minmax(0,1fr) 400px}
+#v-ifc .right{border-left:1px solid var(--line)}
+#v-ifc.nosel{grid-template-columns:minmax(0,1fr)}
+#v-ifc.nosel .right{display:none}
+.ifmain{display:grid;grid-template-rows:auto auto minmax(0,1fr);min-width:0;min-height:0;background:var(--panel)}
+.ifbody{overflow:auto;min-height:0;display:grid}
+#if-body{display:grid;min-width:0}
+#if-body>.tbl{align-self:start}
+.cxwrap{background:var(--canvas);padding:var(--space-4);display:grid;place-items:safe center;overflow:auto;min-width:0;min-height:0}
+.cx{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+.cx-sysbox{fill:color-mix(in srgb,var(--accent) 6%,var(--node));stroke:var(--accent);stroke-width:1.6}
+.cx-sysname{fill:var(--ink);font:700 17px var(--f-disp);letter-spacing:.02em;text-anchor:middle}
+.cx-sysmeta{fill:var(--ink-2);font:11px var(--f-body);text-anchor:middle}
+.cx-port{fill:var(--accent)}
+.cx-portname{fill:var(--ink);font:500 11.5px var(--f-body)}
+.cx-nb,.cx-if{cursor:pointer}
+.cx-nb:hover .nd-box,.cx-nb.sel .nd-box{stroke:var(--accent)}
+.cx-nb.sel .nd-box{stroke-width:2.2}
+.cx-hit{fill:transparent}
+.cx-line{fill:none;stroke:var(--edge);stroke-width:1.5}
+.cx-what{fill:var(--ink);font:500 12px var(--f-body);text-anchor:middle}
+.cx-tech{fill:var(--ink-2);font:10.5px var(--f-mono);text-anchor:middle}
+.cx-if.st-draft .cx-line{stroke:var(--pend);stroke-dasharray:7 5}
+.cx-if.st-none .cx-line{stroke:var(--miss);stroke-dasharray:3 5}
+.cx-if.st-ended .cx-line{stroke:var(--exp);stroke-dasharray:7 5}
+.cx-if:hover .cx-line,.cx-if.sel .cx-line{stroke-width:2.6}
+.cx-if.sel.st-agreed .cx-line{stroke:var(--accent)}
+.cx-if.sel .cx-what{fill:var(--accent);font-weight:600}
+.cx-mk.st-agreed{fill:var(--edge)}.cx-mk.st-draft{fill:var(--pend)}.cx-mk.st-none{fill:var(--miss)}.cx-mk.st-ended{fill:var(--exp)}.cx-mk.st-acc{fill:var(--accent)}
+.cx.has-sel .cx-if:not(.rel){opacity:.35}
+.cx.has-sel .cx-nb:not(.rel){opacity:.5}
+.cx-legend{pointer-events:none}
+.if-empty{display:grid;place-items:center;text-align:center;min-height:100%;padding:var(--space-6)}
+.if-empty div{max-width:40ch;display:flex;flex-direction:column;gap:6px;color:var(--ink-2);line-height:1.5}
+.if-empty b{font:600 20px var(--f-disp);color:var(--ink)}
+.ifkv{grid-template-columns:124px minmax(0,1fr)}
+.since{color:var(--ink-2);font-size:12px;margin-left:8px}
+.accs{display:flex;flex-direction:column;gap:6px}
+.ifparts{display:flex;flex-direction:column;gap:var(--space-2)}
+.acc{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.acc b{font:500 12px/1.5 var(--f-mono)}
+.lnk.iflnk{grid-template-columns:minmax(0,1fr);gap:0}
+.iflnk dd+dt{margin-top:6px}
+.if-print{display:none}
+.nd.ext .nd-box{stroke-dasharray:5 3}
+
 /* ---------- Komponenten ---------- */
 #v-docs{grid-template-columns:270px minmax(0,1fr)}
 #v-docs .left{border-right:1px solid var(--line);padding:8px}
@@ -369,12 +416,12 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
   #v-canvas .stage{order:1}
   #v-canvas .right{order:2;border-left:0;border-top:1px solid var(--line);max-height:none}
   .mini{display:none}
-  #v-deploy,#v-fw,#v-docs{grid-template-columns:minmax(0,1fr);overflow:auto;display:none}
-  #v-deploy.on,#v-fw.on,#v-docs.on{display:block}
+  #v-deploy,#v-fw,#v-docs,#v-ifc{grid-template-columns:minmax(0,1fr);overflow:auto;display:none}
+  #v-deploy.on,#v-fw.on,#v-docs.on,#v-ifc.on{display:block}
   #v-fw .left{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
   .fwi{min-width:200px}
-  #v-fw .right,#v-deploy .right{border-left:0;border-top:1px solid var(--line)}
-  .fwmain{display:block}
+  #v-fw .right,#v-deploy .right,#v-ifc .right{border-left:0;border-top:1px solid var(--line)}
+  .fwmain,.ifmain{display:block}
   .docin{grid-template-columns:minmax(0,1fr);padding:20px 16px 40px}
   #v-3d{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(340px,62vh) auto}
   #v-3d .left{order:2;border-right:0;border-top:1px solid var(--line)}

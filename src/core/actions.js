@@ -3,6 +3,7 @@
 import { M, setM, S, R, D, nd, fwBy, cn, areaBy, segBy, segAt, segName, recompute, emit, fwsOf, inRect } from './state.js';
 import { TYPES, PROV, FW_LBL } from './catalog.js';
 import { nextId, slug, snap, today, setPath } from './util.js';
+import { setContractField } from './interfaces.js';
 
 /* ---------- Dokumentzustand und Verlauf ---------- */
 // saved: der Stand, der zuletzt geladen oder gespeichert wurde. Daran misst sich, ob es ungespeicherte Änderungen gibt.
@@ -47,6 +48,7 @@ function fixSelection() {
   if (S.ruleSel && !D.rules.some(r => r.id === S.ruleSel)) S.ruleSel = null;
   if (S.ticketSel && !M.tickets[S.ticketSel]) S.ticketSel = null;
   if (S.docSel && !nd(S.docSel)) S.docSel = null;
+  if (S.ifc.sel && !(S.ifc.sel.t === 'conn' ? cn : nd)(S.ifc.sel.id)) { S.ifc.sel = null; S.ifc.edit = false; }
   if (S.iso.pick && !nd(S.iso.pick) && !fwBy(S.iso.pick)) S.iso.pick = null;
   if (S.scen !== 'all' && S.scen !== 'open' && !M.scenarios.some(x => x.id === S.scen)) S.scen = 'all';
 }
@@ -56,6 +58,7 @@ export function loadProject(project, file = {}) {
   setM(project);
   Object.assign(S, {sel: null, fitted: false, scen: 'all', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, ticketSel: null, docSel: null, docEdit: false});
   S.iso.pick = null;
+  Object.assign(S.ifc, {sel: null, edit: false});
   hist.undo.length = 0; hist.redo.length = 0;
   recompute();
   hist.last = JSON.stringify(M);
@@ -114,7 +117,7 @@ function uniqueName(base, list, key = 'name') {
 /** Legt einen Baustein an. it = [Typ, Name, Technologie] */
 export function addNode(it, x, y) {
   const seg = segAt(x, y), id = nextId('n', M.nodes), name = uniqueName(it[1], M.nodes);
-  M.nodes.push({id, name, tech: it[2] || TYPES[it[0]].label, type: it[0], seg, x: snap(x), y: snap(y), owner: '', crit: 'mittel', desc: '',
+  M.nodes.push({id, name, tech: it[2] || TYPES[it[0]].label, type: it[0], ext: TYPES[it[0]].cat === 'ext', seg, x: snap(x), y: snap(y), owner: '', crit: 'mittel', desc: '',
     grp: {name: `G_${slug(seg ? segName(seg) : 'net').toUpperCase()}_${slug(name).toUpperCase()}`, m: []}, doc: {more: [], adr: [], links: []}});
   S.sel = {t: 'node', id};
   commit();
@@ -316,6 +319,8 @@ export function setField(kind, id, path, value) {
   if ((path === 'name' || path === 'label') && kind !== 'meta' && !String(value).trim()) { emit('change'); return; }   // leere Namen verwerfen
   if (kind === 'fw' && path === 'lblpos') { if (FW_LBL[value]) o.lbl = [...FW_LBL[value]]; return commit(); }
   if (kind === 'node' && path === 'type' && !TYPES[value]) return;
+  if (kind === 'node' && path === 'ext') { o.ext = !!value; return commit(); }
+  if (kind === 'conn' && path.startsWith('ifc.')) { if (setContractField(o, path.slice(4), value)) commit(); return; }
   if (kind === 'conn' && /^per\.[^.]+\.(status|ticket)$/.test(path)) {
     const [, f, k] = path.split('.');
     if (value === '') {   // wie die Verbindung
@@ -341,6 +346,20 @@ function ensureTicket(id, c) {
   id = String(id).trim();
   if (id && !M.tickets[id]) M.tickets[id] = {title: c ? `Freigabe ${nd(c.from).name} → ${nd(c.to).name}` : 'Freigabe', by: c ? nd(c.from).owner : '', date: today()};
   return id || null;
+}
+
+/* ---------- Schnittstellenverträge ---------- */
+/** Legt für eine Verbindung einen leeren Vertrag als Entwurf an. */
+export function addContract(connId) {
+  const c = cn(connId); if (!c) return;
+  if (!c.ifc) c.ifc = {state: 'draft'};
+  commit();
+}
+export function removeContract(connId) {
+  const c = cn(connId); if (!c || !c.ifc) return;
+  delete c.ifc;
+  commit();
+  toast('Vertrag entfernt. Die Schnittstelle selbst bleibt bestehen.');
 }
 
 /* ---------- Tickets ---------- */

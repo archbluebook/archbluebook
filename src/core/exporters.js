@@ -2,6 +2,7 @@
 // Reine Funktionen auf Modell, Wegen und Regeln, ohne DOM.
 import { TYPES, ST, SLO, AREA_KIND } from './catalog.js';
 import { statusOf } from './routing.js';
+import { IFC_SECTIONS, IFC_ST, contractState, ifcTeam, ifcTitle, interfacesOf } from './interfaces.js';
 
 /** Regelwerk als CSV mit Semikolon, so wie Excel es in deutscher Einstellung erwartet. */
 export function rulesCsv(M, rules) {
@@ -39,6 +40,7 @@ export function docsMarkdown(M, R, rules) {
       if (n.doc.links.length) md += `\nWeiterführend:\n\n${n.doc.links.map(([k, v]) => `- ${k}: ${v}`).join('\n')}\n`;
     }
   }
+  md += interfacesMarkdown(M, 2);
   md += `\n## Firewall-Regeln\n`;
   for (const f of M.fws) {
     const rs = rules.filter(r => r.fw === f.id);
@@ -51,6 +53,34 @@ export function docsMarkdown(M, R, rules) {
   if (tk.length) {
     md += `\n## Tickets\n\n| Ticket | Titel | Antragsteller | Datum |\n|---|---|---|---|\n`;
     for (const [id, t] of tk) md += `| ${cell(id)} | ${cell(t.title)} | ${cell(t.by)} | ${cell(t.date)} |\n`;
+  }
+  return md;
+}
+
+/**
+ * Schnittstellen über die Systemgrenze: Verzeichnis und je Schnittstelle der Vertrag, als Markdown.
+ * level 1 liefert ein eigenes Dokument, level 2 einen Abschnitt der Gesamtdokumentation.
+ */
+export function interfacesMarkdown(M, level = 1) {
+  const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const h = '#'.repeat(level), ifs = interfacesOf(M);
+  let md = level === 1 ? `# Schnittstellen ${M.meta.name}${M.meta.env ? ', ' + M.meta.env : ''}\n` : `\n## Schnittstellen\n`;
+  if (!ifs.length) return md + `\nKeine Schnittstellen zu Nachbarsystemen dokumentiert.\n`;
+  md += `\n| Nachbarsystem | Schnittstelle | Richtung | Technologie | Verfügbarkeit | Vertrag |\n|---|---|---|---|---|---|\n`;
+  for (const f of ifs) md += `| ${cell(f.other.name)} | ${cell(ifcTitle(f))} | ${f.dir === 'in' ? 'eingehend' : 'ausgehend'} | ${cell(f.conn.proto)} · ${cell(f.conn.port)} | ${cell((f.conn.ifc || {}).sla || '–')} | ${IFC_ST[contractState(f.conn)].l} |\n`;
+  for (const f of ifs) {
+    const k = f.conn.ifc, st = contractState(f.conn);
+    md += `\n${h}# ${f.other.name}: ${ifcTitle(f)}\n\n`;
+    md += `- Richtung: ${f.dir === 'in' ? `eingehend, ${f.other.name} ruft ${f.ours.name} auf` : `ausgehend, ${f.ours.name} ruft ${f.other.name} auf`}\n- Technologie: ${f.conn.proto}, Port ${f.conn.port}\n- Vertrag: ${IFC_ST[st].l}${k && k.since ? `, gültig seit ${k.since}` : ''}\n`;
+    if (!k) continue;
+    for (const s of IFC_SECTIONS) {
+      const rows = s.fields.map(([key, label, , kind]) => {
+        const v = key === 'team' ? ifcTeam(f) : k[key];
+        if (!v || !v.length) return '';
+        return kind === 'pairs' ? `- ${label}:\n${v.map(([a, b]) => `  - ${key === 'users' ? '`' + a + '`' : a}${b ? ': ' + b : ''}`).join('\n')}\n` : `- ${label}: ${String(v).replace(/\n/g, ' ')}\n`;
+      }).join('');
+      if (rows) md += `\n**${s.title}**\n\n${rows}`;
+    }
   }
   return md;
 }
