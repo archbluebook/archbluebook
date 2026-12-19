@@ -3,6 +3,7 @@ import { $, esc, cut, today } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
 import { TYPES, AMC, GLY, W, H } from '../core/catalog.js';
 import { M, R, bounds } from '../core/state.js';
+import { fold, sect } from './ui.js';
 
 // Die Stile stehen im SVG selbst, damit das Blatt als Datei genauso aussieht wie am Bildschirm.
 const SANS = '"IBM Plex Sans",system-ui,sans-serif', COND = '"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif', MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -51,12 +52,10 @@ export function renderDeploy() {
   M.nodes.forEach(n => { const [el, layer] = TYPES[n.type].am; cnt[el] = cnt[el] || {n: 0, layer}; cnt[el].n++; });
   const plat = M.areas.filter(a => a.kind === 'cluster' || a.kind === 'ns').length;
   if (plat + M.fws.length) { cnt['Node'] = cnt['Node'] || {n: 0, layer: 'tech'}; cnt['Node'].n += plat + M.fws.length; }
-  $('#deploy-side').innerHTML = `<div><div class="eyebrow">Sicht</div><h2>Deployment View</h2></div>
-    <p class="hint" style="margin:0">Diese Sicht wird aus dem Modell erzeugt und nicht separat gepflegt. Jeder Baustein trägt seine Zuordnung zu einem ArchiMate-Element.</p>
-    <p class="hint" style="margin:0">Einordnung: TOGAF schreibt keine Notation vor. Die Darstellung lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. Inhaltlich entspricht sie am ehesten dem Networked Computing/Hardware Diagram aus Phase D.</p>
-    <div><h3>Elemente</h3><div class="cnt">${Object.entries(cnt).map(([k, v]) => `<i style="background:${AMC[v.layer]}"></i><span>${k}</span><b>${v.n}</b>`).join('')}<i style="background:#FAFAFA;border-style:dashed"></i><span>Grouping (Zone)</span><b>${M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length}</b></div></div>
-    <div><h3>Beziehungen</h3><dl class="kv"><dt>Flow</dt><dd>${M.conns.length}</dd><dt>Composition</dt><dd>${plat} (Cluster, Namespaces)</dd></dl></div>
-    <div><h3>Blatt ausgeben</h3><div class="btns"><button class="btn" data-cmd="export-svg">${ico('download')} SVG</button><button class="btn" data-cmd="export-png">${ico('download')} PNG</button><button class="btn" data-cmd="print">${ico('print')} Drucken, PDF</button></div>
-      <button class="btn" style="margin-top:6px;width:100%" data-cmd="export-archimate">${ico('download')} ArchiMate-Austauschdatei</button><p class="hint" style="margin:6px 0 0">Die Austauschdatei ist experimentell: Elemente und Beziehungen ohne Diagrammlayout, noch nicht gegen Archi oder andere Werkzeuge geprüft.</p></div>
-    <div><h3>Weitere Diagramme aus TOGAF Phase D</h3><div class="rows"><div class="row" style="cursor:default"><span class="rt"><b>Environments and Locations</b><small>Standorte, Umgebungen, Zonen</small></span></div><div class="row" style="cursor:default"><span class="rt"><b>Network and Communications</b><small>Netze, Übergänge, Protokolle</small></span></div><div class="row" style="cursor:default"><span class="rt"><b>Platform Decomposition</b><small>Plattformen und ihre Bausteine</small></span></div></div><p class="hint" style="margin:8px 0 0">In dieser Version noch nicht umgesetzt.</p></div>`;
+  $('#deploy-side').innerHTML = `<div><div class="eyebrow">Blatt</div><h2>${esc(M.meta.name)}</h2></div>
+    <div class="btns"><button class="btn" data-cmd="export-svg">${ico('download')} SVG</button><button class="btn" data-cmd="export-png">${ico('download')} PNG</button><button class="btn" data-cmd="print">${ico('print')} Drucken</button></div>
+    ${sect('Elemente', `<div class="cnt">${Object.entries(cnt).map(([k, v]) => `<i style="background:${AMC[v.layer]}"></i><span>${k}</span><b>${v.n}</b>`).join('')}<i style="background:#FAFAFA;border-style:dashed"></i><span>Grouping (Zone)</span><b>${M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length}</b></div>`)}
+    ${fold('dep.about', 'Einordnung', `<p class="hint">Das Blatt entsteht aus dem Modell. Die Darstellung lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. Inhaltlich entspricht sie dem Networked Computing/Hardware Diagram aus TOGAF Phase D.</p>
+      <p class="hint" style="margin-top:8px">Noch nicht umgesetzt: Environments and Locations, Network and Communications, Platform Decomposition.</p>`)}
+    ${fold('dep.am', 'ArchiMate-Austausch', `<p class="hint">Experimentell: Elemente und Beziehungen ohne Diagrammlayout, noch nicht gegen Archi geprüft.</p><button class="btn" data-cmd="export-archimate">${ico('download')} Austauschdatei</button>`)}`;
 }
