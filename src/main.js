@@ -24,7 +24,10 @@ import { initFw, renderFw } from './views/firewall.js';
 import { initDocs, renderDocs } from './views/docs.js';
 import { initIso, renderIso } from './views/iso.js';
 import { viewSvg, svgToPng } from './views/image.js';
+import { mcpDialog } from './views/mcp.js';
+import { createMcp } from './core/mcp.js';
 import sample from './data/sample.json';
+import skill from '../skills/architekturdokumentation/SKILL.md?raw';
 
 // Kennung (auch im Adress-Hash), Titel, Symbol, Abschnitt, Zeichenfunktion, Kurztitel für schmale Fenster
 const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas', renderCanvasView, 'Canvas'], ['deployment', 'Deployment View', 'sheet', 'v-deploy', renderDeploy, 'Deployment'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw', renderFw, 'Firewall'], ['komponenten', 'Komponenten', 'doc', 'v-docs', renderDocs, 'Doku'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d', renderIso, '3D']];
@@ -90,8 +93,9 @@ async function guard() {
   if (a === 'ok') return save(false);
   return a === 'alt';
 }
-async function save(saveAs) {
-  const res = await io.saveFile({text: serialize(M), name: fileName(), path: act.doc.path, handle: act.doc.handle, saveAs});
+// suggest: ein Ort, den ein MCP-Werkzeug vorschlägt und der Mensch im Dialog bestätigt
+async function save(saveAs, suggest) {
+  const res = await io.saveFile({text: serialize(M), name: fileName(), path: act.doc.path, handle: act.doc.handle, saveAs, suggest});
   if (!res) return false;
   act.markSaved(res);
   toast(`Gespeichert: ${res.name}`);
@@ -142,14 +146,47 @@ async function exportImage(kind) {
     : await io.exportFile({name, data: await svgToPng(svg), mime: 'image/png', label: 'PNG-Bild', ext: 'png'});
   if (ok) toast(`Exportiert: ${name}`);
 }
-async function exportText(suffix, ext, mime, label, data) {
-  const name = `${baseName()}-${suffix}.${ext}`;
+async function exportText(suffix, ext, mime, label, data, fixed) {
+  const name = fixed || `${baseName()}-${suffix}.${ext}`;
   if (await io.exportFile({name, data, mime, label, ext})) toast(`Exportiert: ${name}`);
 }
 function print() {
   if (S.view === 'canvas' || S.view === 'ansicht-3d') { toast('Zum Drucken bitte die Deployment View, die Firewall-Freigaben oder die Komponenten öffnen. Canvas und 3D-Ansicht lassen sich als PNG oder SVG exportieren.'); return; }
   window.print();
 }
+/* ---------- MCP: was die Werkzeuge aus src/core/mcp.js von der Oberfläche brauchen ---------- */
+function mcpSvg(view) {
+  show({canvas: 'canvas', deployment: 'deployment', '3d': 'ansicht-3d'}[view]);
+  return viewSvg(M.meta.name);
+}
+const mcp = createMcp({version: __APP_VERSION__, skill, host: {
+  guard,
+  svg: mcpSvg,
+  // als PNG, längste Seite höchstens 2000 Bildpunkte
+  image: async view => {
+    const svg = mcpSvg(view), side = Math.max(...[/ width="(\d+)"/, / height="(\d+)"/].map(re => +(re.exec(svg) || [0, 1600])[1]));
+    const png = await svgToPng(svg, Math.min(1.5, 2000 / side));
+    let bin = '';
+    for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+    return {data: btoa(bin), mimeType: 'image/png'};
+  },
+  save: async path => ((await save(!!path && path !== act.doc.path, path)) ? {name: act.doc.name, path: act.doc.path} : null),
+  open: async path => {
+    if (!(await guard())) return false;
+    const f = await io.desktop.openPath(path);
+    if (f) load(f.text, {name: f.name, path: f.path});
+    return !!f;
+  }
+}});
+// Nachrichten nacheinander abarbeiten, damit ein Aufruf mit Rückfrage den nächsten nicht überholt
+let mcpChain = Promise.resolve();
+function onMcp(id, msg, headers) {
+  mcpChain = mcpChain.then(() => mcp.handle(msg, headers))
+    .catch(e => ({status: 500, body: {jsonrpc: '2.0', id: null, error: {code: -32603, message: String((e && e.message) || e)}}}))
+    .then(r => io.desktop.mcpReply(id, r));
+}
+const saveSkill = () => exportText('skill', 'md', 'text/markdown;charset=utf-8', 'Skill (Markdown)', skill, 'SKILL.md');
+
 function toggleTheme() {
   const el = document.documentElement, dark = el.dataset.theme ? el.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   el.dataset.theme = dark ? 'light' : 'dark';
@@ -166,6 +203,7 @@ const COMMANDS = {
   'export-csv': () => exportText('firewall-regeln', 'csv', 'text/csv;charset=utf-8', 'CSV-Tabelle', rulesCsv(M, D.rules)),
   'export-md': () => exportText('dokumentation', 'md', 'text/markdown;charset=utf-8', 'Markdown', docsMarkdown(M, R, D.rules)),
   'export-archimate': () => exportText('archimate', 'xml', 'application/xml', 'ArchiMate-Austauschdatei', archimateXml(M)),
+  mcp: () => (io.isDesktop ? mcpDialog({desktop: io.desktop, saveSkill, toast}) : toast('Den MCP-Server gibt es nur in der Desktop-App.')),
   print, theme: toggleTheme, fit: () => { if (S.view === 'canvas') fit(); },
   about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen'}),
   // nur aus der Desktop-App
@@ -184,7 +222,7 @@ function openMenu(anchor) {
     {cmd: 'save', label: 'Speichern', key: MOD + 'S'}, {cmd: 'save-as', label: 'Speichern unter …', key: (io.isMac ? '⇧⌘' : 'Strg+Umschalt+') + 'S'}, '-',
     {head: 'Exportieren'}, {cmd: 'export-svg', label: 'Ansicht als SVG'}, {cmd: 'export-png', label: 'Ansicht als PNG'}, {cmd: 'export-csv', label: 'Firewall-Regeln als CSV'},
     {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
-    {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'about', label: `Über ${BRAND.name}`}
+    {cmd: 'project', label: 'Projektangaben …'}, ...(io.isDesktop ? [{cmd: 'mcp', label: 'MCP-Verbindung …'}] : []), {cmd: 'about', label: `Über ${BRAND.name}`}
   ], run);
 }
 
@@ -294,8 +332,8 @@ function start() {
   if (!restore()) act.loadProject(normalize(structuredClone(sample)).project);
   started = true;
   show(location.hash.slice(1) || 'canvas', false);
-  if (io.desktop) { io.desktop.onMenu(run); io.desktop.ready(); }
+  if (io.desktop) { io.desktop.onMenu(run); io.desktop.onMcp(onMcp); io.desktop.ready(); }
 }
 start();
 // Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
-if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, archimateXml};
+if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, mcp, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, archimateXml};

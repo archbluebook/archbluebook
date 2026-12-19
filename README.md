@@ -17,7 +17,8 @@ Stand: Version 0.1.0, eine frühe Fassung. Was noch fehlt, steht unter [Grenzen]
 - **3D-Ansicht.** Dieselben Daten räumlich, frei drehbar, mit animierten Datenflüssen.
 - **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation als Markdown, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
 - **Projektdatei.** Eine JSON-Datei mit der Endung `.archbluebook`, ein Eintrag je Zeile, damit Änderungen in Git lesbar bleiben. Aufbau: [docs/dateiformat.md](docs/dateiformat.md).
-- **Offline.** Kein Konto, keine Telemetrie, kein Netzwerkzugriff zur Laufzeit.
+- **KI-Werkzeuge.** Die Desktop-App bringt einen MCP-Server mit. Claude Code, Codex und andere legen darüber aus einer Codebasis das Modell an und führen es nach. Siehe [Mit KI-Werkzeugen arbeiten](#mit-ki-werkzeugen-arbeiten).
+- **Offline.** Kein Konto, keine Telemetrie, keine Verbindung nach außen.
 
 ## Installieren
 
@@ -43,7 +44,7 @@ Die Pakete sind nicht signiert. macOS und Windows warnen deshalb beim ersten Sta
 | `npm run desktop:dev` | Desktop-App auf dem Entwicklungsserver, Änderungen erscheinen sofort |
 | `npm test` | Tests für Modell, Wegführung, Regeln, Aktionen und Exporte |
 | `npm run build` | Oberfläche nach `dist/` bauen |
-| `npm run smoke` | Desktop-App unsichtbar starten und Oberfläche und Dateizugriff prüfen |
+| `npm run smoke` | Desktop-App unsichtbar starten und Oberfläche, Dateizugriff und MCP-Server prüfen |
 | `npm run check` | Tests und Selbsttest nacheinander |
 | `npm run dist` | Pakete für das eigene Betriebssystem bauen |
 | `npm run example` | `examples/kundenportal.archbluebook` aus dem eingebauten Beispiel schreiben |
@@ -70,6 +71,29 @@ Der Aufbau des Codes und die Regeln für Änderungen stehen in [AGENTS.md](AGENT
 | `Strg+S`, `Strg+O` | Speichern, Öffnen |
 
 Auf dem Mac steht `Cmd` an Stelle von `Strg`.
+
+## Mit KI-Werkzeugen arbeiten
+
+Die Desktop-App startet einen MCP-Server mit, der nur auf dem eigenen Rechner erreichbar ist (`http://127.0.0.1:47821/mcp`) und einen Zugangsschlüssel verlangt. Unter „MCP-Verbindung …“ im Menü „Datei“ steht die fertige Einrichtung zum Kopieren, für Claude Code, Codex und als JSON für andere Werkzeuge. Dort lässt sich der Server auch ausschalten.
+
+Danach genügt im KI-Werkzeug ein Satz, während ArchBluebook offen ist:
+
+> Hier ist meine Codebasis. Erstelle dafür ein Architekturdiagramm in ArchBluebook.
+
+Das Werkzeug liest Infrastruktur und Code, legt Zonen, Komponenten, Firewalls und Verbindungen an, sieht sich das Canvas als Bild an und bessert nach. Jede Änderung erscheint sofort im Fenster. Ein Aufruf ist ein Schritt für „Rückgängig“. Dateien öffnet und speichert das Werkzeug nur, nachdem man in der App zugestimmt hat.
+
+Wie es dabei vorgeht, steht im Skill [architekturdokumentation](skills/architekturdokumentation/SKILL.md). Der Server liefert ihn mit: Claude Code ab Version 2.1.331 zeigt ihn als `/archbluebook:architekturdokumentation`, andere Werkzeuge bekommen ihn über das Werkzeug `guide` und die Vorlagen `architektur-erstellen` und `architektur-aktualisieren`. Der Dialog speichert ihn auch als Datei, etwa nach `~/.claude/skills/architekturdokumentation/SKILL.md`.
+
+| Werkzeug | Zweck |
+| --- | --- |
+| `guide` | Vorgehen und Regeln lesen |
+| `get_model` | Modell mit Kennungen, Status und offenen Punkten lesen |
+| `add_areas`, `add_nodes`, `add_firewalls`, `add_connections`, `add_scenarios` | anlegen, viele auf einmal, wahlweise ohne Koordinaten |
+| `update`, `remove`, `undo` | ändern, verschieben, löschen, zurücknehmen |
+| `get_image`, `export` | Ansicht als PNG, Exporte als Text |
+| `new_project`, `open_project`, `save_project` | Projektdatei, mit Rückfrage in der App |
+
+Warum der Server so gebaut ist und was er absichert, steht in [ADR 0011](docs/adr/0011-mcp-server-in-der-desktop-app.md).
 
 ## Grenzen
 

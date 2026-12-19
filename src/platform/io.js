@@ -36,8 +36,8 @@ export async function openFile() {
 }
 
 /** Speichert die Projektdatei. Liefert {name, path?, handle?} oder null bei Abbruch. */
-export async function saveFile({text, name, path, handle, saveAs}) {
-  if (api) return api.saveFile({text, name, path: saveAs ? null : path});
+export async function saveFile({text, name, path, handle, saveAs, suggest}) {
+  if (api) return api.saveFile({text, name, path: saveAs ? null : path, suggest});
   if (window.showSaveFilePicker) {
     try {
       const h = (!saveAs && handle) || await window.showSaveFilePicker({suggestedName: name, types: TYPES});

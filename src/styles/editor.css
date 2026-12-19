@@ -67,6 +67,10 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 .dlg p{margin:0;color:var(--ink-2);line-height:1.5}
 .dlg .fld+.fld{margin-top:0}
 .dlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}
+.dlg.mcp{width:min(620px,calc(100vw - 32px))}
+.dlg.mcp textarea{resize:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.dlg.mcp p .mono{font:12px var(--f-mono);color:var(--ink)}
+.mcp-more{display:flex;gap:8px;flex-wrap:wrap;margin-right:auto}
 .menu{position:fixed;z-index:70;min-width:240px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px;display:flex;flex-direction:column;max-height:calc(100vh - 70px);overflow-y:auto}
 .menu button{border:0;background:none;border-radius:6px;padding:6px 10px;text-align:left;display:flex;justify-content:space-between;gap:18px;align-items:center}
 .menu button:hover,.menu button:focus-visible{background:var(--accent-soft);color:var(--accent);outline:none}

@@ -15,3 +15,5 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Rückgängig und Wiederholen für alle Änderungen am Modell.
 - Export als SVG, PNG, CSV, Markdown und ArchiMate-Austauschdatei (experimentell), Drucken.
 - Desktop-App für Windows, macOS und Linux mit nativem Menü und Dateizuordnung.
+- MCP-Server in der Desktop-App: KI-Werkzeuge wie Claude Code oder Codex lesen und ändern das offene Projekt über 15 Werkzeuge, ordnen ohne Koordinaten selbst an und sehen das Ergebnis als Bild. Adresse und Einrichtung stehen unter „MCP-Verbindung …“.
+- Skill „architekturdokumentation“, den der MCP-Server mitliefert: Architekturdokumentation aus einer Codebasis neu erstellen oder aktualisieren.

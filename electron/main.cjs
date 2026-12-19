@@ -1,12 +1,14 @@
-// Desktop-Hülle (Electron-Hauptprozess): Fenster, natives Menü, Dateidialoge.
+// Desktop-Hülle (Electron-Hauptprozess): Fenster, natives Menü, Dateidialoge, MCP-Server.
 // Die Oberfläche läuft abgeschottet (contextIsolation, sandbox) und erreicht das Dateisystem nur über die
 // wenigen Kanäle unten. Schreiben darf sie nur in Pfade, die der Mensch in einem Dialog gewählt hat.
 'use strict';
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, session, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const { mkdtempSync } = require('node:fs');
+const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
 const os = require('node:os');
+const http = require('node:http');
+const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 
 // Gleiche Angaben wie in src/core/brand.js und package.json. tests/brand.test.js prüft, dass sie übereinstimmen.
@@ -103,6 +105,7 @@ function createWindow() {
   });
   win.on('closed', () => {
     win = null; ready = false; dirty = false; closing = false;
+    mcpAbort();
     if (quitAfterClose) app.quit();
   });
   win.loadURL(DEV_URL ? DEV_URL + '/' : ORIGIN + '/index.html');
@@ -146,8 +149,10 @@ ipcMain.handle('file:save', async (e, a) => {
   if (!trusted(e) || !a || typeof a.text !== 'string') return null;
   let file = typeof a.path === 'string' && approved.has(a.path) ? a.path : null;
   if (!file) {
-    let name = path.basename(String(a.name || 'projekt'));
+    // suggest: ein Ort, den ein MCP-Werkzeug vorschlägt. Er füllt nur den Dialog vor, den Ort bestätigt der Mensch.
+    let name = typeof a.suggest === 'string' && path.isAbsolute(a.suggest) ? path.normalize(a.suggest) : path.basename(String(a.name || 'projekt'));
     if (!/\.[a-z0-9]+$/i.test(name)) name += '.' + EXT;
+    if (path.isAbsolute(name)) toFront();
     const r = await dialog.showSaveDialog(win, {title: 'Projekt speichern', defaultPath: name, filters: FILTERS});
     if (r.canceled || !r.filePath) return null;
     file = r.filePath;
@@ -156,6 +161,15 @@ ipcMain.handle('file:save', async (e, a) => {
   approved.add(file);
   app.addRecentDocument(file);
   return {name: path.basename(file), path: file};
+});
+// Eine Datei öffnen, deren Pfad ein MCP-Werkzeug nennt: nur nach Zustimmung im Dialog, der den Pfad zeigt.
+ipcMain.handle('file:open-path', async (e, p) => {
+  if (!trusted(e) || typeof p !== 'string' || !path.isAbsolute(p) || !fileArg([p])) return null;
+  const file = path.normalize(p);
+  toFront();
+  const r = await dialog.showMessageBox(win, {type: 'question', buttons: ['Öffnen', 'Ablehnen'], defaultId: 0, cancelId: 1,
+    message: 'Projektdatei öffnen?', detail: `Ein über MCP verbundenes Werkzeug möchte diese Datei öffnen:\n${file}`});
+  return r.response === 0 ? readProject(file) : null;
 });
 ipcMain.handle('file:export', async (e, a) => {
   if (!trusted(e) || !a || (typeof a.data !== 'string' && !(a.data instanceof Uint8Array))) return false;
@@ -177,11 +191,133 @@ ipcMain.on('app:ready', e => {
   if (!trusted(e)) return;
   ready = true;
   for (const [cmd, arg] of pendingCmds.splice(0)) win.webContents.send('menu', cmd, arg);
+  for (const call of mcp.queue.splice(0)) win.webContents.send('mcp:request', ...call);
   if (pendingFile) { const f = pendingFile; pendingFile = null; openPath(f).then(() => { if (SMOKE) smoke(); }); }
   else if (SMOKE) smoke();
 });
 ipcMain.on('app:close-now', e => { if (trusted(e)) { closing = true; win.close(); } });
 ipcMain.on('app:close-cancelled', e => { if (trusted(e)) quitAfterClose = false; });
+
+/* ---------- MCP-Server ---------- */
+// Ein KI-Werkzeug auf demselben Rechner bearbeitet darüber das offene Projekt (ADR 0011). Der Server lauscht nur auf 127.0.0.1,
+// verlangt einen Zugangsschlüssel und reicht jede Nachricht an die Oberfläche weiter: Dort liegen die Werkzeuge (src/core/mcp.js).
+const MCP_PORT = 47821;              // fest, damit die Einrichtung im KI-Werkzeug einen Neustart übersteht
+const MCP_MAX = 4 * 1024 * 1024;
+const MCP_WAIT = 10 * 60 * 1000;     // so lange darf eine Rückfrage an den Menschen offen bleiben
+const mcp = {enabled: true, token: '', server: null, port: 0, error: '', seq: 0, calls: new Map(), queue: []};
+const mcpFile = () => path.join(app.getPath('userData'), 'mcp.json');
+
+function mcpStore() {
+  try { writeFileSync(mcpFile(), JSON.stringify({enabled: mcp.enabled, token: mcp.token}), {mode: 0o600}); }
+  catch (err) { errors.push(`MCP-Einstellungen nicht gespeichert: ${err.message}`); }
+}
+function mcpLoad() {
+  try {
+    const s = JSON.parse(readFileSync(mcpFile(), 'utf8'));
+    mcp.enabled = s.enabled !== false;
+    if (typeof s.token === 'string' && s.token.length >= 32) mcp.token = s.token;
+  } catch { /* erster Start */ }
+  if (!mcp.token) { mcp.token = crypto.randomBytes(32).toString('base64url'); mcpStore(); }
+}
+const mcpInfo = () => ({enabled: mcp.enabled, running: !!mcp.server, url: mcp.server ? `http://127.0.0.1:${mcp.port}/mcp` : '', token: mcp.token, error: mcp.error});
+
+function mcpStart() {
+  return new Promise(done => {
+    if (!mcp.enabled || mcp.server) { done(); return; }
+    const listen = port => {
+      const srv = http.createServer(mcpRequest);
+      srv.once('error', err => { if (err.code === 'EADDRINUSE' && port) listen(0); else { mcp.error = String(err.message); done(); } });
+      srv.listen(port, '127.0.0.1', () => { mcp.server = srv; mcp.port = srv.address().port; mcp.error = ''; done(); });
+    };
+    listen(SMOKE ? 0 : MCP_PORT);
+  });
+}
+function mcpStop() {
+  if (!mcp.server) return;
+  mcp.server.close(); mcp.server.closeAllConnections();
+  mcp.server = null; mcp.port = 0;
+}
+// offene Aufrufe beenden, wenn das Fenster weg ist
+function mcpAbort() {
+  mcp.queue.length = 0;
+  for (const done of [...mcp.calls.values()]) done({status: 503, body: mcpError(-32603, 'Das Fenster von ArchBluebook wurde geschlossen.')});
+}
+const mcpError = (code, message) => ({jsonrpc: '2.0', id: null, error: {code, message}});
+
+function mcpAllowed(req) {
+  const m = /^Bearer (\S+)$/.exec(req.headers.authorization || '');
+  if (!m) return false;
+  const a = Buffer.from(m[1]), b = Buffer.from(mcp.token);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function mcpBody(req) {
+  return new Promise((res, rej) => {
+    const parts = []; let size = 0;
+    req.on('data', c => { size += c.length; if (size > MCP_MAX) { rej(new Error('too large')); req.destroy(); } else parts.push(c); });
+    req.on('end', () => res(Buffer.concat(parts).toString('utf8')));
+    req.on('error', rej);
+  });
+}
+// Eine Nachricht an die Oberfläche geben und auf ihre Antwort {status, body} warten
+function mcpForward(msg, headers) {
+  return new Promise(resolve => {
+    const id = ++mcp.seq;
+    const timer = setTimeout(() => done({status: 504, body: mcpError(-32603, 'ArchBluebook hat nicht rechtzeitig geantwortet.')}), MCP_WAIT);
+    const done = r => { clearTimeout(timer); mcp.calls.delete(id); resolve(r); };
+    mcp.calls.set(id, done);
+    if (!win) createWindow();
+    if (ready) win.webContents.send('mcp:request', id, msg, headers); else mcp.queue.push([id, msg, headers]);
+  });
+}
+async function mcpRequest(req, res) {
+  const reply = (status, body, extra = {}) => {
+    const text = body == null ? '' : JSON.stringify(body);
+    res.writeHead(status, {...(text ? {'Content-Type': 'application/json; charset=utf-8'} : {}), 'Cache-Control': 'no-store', ...extra});
+    res.end(text);
+  };
+  try {
+    // Nur Aufrufe an die eigene Adresse und nie aus einer Webseite: Ein Browser schickt Origin mit, ein KI-Werkzeug nicht.
+    const host = req.headers.host || '';
+    if (host !== `127.0.0.1:${mcp.port}` && host !== `localhost:${mcp.port}`) return reply(403, mcpError(-32600, 'Forbidden host'));
+    if (req.headers.origin) return reply(403, mcpError(-32600, 'Forbidden origin'));
+    if (new URL(req.url, 'http://127.0.0.1').pathname !== '/mcp') return reply(404, mcpError(-32600, 'Not found'));
+    if (!mcpAllowed(req)) return reply(401, mcpError(-32001, 'Unauthorized: Der Zugangsschlüssel fehlt oder stimmt nicht. Er steht in ArchBluebook unter „MCP-Verbindung“.'), {'WWW-Authenticate': 'Bearer'});
+    if (req.method !== 'POST') return reply(405, mcpError(-32600, 'Method not allowed'), {Allow: 'POST'});
+    let msg;
+    try { msg = JSON.parse(await mcpBody(req)); } catch { return reply(400, mcpError(-32700, 'Parse error')); }
+    const one = v => (Array.isArray(v) ? v[0] : v), headers = {version: one(req.headers['mcp-protocol-version']), method: one(req.headers['mcp-method']), name: one(req.headers['mcp-name'])};
+    if (Array.isArray(msg)) {   // ältere Fassungen des Protokolls erlauben mehrere Nachrichten in einem Aufruf
+      if (!msg.length || msg.length > 50) return reply(400, mcpError(-32600, 'Invalid batch'));
+      const out = [];
+      for (const m of msg) { const r = await mcpForward(m, {}); if (r.body) out.push(r.body); }
+      return out.length ? reply(200, out) : reply(202, null);
+    }
+    const r = await mcpForward(msg, headers);
+    return reply(r.status, r.body);
+  } catch (err) {
+    errors.push(`MCP: ${err && err.message}`);
+    if (!res.headersSent) reply(500, mcpError(-32603, 'Internal error'));
+    return undefined;
+  }
+}
+ipcMain.on('mcp:response', (e, id, r) => {
+  const done = trusted(e) && mcp.calls.get(id);
+  if (done) done({status: r && Number.isInteger(r.status) && r.status >= 200 && r.status < 600 ? r.status : 500, body: r && r.body !== undefined ? r.body : null});
+});
+ipcMain.handle('mcp:info', e => (trusted(e) ? mcpInfo() : null));
+ipcMain.handle('mcp:set', async (e, a) => {
+  if (!trusted(e) || !a) return null;
+  if (a.renew === true) mcp.token = crypto.randomBytes(32).toString('base64url');
+  if (typeof a.enabled === 'boolean') mcp.enabled = a.enabled;
+  mcpStore();
+  if (mcp.enabled) await mcpStart(); else mcpStop();
+  return mcpInfo();
+});
+function toFront() {
+  if (!win || SMOKE) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
 
 /* ---------- Menü ---------- */
 function buildMenu() {
@@ -199,7 +335,7 @@ function buildMenu() {
         item('Ansicht als SVG', 'export-svg'), item('Ansicht als PNG', 'export-png'), sep,
         item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
       item('Drucken, PDF …', 'print', 'CmdOrCtrl+P'), sep,
-      item('Projektangaben …', 'project'),
+      item('Projektangaben …', 'project'), item('MCP-Verbindung …', 'mcp'),
       ...(isMac ? [] : [sep, {role: 'quit', label: 'Beenden'}])]},
     {label: 'Bearbeiten', submenu: [
       item('Rückgängig', 'undo', 'CmdOrCtrl+Z'), item('Wiederholen', 'redo', isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y'),
@@ -219,7 +355,7 @@ function buildMenu() {
 
 /* ---------- Selbsttest: npm run smoke ---------- */
 // Startet die App unsichtbar und beendet sich mit 0 (gut) oder 1. Geprüft werden: Oberfläche und Schriften geladen,
-// Speichern über die Brücke, und die Rückfrage beim Schließen mit ungespeicherten Änderungen.
+// Speichern über die Brücke, der MCP-Server, und die Rückfrage beim Schließen mit ungespeicherten Änderungen.
 async function smoke() {
   const js = code => win.webContents.executeJavaScript(code);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -237,6 +373,26 @@ async function smoke() {
     const shot = args.find(a => a.startsWith('--shot='));
     if (shot) await fs.writeFile(shot.slice(7), (await win.webContents.capturePage()).toPNG());
 
+    // MCP-Server: ohne Schlüssel abgewiesen, mit Schlüssel eine Komponente anlegen, zurücknehmen und das Bild holen
+    const post = async (body, token = mcp.token) => {
+      const r = await fetch(`http://127.0.0.1:${mcp.port}/mcp`, {method: 'POST', body: JSON.stringify(body),
+        headers: {'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}`}});
+      return {status: r.status, json: await r.json().catch(() => null)};
+    };
+    const tool = async (name, a = {}) => (await post({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name, arguments: a}})).json.result.content[0];
+    const count = async () => JSON.parse((await tool('get_model')).text).nodes.length;
+    info.mcpDenied = (await post({jsonrpc: '2.0', id: 1, method: 'tools/list'}, 'falsch')).status === 401;
+    info.mcpTools = (await post({jsonrpc: '2.0', id: 1, method: 'tools/list'})).json.result.tools.length;
+    const n0 = await count();
+    await tool('add_nodes', {nodes: [{name: 'Smoke', x: 0, y: 0}]});
+    const n1 = await count();
+    await tool('undo');
+    info.mcpEdit = n1 === n0 + 1 && (await count()) === n0;
+    const img = await tool('get_image', {view: 'canvas'});
+    info.mcpImage = img.type === 'image' && img.mimeType === 'image/png' && img.data.length > 2000;
+    await wait(300);
+    info.mcpClean = !dirty;
+
     // Einen Baustein aus der Palette anlegen, dann schließen: Die Rückfrage muss kommen, „Verwerfen“ schließt das Fenster.
     await js(`(() => {
       const at = {bubbles: true, clientX: 5, clientY: 5};
@@ -252,7 +408,7 @@ async function smoke() {
     info.closed = !win;
 
     const ok = info.brand === NAME && info.tabs === 5 && info.nodes > 0 && info.bridge === 'object' && info.saved
-      && info.dirty && info.asked && info.closed && errors.length === 0;
+      && info.mcpDenied && info.mcpTools >= 10 && info.mcpEdit && info.mcpImage && info.mcpClean && info.dirty && info.asked && info.closed && errors.length === 0;
     console.log(JSON.stringify({ok, ...info, errors}));
     app.exit(ok ? 0 : 1);
   } catch (err) {
@@ -270,6 +426,7 @@ app.on('second-instance', (_e, argv) => {
 });
 app.on('open-file', (e, file) => { e.preventDefault(); openPath(file); });
 app.on('before-quit', () => { quitAfterClose = true; });
+app.on('will-quit', mcpStop);
 app.on('window-all-closed', () => { if (!isMac && !SMOKE) app.quit(); });
 app.on('activate', () => { if (!win) createWindow(); });
 app.on('web-contents-created', (_e, contents) => { contents.on('will-attach-webview', e => e.preventDefault()); });
@@ -278,6 +435,8 @@ app.whenReady().then(() => {
   protocol.handle('app', serve);
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
   buildMenu();
+  mcpLoad();
+  mcpStart();
   createWindow();
   if (SMOKE) setTimeout(() => { console.error(JSON.stringify({ok: false, errors: ['Zeitüberschreitung: die Oberfläche hat sich nicht gemeldet.', ...errors]})); app.exit(1); }, 30000);
 });
