@@ -1,6 +1,6 @@
 // Projektdatei: ein JSON-Dokument mit dem ganzen Architekturmodell.
 // Hier stehen das leere Projekt, die Prüfung beim Laden und das Schreiben.
-import { TYPES, PROV, FW_LBL, RULE_STATUS } from './catalog.js';
+import { TYPES, PROV, ROLES, AREA_KIND, FW_LBL, RULE_STATUS } from './catalog.js';
 import { BRAND } from './brand.js';
 import { normalizeContract } from './interfaces.js';
 
@@ -11,10 +11,10 @@ export const EXT = BRAND.ext;
 export function emptyProject(name = 'Neues Projekt') {
   return {
     format: FORMAT, version: VERSION,
-    meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ'},
+    meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ', confluencePrefix: ''},
     segments: [],     // Netzsegmente: {id, name}. Jede Zone und jedes Teilnetz gehört zu einem Segment.
     junctions: [],    // gedachte Knoten ohne Komponenten, z. B. ein Transit-Hub: {id, name}
-    areas: [],        // Flächen: Zone, Teilnetz, Cluster, Namespace
+    areas: [],        // Flächen: Zone, Teilnetz, Gruppe, Cluster, Namespace
     nodes: [],        // Komponenten. ext: Nachbarsystem außerhalb des eigenen Systems
     fws: [],          // Firewalls und Security Groups
     transitions: [],  // Übergänge zwischen Segmenten: {id, a, b, hops, sa, sb}
@@ -53,7 +53,7 @@ export function normalize(raw) {
 
   for (const a of list(raw.areas)) {
     const id = uniq(a.id, 'Fläche '); if (!id) continue;
-    const kind = ['zone', 'subzone', 'cluster', 'ns'].includes(a.kind) ? a.kind : 'zone';
+    const kind = AREA_KIND[a.kind] ? a.kind : 'zone';
     const o = {id, kind, label: str(a.label, id), sub: str(a.sub), x: num(a.x), y: num(a.y), w: Math.max(40, num(a.w, 300)), h: Math.max(40, num(a.h, 200))};
     if (kind === 'zone' || kind === 'subzone') {
       o.prov = PROV[a.prov] ? a.prov : 'other';
@@ -61,6 +61,7 @@ export function normalize(raw) {
       if (!segs.has(o.seg)) { p.segments.push({id: o.seg, name: o.label}); segs.add(o.seg); }
       if (a.inline) o.inline = true;
     }
+    if (ROLES[a.role] && ROLES[a.role].kind === kind) o.role = a.role;
     p.areas.push(o);
   }
   for (const n of list(raw.nodes)) {

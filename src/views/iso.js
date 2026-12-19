@@ -3,7 +3,7 @@
 import { $, $$, esc, clamp, f1 } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
 import { TYPES } from '../core/catalog.js';
-import { M, S, R, D, nd, fwBy, connStatus, fwsOf, segName, bounds } from '../core/state.js';
+import { M, S, R, D, nd, fwBy, connStatus, fwsOf, segName, bounds, stacked } from '../core/state.js';
 import { roundPath } from '../core/routing.js';
 
 export const ISO_VIEWS = {front: [0, 35], iso: [32, 38], top: [0, 90], left: [-90, 35], back: [180, 35], right: [90, 35]};
@@ -40,7 +40,7 @@ export function renderIso() {
   // Bodentext sucht sich in seiner Fläche eine freie Ecke: erst vorne, wo kein Block davor steht, sonst hinten
   const U = (x, y) => x * ux + y * uy, V = (x, y) => x * vx + y * vy;
   const uv = r => { const a = U(r[0], r[1]), b = U(r[2], r[3]), c = V(r[0], r[1]), d = V(r[2], r[3]); return [Math.min(a, b), Math.min(c, d), Math.max(a, b), Math.max(c, d)]; };
-  const plates = M.areas.filter(a => a.kind === 'cluster' || a.kind === 'subzone');
+  const plates = stacked().filter(a => a.kind === 'cluster' || a.kind === 'subzone' || a.kind === 'group');
   // Hindernisse mit Sichtschatten: was aus der Blickrichtung hinter einem Block liegt, ist im Bild verdeckt
   const cot = cp / Math.max(sp, .25);
   const shadow = (r, hgt) => { const q = uv(r), L = Math.min(hgt * cot, 150), du = U(-st * L, -ct * L), dv = V(-st * L, -ct * L); return [Math.min(q[0], q[0] + du) - 3, Math.min(q[1], q[1] + dv) - 1, Math.max(q[2], q[2] + du) + 3, Math.max(q[3], q[3] + dv) + 1]; };

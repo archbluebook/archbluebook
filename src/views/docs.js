@@ -2,7 +2,7 @@
 import { $, esc } from '../core/util.js';
 import { ico } from '../core/icons.js';
 import { TYPES, CRIT, SLO, pill } from '../core/catalog.js';
-import { M, S, nd, fwBy, connStatus, fwsOf, segName, inRect } from '../core/state.js';
+import { M, S, nd, fwBy, connStatus, fwsOf, segName, inRect, stacked } from '../core/state.js';
 import { fld, fld2, pairsText, linksText } from './ui.js';
 
 const grpBox = g => `<div class="grp"><h4><span>${esc(g.name)}</span><span style="color:var(--ink-2)">${g.m.length}</span></h4><ul>${g.m.map(m => `<li><span>${esc(m[0])}</span><span>${esc(m[1])}</span></li>`).join('') || '<li><span style="color:var(--ink-2)">noch keine Adressen</span></li>'}</ul></div>`;
@@ -15,7 +15,7 @@ export function renderDocs() {
   const n = nd(S.docSel), body = $('#doc-body');
   if (!n) { body.innerHTML = `<div class="docin"><article><h1>Noch keine Komponenten</h1><p>Im Canvas Bausteine auf die Zeichenfläche ziehen. Jede Komponente bekommt hier ihre eigene Seite.</p></article></div>`; return; }
   const t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id), ed = S.docEdit, d = n.doc;
-  const host = M.areas.filter(a => (a.kind === 'cluster' || a.kind === 'ns') && inRect(a, n.x, n.y)).map(a => a.label).join(' › ') || 'eigenständig';
+  const host = stacked().filter(a => !a.seg && inRect(a, n.x, n.y)).map(a => a.label).join(' › ') || 'eigenständig';
   const purpose = ed
     ? fld('Kurzbeschreibung', 'node', n.id, 'desc', n.desc, {rows: 3}) + fld('Weitere Absätze', 'node', n.id, 'doc.more', d.more.join('\n\n'), {rows: 6, as: 'paras', hint: 'Absätze durch eine Leerzeile trennen.'})
     : `<p>${esc(n.desc || 'Noch nicht beschrieben.')}</p>${d.more.map(p => `<p>${esc(p)}</p>`).join('')}`;

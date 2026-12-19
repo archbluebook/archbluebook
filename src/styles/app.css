@@ -9,7 +9,7 @@
   --ok-soft:#DFF3EA; --pend-soft:#FBEBCF; --miss-soft:#FBE0E0; --exp-soft:#E7EBF0;
   --fw:#1D2633; --fw-ic:#FF7A3D;
   --c-ext:#64748B; --c-net:#2573C7; --c-app:#6A4BD6; --c-data:#0B8F82; --c-sec:#A86A12;
-  --p-aws:#F08C00; --p-azure:#0078D4; --p-gcp:#2E9E4F; --p-otc:#E20074; --p-onprem:#55657C; --p-dmz:#7A4DE8; --p-inet:#8793A5; --p-other:#3F8FA8;
+  --p-aws:#F08C00; --p-azure:#0078D4; --p-gcp:#2E9E4F; --p-otc:#E20074; --p-onprem:#55657C; --p-dmz:#7A4DE8; --p-intranet:#9A6A45; --p-inet:#8793A5; --p-other:#3F8FA8;
   --canvas:#F3F5F8; --dot:#CCD3DD; --node:#FFFFFF; --node-line:#C2CAD6; --edge:#5C6A7E;
   --shadow:0 1px 2px rgba(23,32,46,.08),0 8px 24px rgba(23,32,46,.10);
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px;
@@ -28,7 +28,7 @@
     --ok-soft:#12332A; --pend-soft:#3A2B10; --miss-soft:#3D1A1D; --exp-soft:#222B38;
     --fw:#2A1A12; --fw-ic:#FF8A52;
     --c-ext:#93A1B5; --c-net:#5AA2F0; --c-app:#A08BFF; --c-data:#3CC9BA; --c-sec:#E0A84A;
-    --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-inet:#8793A5; --p-other:#3F8FA8;
+    --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-intranet:#C99A72; --p-inet:#8793A5; --p-other:#3F8FA8;
     --canvas:#0A0F15; --dot:#222B37; --node:#18202C; --node-line:#344257; --edge:#8D9AAD;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);
   }
@@ -42,7 +42,7 @@
   --ok-soft:#12332A; --pend-soft:#3A2B10; --miss-soft:#3D1A1D; --exp-soft:#222B38;
   --fw:#2A1A12; --fw-ic:#FF8A52;
   --c-ext:#93A1B5; --c-net:#5AA2F0; --c-app:#A08BFF; --c-data:#3CC9BA; --c-sec:#E0A84A;
-  --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-inet:#8793A5; --p-other:#3F8FA8;
+  --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-intranet:#C99A72; --p-inet:#8793A5; --p-other:#3F8FA8;
   --canvas:#0A0F15; --dot:#222B37; --node:#18202C; --node-line:#344257; --edge:#8D9AAD;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);
 }
@@ -98,6 +98,9 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 #v-canvas .right{border-left:1px solid var(--line)}
 .sel{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--radius-md);padding:6px 8px;width:100%;min-width:0}
 .stencils{display:flex;flex-direction:column;gap:1px;margin:0 -6px}
+.stencils>.hint{padding:4px 6px}
+.st-g{font:600 12px/1.4 var(--f-body);color:var(--ink-2);padding:10px 6px 2px}
+.st-g:first-child{padding-top:2px}
 .st{border:0;background:none;border-radius:var(--radius-md);padding:4px 6px;display:flex;align-items:center;gap:10px;text-align:left;line-height:1.25;cursor:grab;touch-action:none;user-select:none;min-height:32px}
 .st span{min-width:0;overflow-wrap:anywhere}
 .st:hover{background:var(--panel-2)}
@@ -135,6 +138,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .ar-cluster>.ar-box{fill:color-mix(in srgb,var(--c-net) 6%,var(--node));stroke:color-mix(in srgb,var(--c-net) 55%,var(--canvas));stroke-dasharray:7 4;stroke-width:1.2}
 .ar-ns>.ar-box{fill:none;stroke:var(--node-line);stroke-dasharray:2 4;stroke-width:1.1}
 .ar-subzone>.ar-box{stroke-dasharray:7 4;stroke-width:1.2}
+.ar-group>.ar-box{fill:color-mix(in srgb,var(--pc) 4%,transparent);stroke:color-mix(in srgb,var(--pc) 45%,var(--canvas));stroke-width:1.2}
 .ar.sel>.ar-box{stroke:var(--accent);stroke-width:2.2;stroke-dasharray:none}
 .ar-badge{fill:var(--pc)}
 .ar-badge-t{fill:var(--pt);font:700 9.5px var(--f-disp);letter-spacing:.07em;text-anchor:middle}
@@ -180,7 +184,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .rubber{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
 .mk-edge{fill:var(--edge)}.mk-acc{fill:var(--accent)}.mk-pend{fill:var(--pend)}.mk-miss{fill:var(--miss)}
 .hide-zones .ar-zone>.ar-box,.hide-zones .ar-subzone>.ar-box,.hide-zones .al-zone,.hide-zones .al-subzone{display:none}
-.hide-plat .ar-cluster,.hide-plat .ar-ns,.hide-plat .al-cluster,.hide-plat .al-ns{display:none}
+.hide-plat .ar-cluster,.hide-plat .ar-ns,.hide-plat .ar-group,.hide-plat .al-cluster,.hide-plat .al-ns,.hide-plat .al-group{display:none}
 .hide-nodes #g-nodes{display:none}.hide-fws #g-fws{display:none}.hide-conns #g-edges,.hide-conns #g-top{display:none}
 
 /* Inspektor */
@@ -369,6 +373,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .iso-zt{font:700 19px var(--f-disp);letter-spacing:.1em;fill:var(--ink-2)}
 .iso-plate{fill:color-mix(in srgb,var(--c-net) 13%,var(--panel));stroke:color-mix(in srgb,var(--c-net) 60%,var(--panel));stroke-width:1.6;stroke-dasharray:9 5;fill-opacity:.85}
 .iso-plate.k-subzone{fill:color-mix(in srgb,var(--p-onprem) 14%,var(--panel));stroke:var(--p-onprem)}
+.iso-plate.k-group{fill:color-mix(in srgb,var(--p-onprem) 6%,var(--panel));stroke:var(--p-onprem);stroke-dasharray:none;stroke-width:1.2}
 .iso-pt{font:600 13px var(--f-body);fill:var(--ink-2)}
 .ie{fill:none;stroke:var(--edge);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .ie.st-pending{stroke:var(--pend)}.ie.st-missing{stroke:var(--miss)}

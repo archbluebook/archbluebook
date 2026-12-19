@@ -12,7 +12,7 @@ export const D = {rules: []};      // aus Verbindungen und Routen abgeleitete Fi
 export const S = {
   view: 'canvas', sel: null, cam: {x: 0, y: 0, k: 1}, fitted: false, tool: 'select',
   layers: {zones: true, plat: true, nodes: true, fws: true, conns: true, labels: false},
-  scen: 'all', set: 'gen', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, docSel: null, docEdit: false,
+  scen: 'all', set: 'gen', stq: '', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, docSel: null, docEdit: false,
   iso: {th: 32, ph: 38, spread: 0, zoom: 1, px: 0, py: 0, flow: true, labels: true, pick: null},
   ifc: {tab: 'ctx', sel: null, edit: false},   // Schnittstellen: Reiter, Auswahl {t: 'conn' | 'node', id}, Vertrag in Bearbeitung
   // aufgeklappte Abschnitte der Seitenleisten, je Schlüssel. Die Abschnitte des Vertragsformulars stehen zu Beginn offen.
@@ -27,6 +27,10 @@ export const segBy = id => M.segments.find(s => s.id === id) || M.junctions.find
 export const segName = id => (segBy(id) || {}).name || 'ohne Zone';
 export const isSel = (t, id) => !!S.sel && S.sel.t === t && S.sel.id === id;
 export const inRect = (a, x, y) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
+
+// Flächen in der Reihenfolge, in der sie übereinanderliegen: von groß nach klein.
+// So liegt eine Fläche immer über der, die sie umschließt, gleich welcher Art sie ist und wann sie angelegt wurde.
+export const stacked = (areas = M.areas) => [...areas].sort((a, b) => b.w * b.h - a.w * a.h);
 
 // Segment an einer Stelle: die kleinste Zone oder das kleinste Teilnetz, das den Punkt enthält, sonst die nächste Zone
 export function segAt(x, y) {

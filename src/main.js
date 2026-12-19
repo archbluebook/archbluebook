@@ -16,16 +16,22 @@ import { M, S, R, D, on, fwBy } from './core/state.js';
 import * as act from './core/actions.js';
 import { emptyProject, normalize, parse, serialize, EXT } from './core/project.js';
 import { rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml } from './core/exporters.js';
+import { confluencePackage, defaultPrefix } from './core/confluence.js';
+import { zip } from './core/zip.js';
 import * as io from './platform/io.js';
 import { toast, formDialog, confirmDialog, popMenu, convert } from './views/ui.js';
-import { initCanvas, renderCanvasView, fit } from './views/canvas.js';
-import { renderDeploy } from './views/deploy.js';
+import { initCanvas, renderCanvasView, renderCanvas, fit } from './views/canvas.js';
+import { renderDeploy, deploySvg } from './views/deploy.js';
 import { initFw, renderFw } from './views/firewall.js';
 import { initDocs, renderDocs } from './views/docs.js';
 import { initIfc, renderIfc } from './views/interfaces.js';
 import { initIso, renderIso } from './views/iso.js';
-import { viewSvg, svgToPng } from './views/image.js';
+import { viewSvg, canvasSvg, svgToPng } from './views/image.js';
+import { mcpDialog } from './views/mcp.js';
+import { createMcp } from './core/mcp.js';
+import uploadScript from '../scripts/confluence-upload.mjs?raw';
 import sample from './data/sample.json';
+import skill from '../skills/architekturdokumentation/SKILL.md?raw';
 
 // Kennung (auch im Adress-Hash), Titel, Symbol, Abschnitt, Zeichenfunktion, Kurztitel für schmale Fenster
 const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas', renderCanvasView, 'Canvas'], ['schnittstellen', 'Schnittstellen', 'context', 'v-ifc', renderIfc, 'Kontext'], ['deployment', 'Deployment View', 'sheet', 'v-deploy', renderDeploy, 'Deployment'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw', renderFw, 'Firewall'], ['komponenten', 'Komponenten', 'doc', 'v-docs', renderDocs, 'Doku'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d', renderIso, '3D']];
@@ -92,8 +98,9 @@ async function guard() {
   if (a === 'ok') return save(false);
   return a === 'alt';
 }
-async function save(saveAs) {
-  const res = await io.saveFile({text: serialize(M), name: fileName(), path: act.doc.path, handle: act.doc.handle, saveAs});
+// suggest: ein Ort, den ein MCP-Werkzeug vorschlägt und der Mensch im Dialog bestätigt
+async function save(saveAs, suggest) {
+  const res = await io.saveFile({text: serialize(M), name: fileName(), path: act.doc.path, handle: act.doc.handle, saveAs, suggest});
   if (!res) return false;
   act.markSaved(res);
   toast(`Gespeichert: ${res.name}`);
@@ -144,14 +151,75 @@ async function exportImage(kind) {
     : await io.exportFile({name, data: await svgToPng(svg), mime: 'image/png', label: 'PNG-Bild', ext: 'png'});
   if (ok) toast(`Exportiert: ${name}`);
 }
-async function exportText(suffix, ext, mime, label, data) {
-  const name = `${baseName()}-${suffix}.${ext}`;
+async function exportText(suffix, ext, mime, label, data, fixed) {
+  const name = fixed || `${baseName()}-${suffix}.${ext}`;
   if (await io.exportFile({name, data, mime, label, ext})) toast(`Exportiert: ${name}`);
+}
+// Das Canvas für ein Dokument: hell, alle Ebenen, ohne Auswahl und Szenario. Danach steht wieder, was vorher zu sehen war.
+function overviewSvg() {
+  const el = document.documentElement, keep = {sel: S.sel, scen: S.scen, layers: {...S.layers}, theme: el.dataset.theme};
+  try {
+    Object.assign(S, {sel: null, scen: 'all'});
+    Object.assign(S.layers, {zones: true, plat: true, nodes: true, fws: true, conns: true});
+    el.dataset.theme = 'light';
+    renderCanvas();
+    return canvasSvg(M.meta.name);
+  } finally {
+    Object.assign(S, {sel: keep.sel, scen: keep.scen}); Object.assign(S.layers, keep.layers);
+    if (keep.theme) el.dataset.theme = keep.theme; else delete el.dataset.theme;
+    renderCanvas();
+  }
+}
+async function exportConfluence() {
+  const std = defaultPrefix(M);
+  const v = await formDialog({title: 'Confluence-Paket', intro: 'Ein ZIP-Archiv mit allen Seiten, den Diagrammen und einem Skript, das daraus den Seitenbaum in Confluence anlegt.', ok: 'Exportieren',
+    fields: [{name: 'prefix', label: 'Vorsatz der Seitentitel', value: M.meta.confluencePrefix || std, hint: 'Titel müssen in einem Confluence-Bereich eindeutig sein.'}]});
+  if (!v) return;
+  const prefix = v.prefix.trim() || std, stored = prefix === std ? '' : prefix;
+  if (stored !== M.meta.confluencePrefix) act.setMeta({confluencePrefix: stored});
+  const deployment = deploySvg();
+  const pack = confluencePackage(M, R, D.rules, {prefix, appVersion: __APP_VERSION__, script: uploadScript, project: serialize(M), csv: rulesCsv(M, D.rules),
+    images: {overview: M.nodes.length || M.areas.length ? await svgToPng(overviewSvg()) : null, deployment: await svgToPng(deployment), deploymentSvg: deployment}});
+  const name = `${pack.folder}.zip`;
+  if (await io.exportFile({name, data: zip(pack.files), mime: 'application/zip', label: 'ZIP-Archiv', ext: 'zip'})) toast(`Exportiert: ${name}. Das Hochladen beschreibt LIESMICH.txt im Archiv.`);
 }
 function print() {
   if (S.view === 'canvas' || S.view === 'ansicht-3d') { toast('Zum Drucken bitte die Deployment View, die Firewall-Freigaben oder die Komponenten öffnen. Canvas und 3D-Ansicht lassen sich als PNG oder SVG exportieren.'); return; }
   window.print();
 }
+/* ---------- MCP: was die Werkzeuge aus src/core/mcp.js von der Oberfläche brauchen ---------- */
+function mcpSvg(view) {
+  show({canvas: 'canvas', deployment: 'deployment', '3d': 'ansicht-3d'}[view]);
+  return viewSvg(M.meta.name);
+}
+const mcp = createMcp({version: __APP_VERSION__, skill, host: {
+  guard,
+  svg: mcpSvg,
+  // als PNG, längste Seite höchstens 2000 Bildpunkte
+  image: async view => {
+    const svg = mcpSvg(view), side = Math.max(...[/ width="(\d+)"/, / height="(\d+)"/].map(re => +(re.exec(svg) || [0, 1600])[1]));
+    const png = await svgToPng(svg, Math.min(1.5, 2000 / side));
+    let bin = '';
+    for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+    return {data: btoa(bin), mimeType: 'image/png'};
+  },
+  save: async path => ((await save(!!path && path !== act.doc.path, path)) ? {name: act.doc.name, path: act.doc.path} : null),
+  open: async path => {
+    if (!(await guard())) return false;
+    const f = await io.desktop.openPath(path);
+    if (f) load(f.text, {name: f.name, path: f.path});
+    return !!f;
+  }
+}});
+// Nachrichten nacheinander abarbeiten, damit ein Aufruf mit Rückfrage den nächsten nicht überholt
+let mcpChain = Promise.resolve();
+function onMcp(id, msg, headers) {
+  mcpChain = mcpChain.then(() => mcp.handle(msg, headers))
+    .catch(e => ({status: 500, body: {jsonrpc: '2.0', id: null, error: {code: -32603, message: String((e && e.message) || e)}}}))
+    .then(r => io.desktop.mcpReply(id, r));
+}
+const saveSkill = () => exportText('skill', 'md', 'text/markdown;charset=utf-8', 'Skill (Markdown)', skill, 'SKILL.md');
+
 function toggleTheme() {
   const el = document.documentElement, dark = el.dataset.theme ? el.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   el.dataset.theme = dark ? 'light' : 'dark';
@@ -162,7 +230,7 @@ const inField = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 
 // Bedienung der Zeichenfläche: steht hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in der Seitenleiste
 const HELP = {
-  canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'],
+  canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'], ['Firewall zwischen zwei Zonen', 'legt den Übergang an'], ['Firewall auf dem Rand eines Teilnetzes', 'trennt es von der Zone darum'],
     ['Pfeiltasten', 'Auswahl rücken, mit Umschalt weiter'], ['Entf', 'Auswahl löschen'], [MOD + 'D', 'Baustein duplizieren'], ['V, H, C', 'Auswahl, Verschieben, Verbinden']],
   'ansicht-3d': [['Ziehen', 'frei drehen'], ['Mausrad', 'zoomen'], ['Umschalt + Ziehen', 'verschieben'], ['Doppelklick', 'Ansicht zurücksetzen'], ['Klick auf einen Block', 'seine Verbindungen hervorheben'],
     ['Orangefarbene Wände', 'Firewalls'], ['Gelbe und rote Punkte', 'offene Freigaben']]
@@ -181,6 +249,8 @@ const COMMANDS = {
   'export-md': () => exportText('dokumentation', 'md', 'text/markdown;charset=utf-8', 'Markdown', docsMarkdown(M, R, D.rules)),
   'export-ifc': () => exportText('schnittstellen', 'md', 'text/markdown;charset=utf-8', 'Markdown', interfacesMarkdown(M)),
   'export-archimate': () => exportText('archimate', 'xml', 'application/xml', 'ArchiMate-Austauschdatei', archimateXml(M)),
+  'export-confluence': exportConfluence,
+  mcp: () => (io.isDesktop ? mcpDialog({desktop: io.desktop, saveSkill, toast}) : toast('Den MCP-Server gibt es nur in der Desktop-App.')),
   print, theme: toggleTheme, help, fit: () => { if (S.view === 'canvas') fit(); },
   about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen', cancel: false}),
   // nur aus der Desktop-App
@@ -198,8 +268,8 @@ function openMenu(anchor) {
     {head: 'Datei'}, {cmd: 'new', label: 'Neues Projekt …'}, {cmd: 'open', label: 'Öffnen …', key: MOD + 'O'}, {cmd: 'sample', label: 'Beispiel laden'},
     {cmd: 'save', label: 'Speichern', key: MOD + 'S'}, {cmd: 'save-as', label: 'Speichern unter …', key: (io.isMac ? '⇧⌘' : 'Strg+Umschalt+') + 'S'}, '-',
     {head: 'Exportieren'}, {cmd: 'export-svg', label: 'Ansicht als SVG'}, {cmd: 'export-png', label: 'Ansicht als PNG'}, {cmd: 'export-csv', label: 'Firewall-Regeln als CSV'},
-    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-ifc', label: 'Schnittstellen als Markdown'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
-    {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'theme', label: 'Hell oder dunkel'}, {cmd: 'about', label: `Über ${BRAND.name}`}
+    {cmd: 'export-md', label: 'Dokumentation als Markdown'}, {cmd: 'export-ifc', label: 'Schnittstellen als Markdown'}, {cmd: 'export-confluence', label: 'Confluence-Paket …'}, {cmd: 'export-archimate', label: 'ArchiMate-Austauschdatei'}, {cmd: 'print', label: 'Drucken, PDF …'}, '-',
+    {cmd: 'project', label: 'Projektangaben …'}, {cmd: 'theme', label: 'Hell oder dunkel'}, ...(io.isDesktop ? [{cmd: 'mcp', label: 'MCP-Verbindung …'}] : []), {cmd: 'about', label: `Über ${BRAND.name}`}
   ], run);
 }
 
@@ -315,8 +385,8 @@ function start() {
   if (!restore()) act.loadProject(normalize(structuredClone(sample)).project);
   started = true;
   show(location.hash.slice(1) || 'canvas', false);
-  if (io.desktop) { io.desktop.onMenu(run); io.desktop.ready(); }
+  if (io.desktop) { io.desktop.onMenu(run); io.desktop.onMcp(onMcp); io.desktop.ready(); }
 }
 start();
 // Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
-if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml};
+if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, mcp, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml, confluencePackage, zip, overviewSvg};
