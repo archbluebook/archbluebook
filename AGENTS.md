@@ -1,0 +1,89 @@
+# AGENTS.md
+
+Anleitung für KI-Agenten und Menschen, die an ArchBluebook arbeiten. Sie beschreibt, wie der Code aufgebaut ist, welche Regeln gelten und wie man eine Änderung prüft.
+
+## Was das Projekt ist
+
+ArchBluebook dokumentiert die Architektur von Enterprise-Systemen über mehrere Netze hinweg. Ein Modell (Zonen, Bausteine, Firewalls, Verbindungen) speist fünf Ansichten: Canvas, Deployment View, Firewall-Freigaben, Komponenten, 3D-Ansicht. Die Oberfläche ist eine Web-Anwendung ohne Framework, die Desktop-App eine Electron-Hülle darum.
+
+Das Projekt ist Open Source unter Apache-2.0 und verfolgt zunächst keinen kommerziellen Zweck.
+
+## Befehle
+
+```bash
+npm ci                 # Abhängigkeiten installieren
+npm run dev            # Oberfläche im Browser, http://localhost:5173
+npm test               # Tests (vitest, laufen in Node ohne Browser)
+npm run build          # Oberfläche nach dist/ bauen
+npm run smoke          # Desktop-App unsichtbar starten und prüfen, Ergebnis als JSON, Exit-Code 0 oder 1
+npm run desktop:dev    # Desktop-App auf dem Entwicklungsserver
+npm run dist           # Pakete für das eigene Betriebssystem
+```
+
+Vor jedem Abschluss einer Änderung: `npm test` und `npm run build`. Bei Änderungen an `electron/` oder am Dateizugriff zusätzlich `npm run smoke`.
+
+## Aufbau
+
+```
+index.html             App-Gerüst mit Content-Security-Policy
+src/main.js            Einstieg: Kopfzeile, Befehle (Datei, Export, Rückgängig), Verdrahtung
+src/core/              Fachlogik, läuft ohne DOM und ist getestet
+  brand.js             Name, Kennung und Dateiendung des Werkzeugs
+  catalog.js           Bausteintypen, Paletten, Anbieter, Statuswerte
+  project.js           Projektdatei: leeres Projekt, prüfen und auffüllen, lesen, schreiben
+  routing.js           Wegführung der Verbindungen, abgeleitete Firewall-Regeln, Status
+  state.js             Modell M, abgeleitete Daten R und D, Oberflächenzustand S, Ereignisse
+  actions.js           alle Änderungen am Modell, Rückgängig, ungespeicherte Änderungen
+  exporters.js         CSV, Markdown, ArchiMate-XML
+src/views/             je Ansicht ein Modul, dazu ui.js (Dialoge, Menüs, Formularfelder) und image.js (SVG, PNG)
+src/platform/io.js     Dateizugriff: im Browser über dessen Dialoge, in der Desktop-App über window.desktop
+src/styles/            app.css (Grundgestaltung), editor.css (Formulare, Dialoge, Druck)
+src/data/sample.json   das eingebaute Beispiel „Kundenportal“
+electron/main.cjs      Hauptprozess: Fenster, Menü, Dateidialoge, Protokoll app://
+electron/preload.cjs   die Brücke window.desktop
+scripts/               Entwicklungsstart, Symbol, Beispieldatei, Release
+tests/                 vitest
+docs/adr/              Architekturentscheidungen
+docs/dateiformat.md    Aufbau der Projektdatei
+mockup/                der ursprüngliche Prototyp als Gestaltungsreferenz, nicht Teil des Builds
+```
+
+## Wie die Daten fließen
+
+- `M` ist das Projekt, so wie es in der Datei steht. `R` (Route je Verbindung) und `D.rules` (Firewall-Regeln) werden bei jeder Änderung aus `M` neu berechnet. `S` ist Oberflächenzustand wie Auswahl und Zoom.
+- Eine Änderung läuft so: Ansicht ruft eine Funktion aus `actions.js`, die ändert `M` und ruft `commit()`. `commit()` berechnet `R` und `D` neu, legt einen Rückgängig-Schritt an und meldet `change`. `main.js` zeichnet daraufhin die sichtbare Ansicht neu.
+- Formularfelder tragen `data-o`, `data-id`, `data-p`. Ein zentraler `change`-Handler in `main.js` schreibt sie über `act.setField` zurück. Schaltflächen tragen `data-act`, `data-cmd` oder `data-go`.
+- Ansichten bauen HTML oder SVG als Text und setzen es mit `innerHTML`. Alles, was aus dem Modell kommt, geht dabei durch `esc()`.
+
+## Regeln
+
+1. **Das Modell ändert nur `actions.js`.** Ansichten und `main.js` schreiben nie direkt in `M`. Jede Aktion endet mit `commit()`, sonst fehlen Rückgängig-Schritt und Neuberechnung.
+2. **Abgeleitetes wird nicht gespeichert.** Routen, Regeln und Status stehen nie in der Projektdatei. Eine Regel entsteht aus Verbindung mal Firewall auf ihrem Weg. Abweichungen je Firewall stehen in `conn.per`.
+3. **Wer Lage oder Topologie ändert, erhält die Freigaben.** Vor der Änderung `clearancesBefore()` (oder `dragStart()`), danach `keepClearances()` (oder `dragEnd()`). Firewalls, die auf dem Weg bleiben, behalten Status und Ticket, neue brauchen eine Freigabe.
+4. **`src/core/` bleibt ohne DOM.** Die Tests laufen in Node. Neue Fachlogik gehört dorthin und bekommt einen Test in `tests/`.
+5. **Der Name steht an vier Stellen:** `src/core/brand.js`, `package.json`, `electron/main.cjs` und im Seitentitel von `index.html`. `tests/brand.test.js` prüft, dass sie übereinstimmen. Im übrigen Code `BRAND` verwenden.
+6. **Das Dateiformat ist ein Versprechen.** Neue Felder brauchen einen Vorgabewert in `normalize()`. Eine Änderung, die alte Dateien anders liest, hebt `VERSION`, bekommt eine Umwandlung in `normalize()`, einen Test, einen Eintrag in `docs/dateiformat.md` und ein ADR.
+7. **Kein Netzwerk zur Laufzeit.** Keine Telemetrie, keine nachgeladenen Schriften oder Skripte. Die Content-Security-Policy in `index.html` bleibt bei `'self'`.
+8. **Die Desktop-Hülle bleibt eng.** Kein Node in der Oberfläche. Jeder neue Kanal in `electron/main.cjs` prüft `trusted(e)` und seine Argumente. Geschrieben wird nur in Pfade, die in einem Dialog gewählt wurden (`approved`). Siehe [ADR 0006](docs/adr/0006-sicherheitsmodell-der-desktop-app.md).
+9. **`mockup/` nicht anfassen.** Es ist die Gestaltungsreferenz.
+
+## Texte der Oberfläche
+
+Deutsch, mit echten Umlauten und deutschen Anführungszeichen („so“). Eine Meldung sagt, was passiert ist und was als Nächstes zu tun ist. Fachbegriffe wie Deployment View, Canvas oder Security Group bleiben englisch, wenn sie im Betrieb so heißen.
+
+## Eine Änderung an der Oberfläche prüfen
+
+`npm run dev` starten und die betroffene Ansicht im Browser durchspielen. Nur im Entwicklungsserver gibt es `window.__app` mit `M`, `S`, `R`, `D`, `act` und den Exportfunktionen für die Konsole. Module per `import()` in der Konsole nachzuladen liefert eine zweite, leere Instanz und führt in die Irre.
+
+Dateidialoge lassen sich im Browser nicht automatisieren. Den Dateikanal der Desktop-App prüft `npm run smoke`.
+
+## Commits und Versionen
+
+- Commit-Betreff nach Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `chore:`.
+- Jede sichtbare Änderung bekommt eine Zeile unter „Unreleased“ in `CHANGELOG.md`.
+- Eine Version entsteht mit `npm run release -- <patch|minor|major|x.y.z>`. Das Skript legt Commit und Tag an. Erst `git push --follow-tags` veröffentlicht: Der Tag startet `.github/workflows/release.yml`, das die Pakete für Windows, macOS und Linux baut und an einen Release-Entwurf hängt.
+- Keine Zugangsdaten, keine echten IP-Adressen oder Ticketnummern aus Kundensystemen in Beispiele oder Tests.
+
+## Entscheidungen
+
+Größere Entscheidungen stehen als ADR in `docs/adr/`. Wer eine davon ändert oder eine neue trifft (Technik, Dateiformat, Sicherheitsmodell, Lizenz), schreibt ein neues ADR nach `docs/adr/vorlage.md` und trägt es in `docs/adr/README.md` ein.

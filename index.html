@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="color-scheme" content="light dark">
+<title>ArchBluebook</title>
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>
+      <span id="brand"></span>
+    </div>
+    <button class="proj" id="proj" data-cmd="project" title="Projektangaben bearbeiten"></button>
+    <nav class="tabs" role="tablist" aria-label="Ansichten" id="tabs"></nav>
+    <div class="top-r">
+      <span class="savest" id="savest" role="status"></span>
+      <button class="ibtn" id="b-undo" data-cmd="undo" aria-label="Rückgängig" title="Rückgängig"></button>
+      <button class="ibtn" id="b-redo" data-cmd="redo" aria-label="Wiederholen" title="Wiederholen"></button>
+      <button class="ibtn" id="b-save" data-cmd="save" aria-label="Speichern" title="Speichern"></button>
+      <button class="ibtn" id="b-menu" aria-haspopup="menu" aria-label="Datei und Export" title="Datei und Export"></button>
+      <button class="ibtn" id="theme" data-cmd="theme" aria-label="Helles oder dunkles Farbschema umschalten" title="Farbschema umschalten">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main style="min-height:0">
+    <!-- Canvas -->
+    <section class="view" id="v-canvas" aria-label="Canvas">
+      <div class="side left">
+        <div class="sec">
+          <div class="eyebrow">Bausteine</div>
+          <div class="sets" id="sets"></div>
+          <div class="stencils" id="stencils"></div>
+          <div class="hint" id="st-hint"></div>
+        </div>
+        <div class="sec">
+          <div class="eyebrow">Ebenen</div>
+          <div id="layers"></div>
+        </div>
+        <div class="sec" style="border-bottom:0">
+          <div class="eyebrow">Bedienung</div>
+          <div class="hint">Mausrad zoomt, Ziehen auf freier Fläche verschiebt die Ansicht. Am blauen Punkt eines Bausteins ziehen, um eine Verbindung zu legen. Zonen an der Kopfzeile verschieben, an den Griffen in der Größe ändern. Pfeiltasten rücken die Auswahl, Entf löscht sie.</div>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <svg class="cv" id="cv" role="img">
+          <defs>
+            <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern>
+            <marker id="mk-edge" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-edge" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path class="mk-acc" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-pend" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-pend" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-miss" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-miss" d="M0,1 L9,5 L0,9z"/></marker>
+          </defs>
+          <rect id="cv-bg" width="100%" height="100%" fill="url(#dots)"/>
+          <g id="world">
+            <g id="g-areas"></g><g id="g-edges"></g><g id="g-alabels"></g><g id="g-fws"></g><g id="g-nodes"></g><g id="g-top"></g>
+          </g>
+        </svg>
+        <div class="cv-empty" id="cv-empty" hidden><div><b>Leeres Projekt</b><span>Links unter „Struktur“ eine Zone auf die Zeichenfläche ziehen. Danach Bausteine hineinlegen und am blauen Punkt verbinden.</span></div></div>
+        <div class="float scen" id="scen"></div>
+        <div class="float tools" id="tools"></div>
+        <div class="float mini"><svg id="mini" aria-label="Übersichtskarte"></svg></div>
+      </div>
+      <div class="side right"><div class="insp" id="insp"></div></div>
+    </section>
+
+    <!-- Deployment -->
+    <section class="view" id="v-deploy" aria-label="Deployment View">
+      <div class="sheetwrap"><div class="sheet" id="sheet"></div></div>
+      <div class="side right"><div class="insp" id="deploy-side"></div></div>
+    </section>
+
+    <!-- Firewall -->
+    <section class="view" id="v-fw" aria-label="Firewall-Freigaben">
+      <div class="side left" id="fw-list"></div>
+      <div class="fwmain">
+        <div class="fwhead" id="fw-head"></div>
+        <div class="fwbar" id="fw-bar"></div>
+        <div class="tblwrap" id="fw-body"></div>
+      </div>
+      <div class="side right"><div class="insp" id="fw-detail"></div></div>
+    </section>
+
+    <!-- Komponenten -->
+    <section class="view" id="v-docs" aria-label="Komponenten-Dokumentation">
+      <div class="side left" id="doc-list"></div>
+      <div class="doc" id="doc-body"></div>
+    </section>
+
+    <!-- 3D -->
+    <section class="view" id="v-3d" aria-label="3D-Ansicht">
+      <aside class="side left">
+        <div class="ctl">
+          <div class="eyebrow">Blickrichtung</div>
+          <div class="v3" role="group" aria-label="Blickrichtung">
+            <button data-v3="front">Vorne</button><button data-v3="iso">Schräg</button><button data-v3="top">Oben</button>
+            <button data-v3="left">Links</button><button data-v3="back">Hinten</button><button data-v3="right">Rechts</button>
+          </div>
+          <label for="iso-rot"><span>Drehung</span><input type="range" id="iso-rot" min="-180" max="180" value="32"><output id="iso-rot-o" for="iso-rot"></output></label>
+          <label for="iso-tilt"><span>Neigung</span><input type="range" id="iso-tilt" min="0" max="90" value="38"><output id="iso-tilt-o" for="iso-tilt"></output></label>
+          <label for="iso-spread"><span>Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
+          <label for="iso-flow"><input type="checkbox" id="iso-flow" checked> Datenflüsse animieren</label>
+          <label for="iso-lbl"><input type="checkbox" id="iso-lbl" checked> Beschriftung</label>
+          <div class="hint">Ziehen dreht frei um 360°. Mausrad zoomt, Umschalt + Ziehen verschiebt, Doppelklick setzt die Ansicht zurück. Der Regler Ebenen hebt Plattform und Komponenten von den Netzwerkzonen ab.</div>
+        </div>
+        <div class="card3" id="card3"></div>
+      </aside>
+      <div class="stage">
+        <svg class="iso" id="iso" role="img" aria-label="3D-Ansicht der Architektur, frei drehbar, mit animierten Datenflüssen"></svg>
+        <div class="float tools3" role="group" aria-label="Zoom">
+          <button class="tl" data-z3="-" aria-label="Verkleinern">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" aria-label="Vergrößern">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchDoc Prototyp</title>
+<meta name="claude:search" content="Klickbarer Prototyp eines Werkzeugs zur Architekturdokumentation für hybride Enterprise-Systeme. Man schiebt Bausteine per Drag and Drop auf ein Canvas mit Netzwerkzonen für Internet, DMZ, On-Premises, AWS, Azure, Google Cloud und Open Telekom Cloud, zieht Verbindungen und sieht sofort, welche Firewalls passiert werden. Weitere Ansichten zeigen eine Deployment-Sicht in ArchiMate-Notation, Firewall-Regeln mit Objektgruppen und Tickets, Komponenten-Dokumentation und eine isometrische 3D-Ansicht.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: einseitiges Werkzeug. Kopfzeile, darunter je Ansicht ein Raster (Palette | Zeichenfläche | Inspektor).
+     Charakter: technische Zeichnung. Schmale Versalien für Beschriftung, Mono für Bezeichner wie Firewalls, Netze, Tickets. */
+  --paper:#EEF1F5; --panel:#FFFFFF; --panel-2:#F4F6F9; --ink:#17202E; --ink-2:#4A5668; --ink-3:#66738A; --line:#D7DDE5; --line-2:#E8ECF1;
+  --accent:#2F5BEA; --accent-ink:#FFFFFF; --accent-soft:#E4EAFD;
+  --ok:#0F8F63; --pend:#C77700; --miss:#D42C2C; --exp:#6B7788;
+  --ok-ink:#0A6B4A; --pend-ink:#855000; --miss-ink:#AE1F1F; --exp-ink:#4A5668;
+  --ok-soft:#DFF3EA; --pend-soft:#FBEBCF; --miss-soft:#FBE0E0; --exp-soft:#E7EBF0;
+  --fw:#1D2633; --fw-ic:#FF7A3D;
+  --c-ext:#64748B; --c-net:#2573C7; --c-app:#6A4BD6; --c-data:#0B8F82; --c-sec:#A86A12;
+  --p-aws:#F08C00; --p-azure:#0078D4; --p-gcp:#2E9E4F; --p-otc:#E20074; --p-onprem:#55657C; --p-dmz:#7A4DE8; --p-inet:#8793A5;
+  --canvas:#F3F5F8; --dot:#CCD3DD; --node:#FFFFFF; --node-line:#C2CAD6; --edge:#5C6A7E;
+  --shadow:0 1px 2px rgba(23,32,46,.08),0 8px 24px rgba(23,32,46,.10);
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-disp:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0C1117; --panel:#141B25; --panel-2:#1A2230; --ink:#E7ECF3; --ink-2:#A9B4C4; --ink-3:#8793A6; --line:#28323F; --line-2:#1F2835;
+    --accent:#7C98FF; --accent-ink:#0B1020; --accent-soft:#1E2A52;
+    --ok:#3CC08F; --pend:#F0A93B; --miss:#FF6B6B; --exp:#8B97A8;
+    --ok-ink:#7FE3BC; --pend-ink:#FFC56B; --miss-ink:#FF9A9A; --exp-ink:#B3BECC;
+    --ok-soft:#12332A; --pend-soft:#3A2B10; --miss-soft:#3D1A1D; --exp-soft:#222B38;
+    --fw:#2A1A12; --fw-ic:#FF8A52;
+    --c-ext:#93A1B5; --c-net:#5AA2F0; --c-app:#A08BFF; --c-data:#3CC9BA; --c-sec:#E0A84A;
+    --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-inet:#8793A5;
+    --canvas:#0A0F15; --dot:#222B37; --node:#18202C; --node-line:#344257; --edge:#8D9AAD;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0C1117; --panel:#141B25; --panel-2:#1A2230; --ink:#E7ECF3; --ink-2:#A9B4C4; --ink-3:#8793A6; --line:#28323F; --line-2:#1F2835;
+  --accent:#7C98FF; --accent-ink:#0B1020; --accent-soft:#1E2A52;
+  --ok:#3CC08F; --pend:#F0A93B; --miss:#FF6B6B; --exp:#8B97A8;
+  --ok-ink:#7FE3BC; --pend-ink:#FFC56B; --miss-ink:#FF9A9A; --exp-ink:#B3BECC;
+  --ok-soft:#12332A; --pend-soft:#3A2B10; --miss-soft:#3D1A1D; --exp-soft:#222B38;
+  --fw:#2A1A12; --fw-ic:#FF8A52;
+  --c-ext:#93A1B5; --c-net:#5AA2F0; --c-app:#A08BFF; --c-data:#3CC9BA; --c-sec:#E0A84A;
+  --p-aws:#FF9F1A; --p-azure:#3A9BEA; --p-gcp:#4CBF6E; --p-otc:#FF3D9A; --p-onprem:#8494AB; --p-dmz:#A083FF; --p-inet:#8793A5;
+  --canvas:#0A0F15; --dot:#222B37; --node:#18202C; --node-line:#344257; --edge:#8D9AAD;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:13px/1.45 var(--f-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance}
+.mono{font-family:var(--f-mono)}
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#app{height:100%;display:grid;grid-template-rows:48px minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font:700 17px/1 var(--f-disp);letter-spacing:.03em}
+.brand svg{width:22px;height:22px;color:var(--accent)}
+.proj{color:var(--ink-2);font-size:12.5px;white-space:nowrap;padding-left:14px;border-left:1px solid var(--line)}
+.proj b{color:var(--ink);font-weight:600}
+.tabs{display:flex;gap:2px;overflow-x:auto;min-width:0;scrollbar-width:none}
+.tab{border:0;background:none;padding:7px 11px;border-radius:7px;color:var(--ink-2);font-weight:500;white-space:nowrap;display:flex;gap:7px;align-items:center}
+.tab:hover{background:var(--panel-2);color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:12px;white-space:nowrap}
+.ibtn{border:1px solid var(--line);background:var(--panel);border-radius:7px;width:30px;height:30px;display:grid;place-items:center;color:var(--ink-2)}
+.ibtn:hover{color:var(--ink);background:var(--panel-2)}
+
+.view{display:none;min-height:0;height:100%}
+.view.on{display:grid}
+.side{background:var(--panel);overflow-y:auto;overflow-x:hidden;min-width:0}
+.eyebrow{font:600 10.5px/1.2 var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.sec{padding:12px 12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.pill.pend{background:var(--pend-soft);color:var(--pend-ink)}
+.pill.miss{background:var(--miss-soft);color:var(--miss-ink)}
+.pill.exp{background:var(--exp-soft);color:var(--exp-ink)}
+.chip{font:500 11px/1.3 var(--f-mono);padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel-2);white-space:nowrap;display:inline-block}
+button.chip:hover{border-color:var(--accent);color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 10px;font-weight:500;display:inline-flex;gap:6px;align-items:center;justify-content:center}
+.btn:hover{background:var(--panel-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.08)}
+.kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px 10px;margin:0}
+.kv dt{color:var(--ink-2)} .kv dd{margin:0;overflow-wrap:anywhere}
+
+/* ---------- Canvas-Ansicht ---------- */
+#v-canvas{grid-template-columns:256px minmax(0,1fr) 318px}
+#v-canvas .left{border-right:1px solid var(--line)}
+#v-canvas .right{border-left:1px solid var(--line)}
+.sets{display:flex;flex-wrap:wrap;gap:4px}
+.set{border:1px solid var(--line);background:none;border-radius:99px;padding:2px 9px;font-size:11.5px;color:var(--ink-2)}
+.set[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.stencils{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.st{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 6px;display:flex;align-items:center;gap:6px;text-align:left;font-size:11.5px;line-height:1.2;cursor:grab;touch-action:none;user-select:none;min-height:36px}
+.st span{min-width:0;overflow-wrap:anywhere}
+.st:hover{border-color:var(--accent);background:var(--panel-2)}
+.st i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--cc) 14%,var(--panel));color:var(--cc)}
+.st i svg{width:15px;height:15px}
+.hint{color:var(--ink-2);font-size:11.5px;line-height:1.4}
+.layer{display:flex;align-items:center;gap:8px;border:0;background:none;padding:5px 4px;border-radius:6px;width:100%;text-align:left}
+.layer:hover{background:var(--panel-2)}
+.layer .n{margin-left:auto;font:11px var(--f-mono);color:var(--ink-2)}
+.layer[aria-pressed="false"]{color:var(--ink-3)}
+.layer[aria-pressed="false"] .lname{text-decoration:line-through}
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+.cv{width:100%;height:100%;display:block;background:var(--canvas);touch-action:none;user-select:none;-webkit-user-select:none}
+.cv.tool-hand{cursor:grab}.cv.tool-connect{cursor:crosshair}
+.float{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.scen{top:10px;left:10px;display:flex;gap:3px;padding:4px;align-items:center;max-width:calc(100% - 20px);overflow-x:auto}
+.scen .eyebrow{padding:0 6px 0 4px;white-space:nowrap}
+.sc{border:0;background:none;border-radius:6px;padding:4px 9px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.sc:hover{background:var(--panel-2)}
+.sc[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tools{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;align-items:center}
+.tl{border:0;background:none;border-radius:7px;height:30px;min-width:30px;padding:0 8px;display:flex;align-items:center;gap:6px;color:var(--ink-2);font-size:12px;white-space:nowrap}
+.tl:hover{background:var(--panel-2);color:var(--ink)}
+.tl[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tl kbd{font:10px var(--f-mono);opacity:.7}
+.sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.zoomv{font:11.5px var(--f-mono);min-width:44px;text-align:center;color:var(--ink-2)}
+.mini{right:12px;bottom:12px;width:150px;height:118px;padding:4px;overflow:hidden}
+.mini svg{width:100%;height:100%;display:block;cursor:pointer}
+.ghost{position:fixed;z-index:50;pointer-events:none;background:var(--panel);border:1.5px solid var(--accent);border-radius:9px;padding:8px 12px;font-weight:600;box-shadow:var(--shadow);transform:translate(-50%,-50%)}
+.toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 14px;border-radius:9px;font-size:12.5px;max-width:min(560px,calc(100vw - 32px));box-shadow:var(--shadow);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+
+/* SVG-Diagramm */
+.ar-box{fill:color-mix(in srgb,var(--pc) 7%,var(--canvas));stroke:color-mix(in srgb,var(--pc) 60%,var(--canvas));stroke-width:1.4}
+.p-inet>.ar-box{stroke-dasharray:5 5}
+.ar-cluster>.ar-box{fill:color-mix(in srgb,var(--c-net) 6%,var(--node));stroke:color-mix(in srgb,var(--c-net) 55%,var(--canvas));stroke-dasharray:7 4;stroke-width:1.2}
+.ar-ns>.ar-box{fill:none;stroke:var(--node-line);stroke-dasharray:2 4;stroke-width:1.1}
+.ar-subzone>.ar-box{stroke-dasharray:7 4;stroke-width:1.2}
+.ar.sel>.ar-box{stroke:var(--accent);stroke-width:2.2;stroke-dasharray:none}
+.ar-badge{fill:var(--pc)}
+.ar-badge-t{fill:var(--pt);font:700 9.5px var(--f-disp);letter-spacing:.07em;text-anchor:middle}
+.al text{paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.al .ar-badge-t{stroke:none}
+.ar-title{fill:var(--ink);font:700 13px var(--f-disp);letter-spacing:.08em}
+.ar-sub{fill:var(--ink-2);font:10px var(--f-mono)}
+.ar-ctitle{fill:var(--ink);font:600 11.5px var(--f-body)}
+.ar-ns-t{fill:var(--ink-2);font:10px var(--f-mono)}
+.ar-cicon{color:var(--c-net);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.nd{cursor:grab}
+.nd-box{fill:var(--node);stroke:var(--node-line);stroke-width:1.1}
+.nd-ic{fill:color-mix(in srgb,var(--cc) 15%,var(--node))}
+.nd-icon{color:var(--cc);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nd-name{fill:var(--ink);font:600 12.5px var(--f-body)}
+.nd-tech{fill:var(--ink-2);font:10px var(--f-body)}
+.nd.sel .nd-box{stroke:var(--accent);stroke-width:2.2}
+.nd.drop .nd-box{stroke:var(--accent);stroke-width:2.2;stroke-dasharray:4 3}
+.nd-handle{fill:var(--accent);stroke:var(--node);stroke-width:2;opacity:0;cursor:crosshair}
+.nd:hover .nd-handle,.nd.sel .nd-handle{opacity:1}
+.fw{cursor:pointer}
+.fw-box{fill:var(--fw);stroke:var(--fw-ic);stroke-width:1.5}
+.fw-icon{color:var(--fw-ic);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.fw-lbl rect{fill:var(--node);stroke:var(--node-line)}
+.fw-lbl text{fill:var(--ink);font:500 10px var(--f-mono)}
+.fw.sel .fw-box{stroke:var(--accent);stroke-width:3}
+.fw-dot{stroke:var(--canvas);stroke-width:1.5}
+.ed-hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.ed-line{fill:none;stroke:var(--edge);stroke-width:1.5;stroke-linejoin:round}
+.st-intra .ed-line{stroke-width:1.2;opacity:.85}
+.st-pending .ed-line{stroke:var(--pend);stroke-dasharray:7 5}
+.st-missing .ed-line{stroke:var(--miss);stroke-dasharray:3 5}
+.ed.hl .ed-line{stroke-width:2.6}
+.ed.hl.st-ok .ed-line,.ed.hl.st-intra .ed-line{stroke:var(--accent);opacity:1}
+.ed-flow{fill:none;stroke:var(--canvas);stroke-width:1.5;stroke-dasharray:1.5 12;stroke-linecap:round;animation:flow .9s linear infinite;pointer-events:none}
+@keyframes flow{to{stroke-dashoffset:-13.5}}
+.has-sel .ed:not(.hl){opacity:.3}
+.has-sel .nd:not(.rel),.has-sel .fw:not(.rel){opacity:.5}
+.el rect{fill:var(--ink)}
+.el text{fill:var(--panel);font:500 10px var(--f-mono);text-anchor:middle}
+.el.q rect{fill:var(--node);stroke:var(--node-line)}
+.el.q text{fill:var(--ink-2)}
+.rubber{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
+.lg-t{fill:var(--ink-2);font:600 10.5px var(--f-disp);letter-spacing:.1em}
+.lg-l{fill:var(--ink-2);font:11px var(--f-body)}
+.mk-edge{fill:var(--edge)}.mk-acc{fill:var(--accent)}.mk-pend{fill:var(--pend)}.mk-miss{fill:var(--miss)}
+.hide-zones .ar-zone>.ar-box,.hide-zones .ar-subzone>.ar-box,.hide-zones .al-zone,.hide-zones .al-subzone{display:none}
+.hide-plat .ar-cluster,.hide-plat .ar-ns,.hide-plat .al-cluster,.hide-plat .al-ns{display:none}
+.hide-nodes #g-nodes{display:none}.hide-fws #g-fws{display:none}.hide-conns #g-edges,.hide-conns #g-top{display:none}
+
+/* Inspektor */
+.insp{padding:14px;display:flex;flex-direction:column;gap:14px}
+.insp h2{font:600 18px/1.2 var(--f-disp);margin:3px 0 0;letter-spacing:.01em;overflow-wrap:anywhere}
+.insp h3{font:600 10.5px/1.2 var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin:0 0 7px}
+.ihead{display:flex;gap:10px;align-items:flex-start}
+.ihead .tile{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--cc) 15%,var(--panel));color:var(--cc)}
+.ihead .tile svg{width:20px;height:20px}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld label{font-size:11px;color:var(--ink-2)}
+.fld input{border:1px solid var(--line);background:var(--panel-2);border-radius:7px;padding:6px 8px;min-width:0;width:100%}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--panel-2)}
+.stat b{display:block;font:600 20px/1.1 var(--f-disp);font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--ink-2)}
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;width:100%;text-align:left;min-width:0}
+.row:hover{border-color:var(--accent)}
+.row .rt{min-width:0;flex:1}
+.row .rt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .rt small{color:var(--ink-2);font:10.5px var(--f-mono);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.hops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.hop{display:grid;grid-template-columns:26px minmax(0,1fr);gap:9px;position:relative;padding-bottom:12px}
+.hop:last-child{padding-bottom:0}
+.hop::before{content:"";position:absolute;left:12.5px;top:26px;bottom:0;width:1.5px;background:var(--line)}
+.hop:last-child::before{display:none}
+.hop .hi{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);z-index:1}
+.hop .hi svg{width:15px;height:15px}
+.hop.f .hi{background:var(--fw);border-color:var(--fw-ic);color:var(--fw-ic)}
+.hop b{font-weight:600}
+.hop .hm{font:10.5px/1.5 var(--f-mono);color:var(--ink-2);overflow-wrap:anywhere}
+.hop .hr{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:4px}
+
+/* ---------- Deployment ---------- */
+#v-deploy{grid-template-columns:minmax(0,1fr) 300px}
+.sheetwrap{overflow:auto;padding:22px;background:var(--paper)}
+.sheet{background:#fff;border:1px solid #C9CED6;box-shadow:var(--shadow);margin:0 auto;max-width:1500px;min-width:720px}
+.sheet svg{display:block;width:100%;height:auto}
+.sh-g{font:700 12px var(--f-disp);letter-spacing:.07em;fill:#1b1f27}
+.sh-s{font:9.5px var(--f-mono);fill:#4b5563}
+.sh-l text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.sh-e{fill:none;stroke:#1f2937;stroke-width:1.1;stroke-dasharray:6 3}
+.sh-st{font:italic 9px var(--f-body);fill:#374151}
+.sh-n{font:600 11.5px var(--f-body);fill:#111827}
+.sh-gl{fill:none;stroke:#111827;stroke-width:.9}
+.sh-ic{fill:none;stroke:#111827;stroke-width:1.7;stroke-linejoin:round}
+.sh-fl{font:500 9.5px var(--f-mono);fill:#111827}
+.tb-l{font:600 8px var(--f-disp);letter-spacing:.12em;fill:#6b7280}
+.tb-v{font:600 12px var(--f-disp);fill:#111827}
+#v-deploy .right{border-left:1px solid var(--line)}
+.cnt{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.cnt i{width:14px;height:10px;border:1px solid #333;display:block}
+.cnt b{font:500 12px var(--f-mono)}
+
+/* ---------- Firewall ---------- */
+#v-fw{grid-template-columns:270px minmax(0,1fr) 340px}
+#v-fw .left{border-right:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:5px}
+#v-fw .right{border-left:1px solid var(--line)}
+.fwi{border:1px solid transparent;background:none;border-radius:9px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;width:100%}
+.fwi:hover{background:var(--panel-2)}
+.fwi.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.fwi-n{font:500 12.5px var(--f-mono)}
+.fwi-v{font-size:11.5px;color:var(--ink-2)}
+.fwi-c{display:flex;gap:5px;align-items:center;margin-top:3px;font-size:11px;color:var(--ink-2);flex-wrap:wrap}
+.fwmain{display:grid;grid-template-rows:auto auto minmax(0,1fr);min-width:0;min-height:0;background:var(--panel)}
+.fwhead{padding:14px 16px 10px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;border-bottom:1px solid var(--line)}
+.fwhead h1{font:600 20px/1.15 var(--f-mono);margin:3px 0 0;letter-spacing:-.01em}
+.fwhead .meta{color:var(--ink-2);font-size:12px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.fwbar{display:flex;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:5px 10px;font-size:12px;color:var(--ink-2);border-right:1px solid var(--line);white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.search{border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:5px 9px;min-width:150px;flex:1;max-width:260px}
+.tblwrap{overflow:auto;min-height:0}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{position:sticky;top:0;background:var(--panel);text-align:left;font:600 10.5px var(--f-disp);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+.tbl td{padding:8px 9px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.tbl th{padding-left:9px;padding-right:9px}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover{background:var(--panel-2)}
+.tbl tbody tr.sel{background:var(--accent-soft)}
+.tbl .num{font:12px var(--f-mono);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.r-name{font:500 12px var(--f-mono)}
+.r-note{color:var(--ink-2);font-size:11.5px;margin-top:2px}
+.grp{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.grp h4{margin:0;padding:6px 9px;background:var(--panel-2);font:500 11.5px var(--f-mono);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.grp ul{list-style:none;margin:0;padding:5px 9px;display:flex;flex-direction:column;gap:3px}
+.grp li{display:flex;justify-content:space-between;gap:10px;font:11.5px var(--f-mono)}
+.grp li span:last-child{color:var(--ink-2);font-family:var(--f-body);text-align:right}
+.tcard{border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--panel-2)}
+.matrix{border-collapse:collapse;font-size:12px;margin:16px}
+.matrix th{font:600 10.5px var(--f-disp);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);padding:6px 8px;text-align:left;white-space:nowrap}
+.matrix td{border:1px solid var(--line);width:74px;height:40px;text-align:center;font:500 13px var(--f-mono)}
+.matrix td.z{color:var(--ink-3);background:var(--panel-2)}
+.matrix td.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.matrix td.pending{background:var(--pend-soft);color:var(--pend-ink)}
+.matrix td.missing{background:var(--miss-soft);color:var(--miss-ink)}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:16px;align-content:start}
+
+/* ---------- Komponenten ---------- */
+#v-docs{grid-template-columns:270px minmax(0,1fr)}
+#v-docs .left{border-right:1px solid var(--line);padding:8px}
+.dgrp{font:600 10.5px var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);padding:10px 8px 4px}
+.di{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:7px;padding:5px 8px;width:100%;text-align:left}
+.di:hover{background:var(--panel-2)}
+.di.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.di svg{width:15px;height:15px;color:var(--cc)}
+.doc{overflow:auto;background:var(--panel)}
+.docin{max-width:1060px;margin:0 auto;padding:28px 32px 60px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:36px}
+.doc h1{font:600 30px/1.1 var(--f-disp);margin:4px 0 6px;letter-spacing:.005em}
+.doc h2{font:600 12px/1.2 var(--f-disp);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.doc p{font-size:14px;line-height:1.6;margin:0 0 10px;max-width:66ch}
+.doc .lead{color:var(--ink-2);font-size:13px}
+.doc aside{display:flex;flex-direction:column;gap:14px;font-size:12.5px}
+.doc aside .box{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.lnk{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 10px;font-size:12.5px;margin:0}
+.lnk dt{color:var(--ink-2)} .lnk dd{margin:0;font-family:var(--f-mono);font-size:11.5px;overflow-wrap:anywhere}
+
+/* ---------- 3D ---------- */
+#v-3d{grid-template-columns:268px minmax(0,1fr)}
+#v-3d .left{border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px}
+.iso{width:100%;height:100%;display:block;background:var(--canvas);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.iso.drag{cursor:grabbing}
+.iso-grid path{stroke:var(--dot);stroke-width:1.2;fill:none}
+.iso-front text{font:700 20px var(--f-disp);letter-spacing:.32em;fill:var(--ink-3);text-anchor:middle}
+.iso-front path{fill:none;stroke:var(--ink-3);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bx polygon{stroke:color-mix(in srgb,var(--bc) 55%,#000);stroke-width:.6;stroke-linejoin:round}
+.bx .f-t{fill:color-mix(in srgb,var(--bc) 72%,#fff)}
+.bx .f-s{fill:color-mix(in srgb,var(--bc) var(--sh,80%),#000)}
+.bx.zn{--bc:color-mix(in srgb,var(--pc) 34%,var(--panel))}
+.bx.zn .f-t{fill:color-mix(in srgb,var(--pc) 11%,var(--panel))}
+.bx.nb,.bx.fb{cursor:pointer}
+.bx.fb{--bc:var(--fw-ic)}
+.bx.pick polygon{stroke:var(--ink);stroke-width:1.8}
+.iso-zt{font:700 19px var(--f-disp);letter-spacing:.1em;fill:var(--ink-2)}
+.iso-plate{fill:color-mix(in srgb,var(--c-net) 13%,var(--panel));stroke:color-mix(in srgb,var(--c-net) 60%,var(--panel));stroke-width:1.6;stroke-dasharray:9 5;fill-opacity:.85}
+.iso-plate.k-subzone{fill:color-mix(in srgb,var(--p-onprem) 14%,var(--panel));stroke:var(--p-onprem)}
+.iso-pt{font:600 13px var(--f-body);fill:var(--ink-2)}
+.ie{fill:none;stroke:var(--edge);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.ie.st-pending{stroke:var(--pend)}.ie.st-missing{stroke:var(--miss)}
+.ie.hl{opacity:1;stroke-width:4}
+.ie.dim{opacity:.2}
+.ie-f{fill:none;stroke:var(--accent);stroke-width:4.5;stroke-linecap:round;stroke-dasharray:2 30;opacity:0}
+.ie-f.st-pending{stroke:var(--pend)}.ie-f.st-missing{stroke:var(--miss)}
+.anim .ie-f{opacity:1;animation:flow3 1.6s linear infinite}
+.anim .ie-f.dim{opacity:0}
+@keyframes flow3{to{stroke-dashoffset:-32}}
+.iso-port{fill:var(--panel);stroke:var(--edge);stroke-width:1.8}
+.iso-port.st-pending{stroke:var(--pend)}.iso-port.st-missing{stroke:var(--miss)}
+.iso-port.dim{opacity:.2}
+.iso-ic{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.92;pointer-events:none}
+.iso-lb{font:600 11px var(--f-body);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--canvas);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.iso-lb.f{font:500 10px var(--f-mono)}
+.iso-lb.on{font-weight:700;fill:var(--accent)}
+.iso-lead{stroke:var(--ink-3);stroke-width:.8;pointer-events:none}
+.iso-stem{stroke:var(--ink-3);stroke-width:.8;stroke-dasharray:2 3}
+.ctl{display:flex;flex-direction:column;gap:10px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:12px}
+.ctl label span{flex:none;width:52px}
+.ctl output{flex:none;width:36px;text-align:right;font:11px var(--f-mono);color:var(--ink-2)}
+.ctl input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.ctl input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+.v3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.v3 button{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:5px 0;font-size:12px;color:var(--ink-2)}
+.v3 button:hover{background:var(--panel-2);color:var(--ink)}
+.v3 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.tools3{right:12px;bottom:12px;display:flex;gap:2px;padding:4px;align-items:center}
+.card3{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:14px}
+
+@media (prefers-reduced-motion: reduce){
+  .ed-flow,.anim .ie-f{animation:none}
+  .toast{transition:none}
+}
+@media (max-width: 920px){
+  body{overflow:auto}
+  .proj,.top-r .ver{display:none}
+  #v-canvas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(300px,58%) auto auto}
+  #v-canvas .left{order:3;border-right:0;border-top:1px solid var(--line)}
+  #v-canvas .stage{order:1}
+  #v-canvas .right{order:2;border-left:0;border-top:1px solid var(--line);max-height:none}
+  .mini{display:none}
+  .tl kbd,.tl .tx{display:none}
+  #v-deploy,#v-fw,#v-docs{grid-template-columns:minmax(0,1fr);overflow:auto;display:none}
+  #v-deploy.on,#v-fw.on,#v-docs.on{display:block}
+  #v-fw .left{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .fwi{min-width:200px}
+  #v-fw .right,#v-deploy .right{border-left:0;border-top:1px solid var(--line)}
+  .fwmain{display:block}
+  .docin{grid-template-columns:minmax(0,1fr);padding:20px 16px 40px}
+  #v-3d{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(340px,62vh) auto}
+  #v-3d .left{order:2;border-right:0;border-top:1px solid var(--line)}
+  #v-3d .stage{order:1}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>
+      ArchDoc
+    </div>
+    <div class="proj"><b>Kundenportal</b> · Produktion</div>
+    <nav class="tabs" role="tablist" aria-label="Ansichten" id="tabs"></nav>
+    <div class="top-r">
+      <span class="ver">Modell v1.4 · Stand 19.12.2026</span>
+      <button class="ibtn" id="theme" aria-label="Helles oder dunkles Farbschema umschalten" title="Farbschema umschalten">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main style="min-height:0">
+    <!-- Canvas -->
+    <section class="view" id="v-canvas" aria-label="Canvas">
+      <div class="side left">
+        <div class="sec">
+          <div class="eyebrow">Bausteine</div>
+          <div class="sets" id="sets"></div>
+          <div class="stencils" id="stencils"></div>
+          <div class="hint">Baustein auf die Zeichenfläche ziehen oder anklicken. Die Zone wird aus der Ablageposition erkannt.</div>
+        </div>
+        <div class="sec">
+          <div class="eyebrow">Ebenen</div>
+          <div id="layers"></div>
+        </div>
+        <div class="sec" style="border-bottom:0">
+          <div class="eyebrow">Bedienung</div>
+          <div class="hint">Mausrad zoomt, Ziehen auf freier Fläche verschiebt. Am blauen Punkt eines Bausteins ziehen, um eine Verbindung zu legen. Entf löscht die Auswahl.</div>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <svg class="cv" id="cv" role="img" aria-label="Architekturdiagramm Kundenportal mit Netzwerkzonen, Komponenten, Firewalls und Verbindungen">
+          <defs>
+            <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern>
+            <marker id="mk-edge" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-edge" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path class="mk-acc" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-pend" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-pend" d="M0,1 L9,5 L0,9z"/></marker>
+            <marker id="mk-miss" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-miss" d="M0,1 L9,5 L0,9z"/></marker>
+          </defs>
+          <rect id="cv-bg" width="100%" height="100%" fill="url(#dots)"/>
+          <g id="world">
+            <g id="g-areas"></g><g id="g-edges"></g><g id="g-alabels"></g><g id="g-fws"></g><g id="g-nodes"></g><g id="g-top"></g>
+          </g>
+        </svg>
+        <div class="float scen" id="scen"></div>
+        <div class="float tools" id="tools"></div>
+        <div class="float mini"><svg id="mini" viewBox="20 40 1380 1060" aria-label="Übersichtskarte"></svg></div>
+      </div>
+      <div class="side right"><div class="insp" id="insp"></div></div>
+    </section>
+
+    <!-- Deployment -->
+    <section class="view" id="v-deploy" aria-label="Deployment View">
+      <div class="sheetwrap"><div class="sheet" id="sheet"></div></div>
+      <div class="side right"><div class="insp" id="deploy-side"></div></div>
+    </section>
+
+    <!-- Firewall -->
+    <section class="view" id="v-fw" aria-label="Firewall-Freigaben">
+      <div class="side left" id="fw-list"></div>
+      <div class="fwmain">
+        <div class="fwhead" id="fw-head"></div>
+        <div class="fwbar" id="fw-bar"></div>
+        <div class="tblwrap" id="fw-body"></div>
+      </div>
+      <div class="side right"><div class="insp" id="fw-detail"></div></div>
+    </section>
+
+    <!-- Komponenten -->
+    <section class="view" id="v-docs" aria-label="Komponenten-Dokumentation">
+      <div class="side left" id="doc-list"></div>
+      <div class="doc" id="doc-body"></div>
+    </section>
+
+    <!-- 3D -->
+    <section class="view" id="v-3d" aria-label="3D-Ansicht">
+      <aside class="side left">
+        <div class="ctl">
+          <div class="eyebrow">Blickrichtung</div>
+          <div class="v3" role="group" aria-label="Blickrichtung">
+            <button data-v3="front">Vorne</button><button data-v3="iso">Schräg</button><button data-v3="top">Oben</button>
+            <button data-v3="left">Links</button><button data-v3="back">Hinten</button><button data-v3="right">Rechts</button>
+          </div>
+          <label for="iso-rot"><span>Drehung</span><input type="range" id="iso-rot" min="-180" max="180" value="32"><output id="iso-rot-o" for="iso-rot"></output></label>
+          <label for="iso-tilt"><span>Neigung</span><input type="range" id="iso-tilt" min="0" max="90" value="38"><output id="iso-tilt-o" for="iso-tilt"></output></label>
+          <label for="iso-spread"><span>Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
+          <label for="iso-flow"><input type="checkbox" id="iso-flow" checked> Datenflüsse animieren</label>
+          <label for="iso-lbl"><input type="checkbox" id="iso-lbl" checked> Beschriftung</label>
+          <div class="hint">Ziehen dreht frei um 360°. Mausrad zoomt, Umschalt + Ziehen verschiebt, Doppelklick setzt die Ansicht zurück. Der Regler Ebenen hebt Plattform und Komponenten von den Netzwerkzonen ab.</div>
+        </div>
+        <div class="card3" id="card3"></div>
+      </aside>
+      <div class="stage">
+        <svg class="iso" id="iso" role="img" aria-label="3D-Ansicht der Architektur, frei drehbar, mit animierten Datenflüssen"></svg>
+        <div class="float tools3" role="group" aria-label="Zoom">
+          <button class="tl" data-z3="-" aria-label="Verkleinern">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" aria-label="Vergrößern">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ================= Hilfsfunktionen ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const f1 = v => Math.round(v * 10) / 10;
+const ico = (k, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+
+/* ================= Symbole (eigene, generische Strichsymbole) ================= */
+const IC = {
+  actor: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.6-4.2 3.6-6.2 7.5-6.2s6.9 2 7.5 6.2"/>',
+  partner: '<path d="M3.5 20V8.5L10 5v15M10 10h10.5v10M3.5 20h17M6.5 11.5h.9M6.5 15h.9M13.5 13.5h4M13.5 16.5h4"/>',
+  firewall: '<path d="M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/>',
+  waf: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.800-7.5-5.2-7.5-9.800V5.800z"/><path d="M8.7 11.800l2.300 2.300 4.300-4.600"/>',
+  proxy: '<path d="M3.5 8h13M13 4.5L16.5 8 13 11.5M20.5 16h-13M11 12.500L7.500 16l3.500 3.500"/>',
+  gateway: '<path d="M12 2.800l9.200 9.200-9.200 9.200L2.800 12z"/><path d="M7.5 12h8M12.5 9l3 3-3 3"/>',
+  lb: '<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.200v9.600M12 11.500L5.800 16.900M12 11.500l6.200 5.400"/>',
+  service: '<path d="M12 2.800l8 4.600v9.200l-8 4.600-8-4.600V7.400z"/><path d="M4.300 7.600L12 12l7.700-4.400M12 12v9"/>',
+  cluster: '<path d="M12 2.500l8.200 4.700v9.600L12 21.500l-8.200-4.700V7.200z"/><circle cx="12" cy="12" r="2.600"/><path d="M12 5.400v4M12 14.600v4M6.300 8.700l3.500 2M14.200 13.300l3.500 2M17.700 8.700l-3.500 2M9.800 13.300l-3.500 2"/>',
+  db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/>',
+  bucket: '<path d="M4.500 7l1.800 12.200c.1.900.9 1.300 1.700 1.300h8c.8 0 1.600-.4 1.700-1.300L19.500 7"/><ellipse cx="12" cy="7" rx="7.500" ry="2.800"/>',
+  idp: '<circle cx="8" cy="12" r="4.200"/><path d="M12.200 12H21M17.500 12v3.200M20.500 12v2.200"/>',
+  directory: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  queue: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 7v10M12.500 7v10M17 7v10"/>',
+  server: '<rect x="4" y="4" width="16" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="16" height="6.500" rx="1.500"/><path d="M7.500 7.250h.01M7.500 16.750h.01M11 7.250h5.500M11 16.750h5.500"/>',
+  analytics: '<path d="M3.500 20.500h17M6.500 20.500V12M11 20.500V5M15.500 20.500V14M20 20.500V9"/>',
+  monitor: '<path d="M2.500 12.500h4.200l2.300-6.500 4 13 2.400-6.500h6.100"/>',
+  saas: '<path d="M7.200 18.500a4.300 4.300 0 0 1-.6-8.600 5.800 5.800 0 0 1 11.200 1.400 3.700 3.700 0 0 1-.6 7.200z"/>',
+  // Oberfläche
+  cursor: '<path d="M5 3.500l13 7.500-5.600 1.600L10 18.500z"/>',
+  hand: '<path d="M8 12V5.500a1.500 1.500 0 0 1 3 0V11m0-6.500a1.500 1.500 0 0 1 3 0V11m0-5a1.500 1.500 0 0 1 3 0v8c0 4-2.500 7-6.500 7-3 0-4.500-1.500-6-4.500L5 13.500a1.500 1.500 0 0 1 3-1.500"/>',
+  link: '<circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="12" r="2.500"/><path d="M8.500 12h7M13 9l3 3-3 3"/>',
+  eye: '<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>',
+  eyeoff: '<path d="M3 3l18 18M10 6a9.500 9.500 0 0 1 2-.2c6.400 0 10 6.200 10 6.200a16 16 0 0 1-3 3.700M6.200 7.700A15 15 0 0 0 2 12s3.600 6.500 10 6.500c1.500 0 2.900-.4 4.100-.9"/>',
+  canvas: '<rect x="3" y="4" width="7" height="6" rx="1.500"/><rect x="14" y="14" width="7" height="6" rx="1.500"/><path d="M10 7h4.500a2 2 0 0 1 2 2v5"/>',
+  sheet: '<rect x="4" y="3" width="16" height="18" rx="1.500"/><path d="M8 8h8M8 12h8M12 16h4"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.500h18M3 14.500h18M9 4v16"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.500"/>'
+};
+
+/* ================= Bausteintypen ================= */
+const W = 156, H = 44;
+const TYPES = {
+  actor:     {label: 'Akteur',                   icon: 'actor',     cat: 'ext',  am: ['Business Actor', 'biz', 'actor'],          h: 14},
+  partner:   {label: 'Externes System',          icon: 'partner',   cat: 'ext',  am: ['Business Actor', 'biz', 'actor'],          h: 22},
+  waf:       {label: 'Web Application Firewall', icon: 'waf',       cat: 'sec',  am: ['Node', 'tech', 'node'],                    h: 32},
+  proxy:     {label: 'Reverse Proxy',            icon: 'proxy',     cat: 'net',  am: ['System Software', 'tech', 'sysw'],         h: 24},
+  gateway:   {label: 'API-Gateway',              icon: 'gateway',   cat: 'net',  am: ['System Software', 'tech', 'sysw'],         h: 30},
+  lb:        {label: 'Load Balancer',            icon: 'lb',        cat: 'net',  am: ['Technology Service', 'tech', 'tsvc'],      h: 18},
+  service:   {label: 'Container-Service',        icon: 'service',   cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 26},
+  db:        {label: 'Datenbank',                icon: 'db',        cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 36},
+  bucket:    {label: 'Object Storage',           icon: 'bucket',    cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 22},
+  idp:       {label: 'Identity Provider',        icon: 'idp',       cat: 'sec',  am: ['Application Component', 'app', 'appc'],    h: 32},
+  directory: {label: 'Verzeichnisdienst',        icon: 'directory', cat: 'sec',  am: ['System Software', 'tech', 'sysw'],         h: 30},
+  queue:     {label: 'Messaging / Stream',       icon: 'queue',     cat: 'data', am: ['System Software', 'tech', 'sysw'],         h: 20},
+  server:    {label: 'Anwendungssystem',         icon: 'server',    cat: 'app',  am: ['Application Component', 'app', 'appc'],    h: 42},
+  analytics: {label: 'Analytics',                icon: 'analytics', cat: 'data', am: ['Technology Service', 'tech', 'tsvc'],      h: 30},
+  monitor:   {label: 'Monitoring / SIEM',        icon: 'monitor',   cat: 'sec',  am: ['Technology Service', 'tech', 'tsvc'],      h: 24},
+  saas:      {label: 'SaaS-Dienst',              icon: 'saas',      cat: 'ext',  am: ['Technology Service', 'tech', 'tsvc'],      h: 20}
+};
+const SETS = {
+  gen:   {label: 'Generisch', items: [['service', 'Container-Service', 'Deployment'], ['server', 'Anwendung', 'VM / Host'], ['lb', 'Load Balancer', 'Layer 7'], ['proxy', 'Reverse Proxy', ''], ['gateway', 'API-Gateway', ''], ['waf', 'WAF', ''], ['idp', 'Identity Provider', 'OAuth 2.0 / OIDC'], ['directory', 'Verzeichnis', 'LDAP'], ['db', 'Datenbank', ''], ['bucket', 'Object Storage', ''], ['queue', 'Queue / Stream', ''], ['analytics', 'Analytics', ''], ['monitor', 'Monitoring', ''], ['saas', 'SaaS-Dienst', ''], ['actor', 'Akteur', ''], ['partner', 'Externes System', '']]},
+  am:    {label: 'ArchiMate', items: [['server', 'Node', 'ArchiMate · Technology'], ['db', 'System Software', 'ArchiMate · Technology'], ['lb', 'Technology Service', 'ArchiMate · Technology'], ['bucket', 'Artifact', 'ArchiMate · Technology'], ['gateway', 'Technology Interface', 'ArchiMate · Technology'], ['service', 'Application Component', 'ArchiMate · Application'], ['actor', 'Business Actor', 'ArchiMate · Business'], ['saas', 'Application Service', 'ArchiMate · Application']]},
+  k8s:   {label: 'K8s / OpenShift', items: [['service', 'Deployment', 'Kubernetes'], ['service', 'StatefulSet', 'Kubernetes'], ['lb', 'Service', 'ClusterIP'], ['gateway', 'Ingress / Route', 'OpenShift Route'], ['queue', 'Operator', 'OLM'], ['bucket', 'Persistent Volume', 'CSI'], ['idp', 'OAuth-Proxy', 'Sidecar'], ['monitor', 'Prometheus', 'Monitoring-Stack']]},
+  aws:   {label: 'AWS', items: [['server', 'EC2', 'AWS EC2'], ['service', 'EKS-Workload', 'AWS EKS'], ['lb', 'ALB', 'AWS ALB'], ['gateway', 'API Gateway', 'AWS'], ['db', 'RDS', 'AWS RDS'], ['bucket', 'S3', 'AWS S3'], ['queue', 'SQS', 'AWS SQS'], ['idp', 'Cognito', 'AWS Cognito']]},
+  azure: {label: 'Azure', items: [['server', 'Virtual Machine', 'Azure VM'], ['service', 'AKS-Workload', 'Azure AKS'], ['lb', 'App Gateway', 'Azure'], ['gateway', 'API Management', 'Azure APIM'], ['db', 'SQL Database', 'Azure SQL'], ['bucket', 'Blob Storage', 'Azure Storage'], ['queue', 'Service Bus', 'Azure'], ['idp', 'Entra ID', 'OIDC']]},
+  gcp:   {label: 'GCP', items: [['server', 'Compute Engine', 'GCP GCE'], ['service', 'GKE-Workload', 'GCP GKE'], ['lb', 'Cloud Load Balancing', 'GCP'], ['gateway', 'Apigee', 'GCP'], ['db', 'Cloud SQL', 'GCP'], ['bucket', 'Cloud Storage', 'GCP GCS'], ['queue', 'Pub/Sub', 'GCP'], ['analytics', 'BigQuery', 'GCP']]}
+};
+const PROV = {
+  aws: {short: 'AWS', pt: '#1A1200'}, azure: {short: 'AZURE', pt: '#FFFFFF'}, gcp: {short: 'GCP', pt: '#FFFFFF'}, otc: {short: 'OTC', pt: '#FFFFFF'},
+  onprem: {short: 'DC', pt: '#FFFFFF'}, dmz: {short: 'DC', pt: '#FFFFFF'}, inet: {short: 'EXT', pt: '#10151C'}
+};
+const SEG = {inet: 'Internet', dmz: 'DMZ', plat: 'Plattform-Netz', core: 'Kernsysteme', aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud', otc: 'Open Telekom Cloud'};
+const ST = {
+  ok: {l: 'Umgesetzt', c: 'ok'}, pending: {l: 'Beantragt', c: 'pend'}, missing: {l: 'Ticket fehlt', c: 'miss'},
+  expired: {l: 'Abgelaufen', c: 'exp'}, undoc: {l: 'Nicht dokumentiert', c: 'miss'}, intra: {l: 'Zonenintern', c: 'exp'}
+};
+const pill = s => `<span class="pill ${ST[s].c}">${ST[s].l}</span>`;
+
+/* ================= Beispielmodell: Kundenportal ================= */
+const N = (id, name, tech, type, seg, x, y, owner, crit, desc, grp, m) => ({id, name, tech, type, seg, x, y, owner, crit, desc, grp: {name: grp, m}});
+const M = {
+  areas: [
+    {id: 'azure', kind: 'zone', prov: 'azure', label: 'Azure Hub', sub: 'West Europe · vnet-hub-weu 10.40.0.0/16', x: 290, y: 60, w: 350, h: 160, seg: 'azure'},
+    {id: 'gcp', kind: 'zone', prov: 'gcp', label: 'GCP Analytics', sub: 'europe-west3 · vpc-analytics 10.50.0.0/16', x: 690, y: 60, w: 340, h: 160, seg: 'gcp'},
+    {id: 'otc', kind: 'zone', prov: 'otc', label: 'OTC Archiv', sub: 'eu-de · vpc-archiv 10.60.0.0/16', x: 1090, y: 60, w: 290, h: 160, seg: 'otc'},
+    {id: 'inet', kind: 'zone', prov: 'inet', label: 'Internet', sub: 'öffentliches Netz', x: 40, y: 310, w: 170, h: 380, seg: 'inet'},
+    {id: 'dmz', kind: 'zone', prov: 'dmz', label: 'DMZ', sub: 'RZ Frankfurt · 10.10.0.0/24', x: 290, y: 310, w: 360, h: 380, seg: 'dmz', inline: true},
+    {id: 'aws', kind: 'zone', prov: 'aws', label: 'AWS Produktion', sub: 'eu-central-1 · vpc-shop-prod 10.20.0.0/16', x: 780, y: 310, w: 600, h: 380, seg: 'aws', inline: true},
+    {id: 'eks', kind: 'cluster', label: 'EKS · eks-shop-prod', sub: 'ns: shop · Pods 10.20.64.0/20', x: 1018, y: 350, w: 350, h: 250, seg: 'aws'},
+    {id: 'onprem', kind: 'zone', prov: 'onprem', label: 'On-Premises', sub: 'RZ Frankfurt · Intranet 10.0.0.0/8', x: 40, y: 830, w: 1340, h: 250, seg: 'plat', inline: true},
+    {id: 'ocp', kind: 'cluster', label: 'OpenShift · ocp-prod-fra1', sub: 'Plattform-Netz 10.30.0.0/16', x: 60, y: 868, w: 590, h: 194, seg: 'plat'},
+    {id: 'ns-iam', kind: 'ns', label: 'ns: iam', x: 75, y: 936, w: 175, h: 114, seg: 'plat'},
+    {id: 'ns-int', kind: 'ns', label: 'ns: integration', x: 265, y: 936, w: 370, h: 114, seg: 'plat'},
+    {id: 'core', kind: 'subzone', prov: 'onprem', label: 'Kernsysteme', sub: 'Backend-Netz 10.1.0.0/16', x: 820, y: 868, w: 545, h: 194, seg: 'core'}
+  ],
+  nodes: [
+    N('kunde', 'Kunde', 'Browser · Mobile App', 'actor', 'inet', 125, 430, 'Fachbereich Vertrieb', 'hoch', 'Endkunden greifen über Browser und die mobile App auf das Kundenportal zu.', 'ANY_INTERNET', [['0.0.0.0/0', 'beliebige Quelle']]),
+    N('partner', 'Partner-Systeme', 'B2B-API-Clients', 'partner', 'inet', 125, 570, 'Partner-Management', 'mittel', 'Angebundene Handelspartner rufen die Bestell-API maschinell auf. Zugriff nur mit Client-Zertifikat.', 'G_EXT_PARTNER', [['198.51.100.0/27', 'Partner A'], ['203.0.113.64/28', 'Partner B']]),
+    N('waf', 'WAF', 'F5 Advanced WAF', 'waf', 'dmz', 380, 500, 'Netzwerk & Security', 'hoch', 'Terminiert TLS aus dem Internet, prüft Anfragen gegen OWASP-Regeln und verteilt sie auf Reverse Proxy und API-Gateway.', 'G_DMZ_WAF', [['10.10.0.10', 'VIP portal.example'], ['10.10.0.11', 'waf-fra-a'], ['10.10.0.12', 'waf-fra-b']]),
+    N('rproxy', 'Reverse Proxy', 'NGINX Plus', 'proxy', 'dmz', 560, 420, 'Netzwerk & Security', 'hoch', 'Leitet Web-Anfragen des Portals an den internen Load Balancer in AWS weiter und setzt Sicherheits-Header.', 'G_DMZ_RPROXY', [['10.10.0.21', 'rp-fra-a'], ['10.10.0.22', 'rp-fra-b']]),
+    N('apigw', 'API-Gateway', 'Kong Enterprise 3.9', 'gateway', 'dmz', 560, 580, 'API-Plattform', 'hoch', 'Zentrale Stelle für Partner- und App-APIs. Prüft Zugriffstoken gegen Keycloak, setzt Rate Limits durch und protokolliert Aufrufe.', 'G_DMZ_APIGW', [['10.10.0.31', 'kong-fra-a'], ['10.10.0.32', 'kong-fra-b'], ['10.10.0.33', 'kong-fra-c']]),
+    N('alb', 'Application LB', 'AWS ALB · intern', 'lb', 'aws', 915, 500, 'Cloud Foundation', 'hoch', 'Interner Load Balancer vor dem EKS-Cluster. Nimmt nur Verkehr aus der DMZ über Direct Connect an.', 'G_AWS_ALB_SHOP', [['10.20.10.0/27', 'ALB-Subnetz a'], ['10.20.11.0/27', 'ALB-Subnetz b']]),
+    N('web', 'web-frontend', 'Next.js · 6 Pods', 'service', 'aws', 1103, 420, 'Team Portal', 'hoch', 'Weboberfläche des Kundenportals. Rendert Seiten serverseitig und meldet Benutzer per OpenID Connect an Keycloak an.', 'G_AWS_EKS_SHOP', [['10.20.64.0/20', 'Pod-Netz eks-shop-prod']]),
+    N('order', 'order-service', 'Spring Boot · 4 Pods', 'service', 'aws', 1103, 555, 'Team Order', 'hoch', 'Nimmt Bestellungen an, prüft sie und speichert sie in der Bestell-DB. Veröffentlicht Bestell-Ereignisse auf Kafka für die Weiterverarbeitung im ERP.', 'G_AWS_EKS_SHOP', [['10.20.64.0/20', 'Pod-Netz eks-shop-prod']]),
+    N('pay', 'payment-service', 'Go · 3 Pods', 'service', 'aws', 1283, 555, 'Team Payments', 'hoch', 'Wickelt Zahlungen ab und legt Belege revisionssicher im Belegarchiv ab.', 'G_AWS_EKS_SHOP', [['10.20.64.0/20', 'Pod-Netz eks-shop-prod']]),
+    N('rds', 'Bestell-DB', 'RDS PostgreSQL 16', 'db', 'aws', 1103, 645, 'Team Order', 'hoch', 'Führende Datenbank für Bestellungen. Multi-AZ, tägliche Snapshots, Wiederherstellung auf Zeitpunkt.', 'H_AWS_RDS_ORDER', [['10.20.200.10', 'Writer-Endpunkt'], ['10.20.201.10', 'Reader-Endpunkt']]),
+    N('s3', 'Belegarchiv', 'S3 · SSE-KMS', 'bucket', 'aws', 1283, 645, 'Team Payments', 'mittel', 'Ablage für Rechnungen und Zahlungsbelege. Zugriff nur über VPC-Endpunkt.', 'H_AWS_VPCE_S3', [['10.20.250.5', 'VPC-Endpunkt S3']]),
+    N('kc', 'Keycloak', 'OAuth 2.0 / OIDC · v26', 'idp', 'plat', 162, 1005, 'IAM-Team', 'hoch', 'Zentraler Identity Provider für Kunden und Mitarbeiter. Stellt Token nach OAuth 2.0 und OpenID Connect aus, bindet das Active Directory an und föderiert Mitarbeiter über Entra ID.', 'G_OCP_IAM', [['10.30.8.20', 'Route sso.example'], ['10.30.9.20', 'Egress-IP iam a'], ['10.30.9.21', 'Egress-IP iam b']]),
+    N('kafka', 'Kafka', 'Strimzi · 3 Broker', 'queue', 'plat', 355, 1005, 'Integrationsplattform', 'hoch', 'Ereignis-Bus zwischen Cloud-Diensten und Kernsystemen. Topics für Bestellungen, Zahlungen und Stammdaten.', 'G_OCP_KAFKA', [['10.30.8.40', 'Bootstrap'], ['10.30.8.41', 'Broker 0'], ['10.30.8.42', 'Broker 1'], ['10.30.8.43', 'Broker 2']]),
+    N('erp', 'erp-adapter', 'Camel K · 2 Pods', 'service', 'plat', 540, 1005, 'Integrationsplattform', 'mittel', 'Übersetzt Bestell-Ereignisse in SAP-Aufträge und liest Altbestände aus der Oracle-Datenbank.', 'G_OCP_EGRESS_INT', [['10.30.9.40', 'Egress-IP integration a'], ['10.30.9.41', 'Egress-IP integration b']]),
+    N('sap', 'SAP S/4HANA', 'ERP · Aufträge', 'server', 'core', 915, 1005, 'SAP Basis', 'hoch', 'Führendes System für Auftragsabwicklung, Fakturierung und Lager.', 'G_CORE_SAP_S4', [['10.1.20.10', 's4p-app-01'], ['10.1.20.11', 's4p-app-02']]),
+    N('ora', 'Oracle DB', '19c · Altbestand', 'db', 'core', 1092, 1005, 'DBA-Team', 'mittel', 'Datenbank des abgelösten Bestellsystems. Nur noch lesend genutzt, wird 2027 archiviert.', 'H_CORE_ORACLE', [['10.1.30.15', 'ora-leg-01']]),
+    N('ad', 'Active Directory', 'LDAPS · corp.example', 'directory', 'core', 1270, 1005, 'Workplace & Identity', 'hoch', 'Verzeichnis für Mitarbeiterkonten und Gruppen. Keycloak liest Benutzer und Rollen per LDAPS.', 'G_CORE_AD_DC', [['10.1.1.10', 'dc-fra-01'], ['10.1.1.11', 'dc-fra-02'], ['10.1.1.12', 'dc-fra-03']]),
+    N('entra', 'Entra ID', 'Workforce-IdP · OIDC', 'idp', 'azure', 380, 150, 'Workplace & Identity', 'hoch', 'Identitätsdienst für Mitarbeiter. Keycloak vertraut Entra ID als externem Identity Provider.', 'FQDN_ENTRA_ID', [['login.microsoftonline.com', 'Token-Endpunkt'], ['graph.microsoft.com', 'Gruppenabfrage']]),
+    N('sentinel', 'Sentinel', 'SIEM · Log Analytics', 'monitor', 'azure', 555, 150, 'SOC', 'mittel', 'Sammelt sicherheitsrelevante Ereignisse. Soll künftig auch die Audit-Logs von Keycloak erhalten.', 'H_AZ_DCE_SENTINEL', [['10.40.5.4', 'Private Endpoint Datensammlung']]),
+    N('pubsub', 'Pub/Sub', 'Topic order-events', 'queue', 'gcp', 775, 150, 'Data & Analytics', 'mittel', 'Nimmt Bestell-Ereignisse aus Kafka entgegen und reicht sie an BigQuery weiter.', 'H_GCP_PSC_PUBSUB', [['10.50.0.5', 'Private Service Connect']]),
+    N('bq', 'BigQuery', 'Dataset sales_dwh', 'analytics', 'gcp', 945, 150, 'Data & Analytics', 'niedrig', 'Data Warehouse für Vertriebsauswertungen. Enthält keine Zahlungsdaten.', 'H_GCP_BQ', [['10.50.0.9', 'Private Service Connect']]),
+    N('obs', 'OBS Archiv', 'Object Storage · WORM', 'bucket', 'otc', 1235, 150, 'DBA-Team', 'mittel', 'Revisionssicheres Langzeitarchiv in der Open Telekom Cloud für Altbestände, zehn Jahre Aufbewahrung.', 'H_OTC_VPCEP_OBS', [['10.60.1.10', 'VPC-Endpunkt OBS']])
+  ],
+  fws: [
+    {id: 'fwp', name: 'fw-perimeter-01', vendor: 'Palo Alto PA-5450', kind: 'Perimeter-Firewall', mgmt: 'Panorama', a: 'Internet', b: 'DMZ', x: 250, y: 500, lbl: [0, 36, 'm'], shape: 'x'},
+    {id: 'fwt', name: 'fw-transit-01', vendor: 'FortiGate 3700F', kind: 'Transit-Firewall (Cloud-Hub)', mgmt: 'FortiManager', a: 'RZ Frankfurt', b: 'Cloud-Interconnects', x: 712, y: 500, lbl: [-27, -31, 'e'], shape: 'hub'},
+    {id: 'fwd', name: 'fw-dmz-01', vendor: 'Check Point 16200', kind: 'Segment-Firewall', mgmt: 'SmartConsole', a: 'DMZ', b: 'Plattform-Netz', x: 470, y: 690, lbl: [28, 0, 's'], shape: 'y'},
+    {id: 'fwc', name: 'fw-core-01', vendor: 'Check Point 26000', kind: 'Segment-Firewall', mgmt: 'SmartConsole', a: 'Plattform-Netz', b: 'Kernsysteme', x: 712, y: 912, lbl: [0, 36, 'm'], shape: 'hub'},
+    {id: 'anfw', name: 'anfw-shop-prod', vendor: 'AWS Network Firewall', kind: 'Cloud-Firewall', mgmt: 'Terraform', a: 'Direct Connect', b: 'vpc-shop-prod', x: 780, y: 500, lbl: [-18, 36, 's'], shape: 'x'},
+    {id: 'afw', name: 'afw-hub-weu', vendor: 'Azure Firewall Premium', kind: 'Cloud-Firewall', mgmt: 'Terraform', a: 'ExpressRoute', b: 'vnet-hub-weu', x: 465, y: 220, lbl: [28, 0, 's'], shape: 'y'},
+    {id: 'gfw', name: 'fw-vpc-analytics', vendor: 'GCP Cloud NGFW', kind: 'Cloud-Firewall', mgmt: 'Terraform', a: 'Partner Interconnect', b: 'vpc-analytics', x: 860, y: 220, lbl: [28, 0, 's'], shape: 'y'},
+    {id: 'osg', name: 'sg-archiv', vendor: 'OTC Security Group', kind: 'Security Group', mgmt: 'Terraform', a: 'Direct Connect', b: 'vpc-archiv', x: 1235, y: 220, lbl: [28, 0, 's'], shape: 'y'}
+  ],
+  conns: [
+    {id: 'c1', from: 'kunde', to: 'waf', proto: 'HTTPS', port: '443', ticket: 'CHG0041872', status: 'ok', date: '12.02.2026', purpose: 'Kundenzugriff auf Portal und App-API'},
+    {id: 'c2', from: 'partner', to: 'waf', proto: 'HTTPS (mTLS)', port: '443', ticket: 'CHG0042310', status: 'ok', date: '03.03.2026', purpose: 'Partner-API mit Client-Zertifikat'},
+    {id: 'c3', from: 'waf', to: 'rproxy', proto: 'HTTPS', port: '8443', purpose: 'Web-Verkehr'},
+    {id: 'c4', from: 'waf', to: 'apigw', proto: 'HTTPS', port: '8443', purpose: 'API-Verkehr'},
+    {id: 'c5', from: 'rproxy', to: 'alb', proto: 'HTTPS', port: '443', ticket: 'CHG0042518', status: 'ok', date: '17.03.2026', purpose: 'Web-Verkehr in die Cloud'},
+    {id: 'c6', from: 'apigw', to: 'alb', proto: 'HTTPS', port: '443', ticket: 'CHG0042519', status: 'ok', date: '17.03.2026', purpose: 'API-Verkehr in die Cloud'},
+    {id: 'c7', from: 'alb', to: 'web', proto: 'HTTP', port: '8080', purpose: 'Portal-Seiten'},
+    {id: 'c8', from: 'alb', to: 'order', proto: 'HTTP', port: '8080', purpose: 'Bestell-API'},
+    {id: 'c9', from: 'web', to: 'order', proto: 'gRPC', port: '9090', purpose: 'Bestellung aufgeben'},
+    {id: 'c10', from: 'order', to: 'pay', proto: 'gRPC', port: '9090', purpose: 'Zahlung auslösen'},
+    {id: 'c11', from: 'order', to: 'rds', proto: 'PostgreSQL', port: '5432', purpose: 'Bestellungen speichern'},
+    {id: 'c12', from: 'pay', to: 's3', proto: 'HTTPS', port: '443', purpose: 'Belege ablegen'},
+    {id: 'c13', from: 'web', to: 'kc', proto: 'HTTPS (OIDC)', port: '443', ticket: 'CHG0043102', status: 'ok', date: '08.04.2026', purpose: 'Anmeldung, Authorization Code mit PKCE'},
+    {id: 'c14', from: 'apigw', to: 'kc', proto: 'HTTPS', port: '443', ticket: 'CHG0043103', status: 'ok', date: '08.04.2026', purpose: 'Token-Prüfung und JWKS-Abruf'},
+    {id: 'c15', from: 'order', to: 'kafka', proto: 'Kafka TLS', port: '9093', ticket: 'CHG0043377', status: 'ok', date: '22.04.2026', purpose: 'Bestell-Ereignisse veröffentlichen'},
+    {id: 'c16', from: 'kafka', to: 'erp', proto: 'Kafka TLS', port: '9093', purpose: 'Ereignisse konsumieren'},
+    {id: 'c17', from: 'erp', to: 'sap', proto: 'HTTPS (OData)', port: '44300', ticket: 'CHG0043390', status: 'ok', date: '24.04.2026', purpose: 'Aufträge in SAP anlegen'},
+    {id: 'c18', from: 'kc', to: 'ad', proto: 'LDAPS', port: '636', ticket: 'CHG0040915', status: 'ok', date: '19.01.2026', purpose: 'Benutzer und Gruppen lesen'},
+    {id: 'c19', from: 'kc', to: 'entra', proto: 'HTTPS (OIDC)', port: '443', ticket: 'CHG0044021', status: 'ok', date: '13.05.2026', purpose: 'Föderation für Mitarbeiter'},
+    {id: 'c20', from: 'kafka', to: 'pubsub', proto: 'HTTPS', port: '443', ticket: 'CHG0044760', status: 'ok', date: '09.06.2026', purpose: 'Ereignis-Export für Auswertungen'},
+    {id: 'c21', from: 'pubsub', to: 'bq', proto: 'gRPC', port: '443', purpose: 'Streaming-Insert'},
+    {id: 'c22', from: 'kc', to: 'sentinel', proto: 'HTTPS', port: '443', ticket: 'REQ0058120', status: 'pending', date: '11.12.2026', purpose: 'Audit-Logs an das SIEM', per: {fwt: {ticket: 'CHG0046688', status: 'ok'}}},
+    {id: 'c23', from: 'ora', to: 'obs', proto: 'HTTPS (S3-API)', port: '443', ticket: null, status: 'missing', purpose: 'Altbestand ins Langzeitarchiv'},
+    {id: 'c24', from: 'erp', to: 'ora', proto: 'Oracle Net', port: '1521', ticket: 'CHG0043391', status: 'ok', date: '24.04.2026', purpose: 'Altbestände lesen'}
+  ],
+  extraRules: [
+    {fw: 'fwp', name: 'tmp_partner_sftp_migration', src: {name: 'G_EXT_PARTNER', m: [['198.51.100.0/27', 'Partner A'], ['203.0.113.64/28', 'Partner B']]}, dst: {name: 'H_DMZ_SFTP_LEGACY', m: [['10.10.0.50', 'sftp-leg-01, stillgelegt']]}, svc: 'tcp/22', proto: 'SFTP', action: 'allow', ticket: 'CHG0039954', status: 'expired', valid: 'bis 30.09.2026', conn: null, note: 'Befristet für die Migration. Ziel ist stillgelegt, Regel kann gelöscht werden.'},
+    {fw: 'fwc', name: 'allow_backup_legacy', src: {name: 'H_PLAT_BACKUP_OLD', m: [['10.30.200.14', 'bkp-old-01']]}, dst: {name: 'H_CORE_ORACLE', m: [['10.1.30.15', 'ora-leg-01']]}, svc: 'tcp/1521', proto: 'Oracle Net', action: 'allow', ticket: null, status: 'undoc', valid: 'unbefristet', conn: null, note: 'Auf der Firewall vorhanden, aber ohne Ticket und ohne Verbindung im Modell.'}
+  ],
+  rules: []
+};
+const T = {
+  CHG0041872: {title: 'Internet-Zugriff Kundenportal über WAF', by: 'Team Portal'},
+  CHG0042310: {title: 'Partner-API mit mTLS freischalten', by: 'API-Plattform'},
+  CHG0042518: {title: 'Reverse Proxy an internen ALB (Direct Connect)', by: 'Team Portal'},
+  CHG0042519: {title: 'API-Gateway an internen ALB (Direct Connect)', by: 'API-Plattform'},
+  CHG0043102: {title: 'OIDC-Anmeldung web-frontend an Keycloak', by: 'Team Portal'},
+  CHG0043103: {title: 'Token-Prüfung API-Gateway an Keycloak', by: 'API-Plattform'},
+  CHG0043377: {title: 'order-service an Kafka-Bootstrap und Broker', by: 'Team Order'},
+  CHG0043390: {title: 'erp-adapter an SAP OData', by: 'Integrationsplattform'},
+  CHG0043391: {title: 'erp-adapter lesend an Oracle-Altbestand', by: 'Integrationsplattform'},
+  CHG0040915: {title: 'Keycloak LDAPS an Domain Controller', by: 'IAM-Team'},
+  CHG0044021: {title: 'Keycloak-Föderation mit Entra ID', by: 'IAM-Team'},
+  CHG0044760: {title: 'Kafka-Export an Pub/Sub über Interconnect', by: 'Data & Analytics'},
+  CHG0046688: {title: 'Transit-Regel für Keycloak-Audit-Logs', by: 'IAM-Team', date: '02.12.2026'},
+  REQ0058120: {title: 'Keycloak-Audit-Logs an Sentinel (Azure Firewall)', by: 'IAM-Team', date: '11.12.2026'},
+  CHG0039954: {title: 'Temporär: SFTP für Partner-Migration', by: 'Partner-Management', date: '01.07.2026', state: 'Abgelaufen'}
+};
+const SCEN = {
+  all: {label: 'Alle'},
+  login: {label: 'Anmeldung (OIDC)', conns: ['c1', 'c3', 'c5', 'c7', 'c13', 'c18', 'c19']},
+  order: {label: 'Bestellung', conns: ['c1', 'c3', 'c5', 'c7', 'c9', 'c10', 'c11', 'c15', 'c16', 'c17']},
+  analytics: {label: 'Analytics-Export', conns: ['c15', 'c20', 'c21']},
+  open: {label: 'Offene Freigaben'}
+};
+const MORE = {
+  kc: ['Kunden melden sich mit dem Authorization-Code-Flow und PKCE an. Das API-Gateway prüft Token lokal anhand der JWKS-Schlüssel und fragt nur bei Widerruf nach.', 'Zwei Realms trennen Kunden und Mitarbeiter. Mitarbeiter werden über Entra ID föderiert, ihre Rollen stammen aus Gruppen im Active Directory.'],
+  order: ['Der Dienst ist zustandslos und skaliert horizontal über den Horizontal Pod Autoscaler. Schreibzugriffe laufen über das Outbox-Muster, damit Datenbank und Kafka konsistent bleiben.'],
+  apigw: ['Partner erhalten je Vertrag einen eigenen Consumer mit Kontingent. Änderungen an Routen laufen als Merge Request über das deklarative Kong-Repository.']
+};
+const ADR = {
+  kc: ['ADR-007 · Keycloak On-Premises statt verwaltetem Dienst', 'ADR-019 · Föderation der Mitarbeiter über Entra ID'],
+  order: ['ADR-012 · Outbox-Muster für Bestell-Ereignisse'],
+  kafka: ['ADR-010 · Kafka als Integrationsbus zwischen Cloud und Kernsystemen'],
+  apigw: ['ADR-004 · Ein zentrales API-Gateway in der DMZ']
+};
+
+/* ================= Zustand ================= */
+const S = {
+  view: 'canvas', sel: null, cam: {x: 0, y: 0, k: 1}, fitted: false, tool: 'select',
+  layers: {zones: true, plat: true, nodes: true, fws: true, conns: true, labels: false},
+  scen: 'all', set: 'gen', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, docSel: 'kc',
+  iso: {th: 32, ph: 38, spread: 0, zoom: 1, px: 0, py: 0, flow: true, labels: true, pick: null}
+};
+let seq = 100, reqSeq = 58230;
+const nd = id => M.nodes.find(n => n.id === id);
+const fwBy = id => M.fws.find(f => f.id === id);
+const cn = id => M.conns.find(c => c.id === id);
+const isSel = (t, id) => S.sel && S.sel.t === t && S.sel.id === id;
+
+/* ================= Routing über Zonen und Firewalls ================= */
+// Jede Zone hängt über eine Speiche am Transit-Hub (fw-transit-01) oder ist direkt mit der Nachbarzone verbunden.
+const SPOKES = {
+  dmz:   {hops: [], side: {ax: 'h', bend: 672}},
+  aws:   {hops: ['anfw'], side: {ax: 'h', bend: 822}},
+  azure: {hops: ['afw', [465, 268], [712, 268]], side: {ax: 'v', bend: 187}},
+  gcp:   {hops: ['gfw', [860, 268], [712, 268]], side: {ax: 'v', bend: 187}},
+  otc:   {hops: ['osg', [1235, 268], [712, 268]], side: {ax: 'v', bend: 187}},
+  plat:  {hops: [[712, 785]], side: {ax: 'v', bend: 785}},
+  core:  {hops: ['fwc'], side: {ax: 'v', bend: 912}}
+};
+const LINKS = [
+  {a: 'inet', b: 'dmz', hops: ['fwp'], sa: {ax: 'h', bend: 220}, sb: {ax: 'h', bend: 280}},
+  {a: 'dmz', b: 'plat', hops: ['fwd'], sa: {ax: 'v', bend: 645}, sb: {ax: 'v', bend: 740}},
+  {a: 'plat', b: 'core', hops: ['fwc'], sa: {ax: 'v', bend: 912}, sb: {ax: 'v', bend: 912}}
+];
+const G = {};
+const addEdge = (a, b, hops, sa, sb) => {
+  (G[a] = G[a] || []).push({to: b, hops, side: sa, sideTo: sb});
+  (G[b] = G[b] || []).push({to: a, hops: [...hops].reverse(), side: sb, sideTo: sa});
+};
+LINKS.forEach(l => addEdge(l.a, l.b, l.hops, l.sa, l.sb));
+Object.entries(SPOKES).forEach(([s, sp]) => addEdge(s, 'hub', [...sp.hops, 'fwt'], sp.side, null));
+const RC = {};
+function route(a, b) {
+  const key = a + '>' + b;
+  if (key in RC) return RC[key];
+  const prev = {[a]: null}, q = [a];
+  while (q.length) {
+    const u = q.shift();
+    if (u === b) break;
+    for (const e of G[u] || []) if (!(e.to in prev)) { prev[e.to] = {from: u, e}; q.push(e.to); }
+  }
+  if (!(b in prev)) return RC[key] = null;
+  const edges = [];
+  for (let cur = b; prev[cur]; cur = prev[cur].from) edges.unshift(prev[cur].e);
+  const res = [], fws = [];
+  for (const e of edges) for (const h of e.hops) {
+    const p = typeof h === 'string' ? {x: fwBy(h).x, y: fwBy(h).y, fw: h} : {x: h[0], y: h[1]};
+    const l = res[res.length - 1];
+    if (l && l.x === p.x && l.y === p.y) continue;
+    if (l && l.x !== p.x && l.y !== p.y) res.push({x: l.x, y: p.y});
+    res.push(p);
+    if (p.fw && !fws.includes(p.fw)) fws.push(p.fw);
+  }
+  return RC[key] = {hops: res, fws, sa: edges[0].side, sb: edges[edges.length - 1].sideTo};
+}
+function attach(n, hop, side, d) {
+  if (side.ax === 'h') {
+    const dir = hop[0] >= n.x ? 1 : -1, y = n.y + d, p0 = [n.x + dir * W / 2, y];
+    if (Math.abs(y - hop[1]) < .5) return [p0];
+    return [p0, [side.bend + d, y], [side.bend + d, hop[1]]];
+  }
+  const dir = hop[1] >= n.y ? 1 : -1, x = n.x + d, p0 = [x, n.y + dir * H / 2];
+  if (Math.abs(x - hop[0]) < .5) return [p0];
+  return [p0, [x, side.bend + d], [hop[0], side.bend + d]];
+}
+function elbow(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.abs(dx) < W - 8 || Math.abs(dy) > Math.abs(dx) * 1.6) {
+    const dir = dy >= 0 ? 1 : -1, p0 = [a.x, a.y + dir * H / 2], p3 = [b.x, b.y - dir * H / 2], my = (p0[1] + p3[1]) / 2;
+    return [p0, [a.x, my], [b.x, my], p3];
+  }
+  const dir = dx >= 0 ? 1 : -1, p0 = [a.x + dir * W / 2, a.y], p3 = [b.x - dir * W / 2, b.y], mx = (p0[0] + p3[0]) / 2;
+  return [p0, [mx, a.y], [mx, b.y], p3];
+}
+function roundPath(pts, r = 11) {
+  const p = [];
+  for (const q of pts) { const l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > .5) p.push(q); }
+  let d = `M${f1(p[0][0])},${f1(p[0][1])}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const rr = Math.min(r, l1 / 2, l2 / 2);
+    d += `L${f1(b[0] - (b[0] - a[0]) / l1 * rr)},${f1(b[1] - (b[1] - a[1]) / l1 * rr)}Q${f1(b[0])},${f1(b[1])} ${f1(b[0] + (c[0] - b[0]) / l2 * rr)},${f1(b[1] + (c[1] - b[1]) / l2 * rr)}`;
+  }
+  const e = p[p.length - 1];
+  return d + `L${f1(e[0])},${f1(e[1])}`;
+}
+function pointAt(pts, f) {
+  const seg = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); L += l; }
+  let t = L * f;
+  for (let i = 0; i < seg.length; i++) {
+    if (t <= seg[i] || i === seg.length - 1) { const k = seg[i] ? Math.min(1, t / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k]; }
+    t -= seg[i];
+  }
+  return pts[0];
+}
+// Ruhige Beschriftung: auf dem ersten oder letzten Teilstück, das nur dieser Verbindung gehört
+function quietSpot(pts, i) {
+  const len = k => Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), n = pts.length - 2;
+  const k = len(0) >= 60 ? 0 : len(n) >= 60 ? n : len(0) >= len(n) ? 0 : n, f = len(k) >= 60 ? .25 + (i % 3) * .25 : .5;
+  return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f];
+}
+const LANES = [0, 1, -1, 2, -2, 3, -3];
+function pickLane(fws, skip) {
+  const used = {};
+  for (const c of M.conns) { if (c === skip || c.lane == null) continue; const r = R.get(c.id); if (r) r.fws.forEach(f => (used[f] = used[f] || new Set()).add(c.lane)); }
+  for (const l of LANES) if (fws.every(f => !(used[f] && used[f].has(l)))) return l;
+  return LANES[M.conns.length % LANES.length];
+}
+const R = new Map();
+function recompute() {
+  R.clear();
+  for (const c of M.conns) {
+    const a = nd(c.from), b = nd(c.to);
+    const r = a.seg === b.seg ? null : route(a.seg, b.seg);
+    if (!r) { const pts = elbow(a, b); R.set(c.id, {pts, fws: [], d: roundPath(pts)}); continue; }
+    R.set(c.id, {pts: [], fws: r.fws, d: ''});
+    if (c.lane == null) c.lane = pickLane(r.fws, c);
+    const d = c.lane * 4, hp = r.hops.map(h => [h.x + d, h.y + d]);
+    const pts = [...attach(a, hp[0], r.sa, d), ...hp, ...attach(b, hp[hp.length - 1], r.sb, d).reverse()];
+    R.set(c.id, {pts, fws: r.fws, d: roundPath(pts)});
+  }
+  buildRules();
+}
+function buildRules() {
+  const rules = [], cnt = {};
+  for (const c of M.conns) {
+    const r = R.get(c.id);
+    if (!r || !r.fws.length) continue;
+    const a = nd(c.from), b = nd(c.to);
+    for (const fid of r.fws) {
+      const nr = (cnt[fid] = (cnt[fid] || 0) + 10), o = (c.per && c.per[fid]) || {};
+      rules.push({id: `${fid}-${nr}`, fw: fid, nr, name: `allow_${slug(a.name)}_to_${slug(b.name)}`, src: a.grp, dst: b.grp, svc: `tcp/${c.port}`, proto: c.proto, action: 'allow',
+        ticket: o.ticket !== undefined ? o.ticket : c.ticket, status: o.status || c.status || 'missing', valid: 'unbefristet', conn: c.id, note: c.purpose || ''});
+    }
+  }
+  for (const x of M.extraRules) { const nr = (cnt[x.fw] = (cnt[x.fw] || 0) + 10); rules.push({...x, id: `${x.fw}-${nr}`, nr}); }
+  M.rules = rules;
+}
+const RANK = {missing: 3, undoc: 3, pending: 2, expired: 1, ok: 0, intra: 0};
+function connStatus(c) {
+  const r = R.get(c.id);
+  if (!r || !r.fws.length) return 'intra';
+  let w = 'ok';
+  for (const x of M.rules) if (x.conn === c.id && RANK[x.status] > RANK[w]) w = x.status;
+  return w;
+}
+function ticketInfo(id) {
+  const t = T[id] || {};
+  const c = M.conns.find(c => c.ticket === id);
+  const state = id.startsWith('REQ') ? 'In Genehmigung' : (t.state || 'Umgesetzt');
+  return {id, title: t.title || (c ? `Freigabe ${nd(c.from).name} → ${nd(c.to).name}` : 'Freigabe'), by: t.by || '—', date: t.date || (c && c.date) || '—', state, sys: 'ServiceNow'};
+}
+function segAt(x, y) {
+  for (let i = M.areas.length - 1; i >= 0; i--) { const a = M.areas[i]; if (a.seg && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return a.seg; }
+  let best = null, bd = 1e9;
+  for (const a of M.areas) { if (a.kind !== 'zone') continue; const dx = Math.max(a.x - x, 0, x - a.x - a.w), dy = Math.max(a.y - y, 0, y - a.y - a.h), d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = a.seg; } }
+  return best;
+}
+
+/* ================= Canvas zeichnen ================= */
+function hlSets() {
+  const conns = new Set(), nodes = new Set(), fws = new Set();
+  const add = c => { conns.add(c.id); nodes.add(c.from); nodes.add(c.to); R.get(c.id).fws.forEach(f => fws.add(f)); };
+  const s = S.sel;
+  let active = false;
+  if (s && s.t === 'node') { nodes.add(s.id); M.conns.filter(c => c.from === s.id || c.to === s.id).forEach(add); active = conns.size > 0; }
+  else if (s && s.t === 'conn') { const c = cn(s.id); if (c) { add(c); active = true; } }
+  else if (s && s.t === 'fw') { fws.add(s.id); M.conns.filter(c => R.get(c.id).fws.includes(s.id)).forEach(add); active = true; }
+  else if (!s && S.scen !== 'all') {
+    const list = S.scen === 'open' ? M.conns.filter(c => ['pending', 'missing'].includes(connStatus(c))) : SCEN[S.scen].conns.map(cn).filter(Boolean);
+    list.forEach(add); active = true;
+  }
+  return {active, conns, nodes, fws};
+}
+function areaBox(a) {
+  const P = PROV[a.prov] || {};
+  const r = a.kind === 'zone' ? 14 : a.kind === 'ns' ? 8 : 11;
+  return `<g class="ar ar-${a.kind} p-${a.prov || 'x'}${isSel('area', a.id) ? ' sel' : ''}" data-area="${a.id}" style="--pc:var(--p-${a.prov || 'onprem'});--pt:${P.pt || '#fff'}"><rect class="ar-box" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="${r}"/></g>`;
+}
+function areaLabel(a) {
+  const P = PROV[a.prov] || {};
+  const st = `style="--pc:var(--p-${a.prov || 'onprem'});--pt:${P.pt || '#fff'}"`;
+  if (a.kind === 'zone') {
+    const bw = P.short.length * 6.6 + 12, tx = a.x + 12 + bw + 8, title = a.label.toUpperCase();
+    const sub = a.inline ? `<text class="ar-sub" x="${tx + title.length * 8.7 + 12}" y="${a.y + 24}">${esc(a.sub)}</text>` : `<text class="ar-sub" x="${a.x + 13}" y="${a.y + 42}">${esc(a.sub)}</text>`;
+    return `<g class="al al-zone" ${st}><rect class="ar-badge" x="${a.x + 12}" y="${a.y + 11}" width="${bw}" height="17" rx="4"/><text class="ar-badge-t" x="${a.x + 12 + bw / 2}" y="${a.y + 23}">${P.short}</text><text class="ar-title" x="${tx}" y="${a.y + 24.5}">${esc(title)}</text>${sub}</g>`;
+  }
+  if (a.kind === 'cluster') return `<g class="al al-cluster"><g class="ar-cicon" transform="translate(${a.x + 10},${a.y + 7}) scale(.78)">${IC.cluster}</g><text class="ar-ctitle" x="${a.x + 34}" y="${a.y + 20.5}">${esc(a.label)}</text><text class="ar-sub" x="${a.x + a.w - 10}" y="${a.y + 20.5}" text-anchor="end">${esc(a.sub)}</text></g>`;
+  if (a.kind === 'subzone') return `<g class="al al-subzone"><text class="ar-title" style="font-size:11.5px" x="${a.x + 12}" y="${a.y + 21}">${esc(a.label.toUpperCase())}</text><text class="ar-sub" x="${a.x + a.w - 10}" y="${a.y + 20.5}" text-anchor="end">${esc(a.sub)}</text></g>`;
+  return `<g class="al al-ns"><text class="ar-ns-t" x="${a.x + 8}" y="${a.y + 15}">${esc(a.label)}</text></g>`;
+}
+function nodeSVG(n, rel, extra = '') {
+  const t = TYPES[n.type] || TYPES.service;
+  return `<g class="nd${isSel('node', n.id) ? ' sel' : ''}${rel ? ' rel' : ''}${extra}" data-node="${n.id}" transform="translate(${n.x - W / 2},${n.y - H / 2})" style="--cc:var(--c-${t.cat})"><rect class="nd-box" width="${W}" height="${H}" rx="9"/><rect class="nd-ic" x="7" y="7" width="30" height="30" rx="7"/><g class="nd-icon" transform="translate(10,10)">${IC[t.icon]}</g><text class="nd-name" x="45" y="19.5">${esc(cut(n.name, 17))}</text><text class="nd-tech" x="45" y="33">${esc(cut(n.tech || t.label, 22))}</text><circle class="nd-handle" data-handle="${n.id}" cx="${W}" cy="${H / 2}" r="6.5"/></g>`;
+}
+function fwSVG(f, rel) {
+  const rs = M.rules.filter(r => r.fw === f.id);
+  let w = 'ok'; rs.forEach(r => { if (RANK[r.status] > RANK[w]) w = r.status; });
+  const lw = f.name.length * 6.1 + 12, [lx, ly, an] = f.lbl, rx = an === 'e' ? lx - lw : an === 'm' ? lx - lw / 2 : lx;
+  return `<g class="fw${isSel('fw', f.id) ? ' sel' : ''}${rel ? ' rel' : ''}" data-fw="${f.id}" transform="translate(${f.x},${f.y})"><rect class="fw-box" x="-20" y="-20" width="40" height="40" rx="8"/><g class="fw-icon" transform="translate(-12,-12)">${IC.firewall}</g>${w !== 'ok' ? `<circle class="fw-dot" cx="18" cy="-18" r="5.5" fill="var(--${ST[w].c})"/>` : ''}<g class="fw-lbl"><rect x="${rx}" y="${ly - 9}" width="${lw}" height="18" rx="5"/><text x="${rx + 6}" y="${ly + 3.5}">${esc(f.name)}</text></g></g>`;
+}
+function legendSVG() {
+  const row = (y, cls, label) => `<g class="${cls}"><path class="ed-line" d="M0,${y}H34"/></g><text class="lg-l" x="44" y="${y + 4}">${label}</text>`;
+  return `<g transform="translate(44,72)"><text class="lg-t" y="4">LEGENDE</text>${row(26, 'st-ok', 'Freigabe umgesetzt')}${row(46, 'st-pending', 'Freigabe beantragt')}${row(66, 'st-missing', 'Ticket fehlt')}${row(86, 'st-intra', 'zonenintern')}<rect class="fw-box" x="8" y="100" width="18" height="18" rx="4"/><text class="lg-l" x="44" y="113">Firewall, Security Group</text></g>`;
+}
+const world = $('#world'), cv = $('#cv');
+function renderCanvas() {
+  const {active, conns, nodes, fws} = hlSets();
+  world.classList.toggle('has-sel', active);
+  $('#g-areas').innerHTML = M.areas.map(areaBox).join('') + legendSVG();
+  $('#g-alabels').innerHTML = M.areas.map(areaLabel).join('');
+  let top = '', back = '', front = '', i = 0;
+  for (const c of M.conns) {
+    const r = R.get(c.id), st = connStatus(c), hl = conns.has(c.id);
+    const mk = st === 'pending' ? 'pend' : st === 'missing' ? 'miss' : hl ? 'acc' : 'edge';
+    const g = `<g class="ed st-${st}${hl ? ' hl' : ''}" data-conn="${c.id}"><path class="ed-hit" d="${r.d}"/><path class="ed-line" d="${r.d}" marker-end="url(#mk-${mk})"/>${hl && active ? `<path class="ed-flow" d="${r.d}"/>` : ''}</g>`;
+    if (hl) front += g; else back += g;
+    if ((hl && active) || S.layers.labels) {
+      const loud = hl && active, txt = `${c.proto} · ${c.port}`, w = txt.length * 6.1 + 12;
+      const p = loud ? pointAt(r.pts, S.sel && S.sel.t !== 'conn' ? .3 + (i++ % 5) * .1 : .5) : quietSpot(r.pts, i++);
+      top += `<g class="el${hl && active ? '' : ' q'}" transform="translate(${f1(p[0])},${f1(p[1])})"><rect x="${-w / 2}" y="-9" width="${w}" height="18" rx="5"/><text y="3.5">${esc(txt)}</text></g>`;
+    }
+  }
+  $('#g-edges').innerHTML = back + front;
+  $('#g-fws').innerHTML = M.fws.map(f => fwSVG(f, fws.has(f.id))).join('');
+  $('#g-nodes').innerHTML = M.nodes.map(n => nodeSVG(n, nodes.has(n.id))).join('');
+  $('#g-top').innerHTML = top;
+  for (const k of ['zones', 'plat', 'nodes', 'fws', 'conns']) world.classList.toggle('hide-' + k, !S.layers[k]);
+  renderMini();
+}
+function renderMini() {
+  const r = cv.getBoundingClientRect(), k = S.cam.k || 1;
+  const vx = -S.cam.x / k, vy = -S.cam.y / k, vw = r.width / k, vh = r.height / k;
+  $('#mini').innerHTML = M.areas.filter(a => a.kind === 'zone').map(a => `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="12" fill="color-mix(in srgb,var(--p-${a.prov}) 30%,var(--panel))" stroke="var(--p-${a.prov})" stroke-width="4"/>`).join('')
+    + M.nodes.map(n => `<rect x="${n.x - 40}" y="${n.y - 14}" width="80" height="28" rx="6" fill="var(--ink-2)"/>`).join('')
+    + `<rect x="${f1(vx)}" y="${f1(vy)}" width="${f1(vw)}" height="${f1(vh)}" fill="color-mix(in srgb,var(--accent) 12%,transparent)" stroke="var(--accent)" stroke-width="7" rx="8"/>`;
+}
+function applyCam() {
+  const {x, y, k} = S.cam;
+  world.setAttribute('transform', `translate(${f1(x)},${f1(y)}) scale(${k.toFixed(4)})`);
+  $('#dots').setAttribute('patternTransform', `translate(${f1(x)},${f1(y)}) scale(${k.toFixed(4)})`);
+  const z = $('#zoomv'); if (z) z.textContent = Math.round(k * 100) + ' %';
+  renderMini();
+}
+function fit() {
+  const r = cv.getBoundingClientRect();
+  if (!r.width) return;
+  const bx = 30, by = 50, bw = 1362, bh = 1042, padT = 52, padB = 58, pad = 18;
+  const k = clamp(Math.min((r.width - 2 * pad) / bw, (r.height - padT - padB) / bh), .15, 1.6);
+  S.cam = {k, x: (r.width - bw * k) / 2 - bx * k, y: padT + Math.min(24, (r.height - padT - padB - bh * k) / 2) - by * k};
+  S.fitted = true;
+  applyCam();
+}
+const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect(); return [(cx - r.left - S.cam.x) / S.cam.k, (cy - r.top - S.cam.y) / S.cam.k]; };
+function zoomAt(cx, cy, f) {
+  const r = cv.getBoundingClientRect(), px = cx - r.left, py = cy - r.top, k0 = S.cam.k, k1 = clamp(k0 * f, .15, 3);
+  S.cam.x = px - (px - S.cam.x) * k1 / k0; S.cam.y = py - (py - S.cam.y) * k1 / k0; S.cam.k = k1;
+  applyCam();
+}
+
+/* ================= Auswahl und Inspektor ================= */
+function select(t, id) {
+  S.sel = t ? {t, id} : null;
+  renderCanvas(); renderInsp(); renderScen();
+}
+function hopRow(kind, icon, title, meta, extra = '') {
+  return `<li class="hop ${kind}"><span class="hi">${ico(icon)}</span><div><b>${title}</b><div class="hm">${meta}</div>${extra}</div></li>`;
+}
+function connRow(c, self) {
+  const a = nd(c.from), b = nd(c.to), st = connStatus(c), out = c.from === self;
+  const other = self ? (out ? '→ ' + b.name : '← ' + a.name) : `${a.name} → ${b.name}`;
+  return `<button class="row" data-go="conn:${c.id}"><span class="dot" style="background:var(--${ST[st].c})"></span><span class="rt"><b>${esc(other)}</b><small>${esc(c.proto)} · ${esc(c.port)}${R.get(c.id).fws.length ? ' · ' + R.get(c.id).fws.length + ' Firewall' + (R.get(c.id).fws.length > 1 ? 's' : '') : ''}</small></span></button>`;
+}
+function renderInsp() {
+  const el = $('#insp'), s = S.sel;
+  if (!s) {
+    const rs = M.rules, n = k => rs.filter(r => r.status === k).length;
+    const open = M.conns.filter(c => ['pending', 'missing'].includes(connStatus(c)));
+    const odd = rs.filter(r => r.status === 'expired' || r.status === 'undoc');
+    el.innerHTML = `<div><div class="eyebrow">Gesamtübersicht</div><h2>Kundenportal, Produktion</h2></div>
+      <p class="hint" style="margin:0">Ein Modell, mehrere Sichten: Was hier gezeichnet wird, speist Deployment-Sicht, Firewall-Regelwerk, Komponenten-Doku und 3D-Ansicht.</p>
+      <div class="stats"><div class="stat"><b>${M.nodes.length}</b><span>Komponenten</span></div><div class="stat"><b>${M.conns.length}</b><span>Verbindungen</span></div><div class="stat"><b>${M.fws.length}</b><span>Firewalls</span></div><div class="stat"><b>${rs.length}</b><span>Firewall-Regeln</span></div></div>
+      <div><h3>Freigaben nach Status</h3><div style="display:flex;flex-wrap:wrap;gap:5px"><span class="pill ok">${n('ok')} umgesetzt</span><span class="pill pend">${n('pending')} beantragt</span><span class="pill miss">${n('missing') + n('undoc')} ohne Ticket</span><span class="pill exp">${n('expired')} abgelaufen</span></div></div>
+      <div><h3>Offene Punkte</h3><div class="rows">${open.map(c => connRow(c)).join('')}${odd.map(r => `<button class="row" data-go="rule:${r.id}"><span class="dot" style="background:var(--${ST[r.status].c})"></span><span class="rt"><b>${esc(r.name)}</b><small>${esc(fwBy(r.fw).name)} · ${ST[r.status].l}</small></span></button>`).join('')}</div></div>
+      <div><h3>Zonen</h3><div class="rows">${M.areas.filter(a => a.kind === 'zone').map(a => `<button class="row" data-go="area:${a.id}"><span class="dot" style="background:var(--p-${a.prov})"></span><span class="rt"><b>${esc(a.label)}</b><small>${esc(a.sub)}</small></span></button>`).join('')}</div></div>`;
+    return;
+  }
+  if (s.t === 'node') {
+    const n = nd(s.id), t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id);
+    el.innerHTML = `<div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">${esc(t.label)}</div><h2>${esc(n.name)}</h2></div></div>
+      <div class="fld"><label for="in-name">Name</label><input id="in-name" value="${esc(n.name)}" autocomplete="off"></div>
+      <div class="fld"><label for="in-tech">Technologie</label><input id="in-tech" value="${esc(n.tech)}" autocomplete="off"></div>
+      <dl class="kv"><dt>Zone</dt><dd>${esc(SEG[n.seg])}</dd><dt>Verantwortlich</dt><dd>${esc(n.owner)}</dd><dt>Kritikalität</dt><dd>${esc(n.crit)}</dd><dt>ArchiMate</dt><dd>${esc(t.am[0])}</dd><dt>Objektgruppe</dt><dd><span class="chip">${esc(n.grp.name)}</span></dd></dl>
+      ${n.desc ? `<p style="margin:0;color:var(--ink-2)">${esc(n.desc)}</p>` : ''}
+      <div><h3>Verbindungen (${cs.length})</h3><div class="rows">${cs.map(c => connRow(c, n.id)).join('') || '<span class="hint">Noch keine. Am blauen Punkt ziehen, um zu verbinden.</span>'}</div></div>
+      <button class="btn" data-go="doc:${n.id}">${ico('doc')} Dokumentation öffnen</button>`;
+    return;
+  }
+  if (s.t === 'conn') {
+    const c = cn(s.id), a = nd(c.from), b = nd(c.to), st = connStatus(c), rs = M.rules.filter(r => r.conn === c.id);
+    const hops = rs.map(r => { const f = fwBy(r.fw);
+      return hopRow('f', 'firewall', esc(f.name), `Regel ${r.id} · ${esc(r.src.name)} → ${esc(r.dst.name)} · ${esc(r.svc)}`, `<div class="hr">${r.ticket ? `<span class="chip">${esc(r.ticket)}</span>` : ''}${pill(r.status)}</div>`); }).join('');
+    const miss = rs.some(r => r.status === 'missing');
+    el.innerHTML = `<div><div class="eyebrow">Verbindung</div><h2>${esc(a.name)} → ${esc(b.name)}</h2><div style="margin-top:7px">${st === 'intra' ? '<span class="pill exp">Zonenintern, keine Firewall</span>' : pill(st)}</div></div>
+      <dl class="kv"><dt>Protokoll</dt><dd>${esc(c.proto)}</dd><dt>Port</dt><dd class="mono">tcp/${esc(c.port)}</dd><dt>Zweck</dt><dd>${esc(c.purpose || 'Noch nicht beschrieben')}</dd></dl>
+      <div><h3>Netzwerkpfad</h3><ol class="hops">${hopRow('', TYPES[a.type].icon, esc(a.name), esc(SEG[a.seg]) + ' · ' + esc(a.grp.name))}${hops}${hopRow('', TYPES[b.type].icon, esc(b.name), esc(SEG[b.seg]) + ' · ' + esc(b.grp.name))}</ol></div>
+      ${miss ? `<button class="btn pri" data-act="ticket:${c.id}">${ico('ticket')} Ticket für ${rs.filter(r => r.status === 'missing').length} Freigabe(n) anlegen</button>` : ''}
+      ${rs.length ? `<button class="btn" data-go="rule:${rs[0].id}">${ico('table')} Im Regelwerk zeigen</button>` : ''}`;
+    return;
+  }
+  if (s.t === 'fw') {
+    const f = fwBy(s.id), rs = M.rules.filter(r => r.fw === f.id);
+    el.innerHTML = `<div class="ihead" style="--cc:var(--fw-ic)"><span class="tile">${ico('firewall')}</span><div><div class="eyebrow">${esc(f.kind)}</div><h2 class="mono" style="font-size:16px">${esc(f.name)}</h2></div></div>
+      <dl class="kv"><dt>Modell</dt><dd>${esc(f.vendor)}</dd><dt>Verwaltung</dt><dd>${esc(f.mgmt)}</dd><dt>Übergang</dt><dd>${esc(f.a)} ↔ ${esc(f.b)}</dd><dt>Position</dt><dd>an der Zonengrenze verankert</dd></dl>
+      <div><h3>Regeln (${rs.length})</h3><div class="rows">${rs.map(r => `<button class="row" data-go="${r.conn ? 'conn:' + r.conn : 'rule:' + r.id}"><span class="dot" style="background:var(--${ST[r.status].c})"></span><span class="rt"><b>${esc(r.src.name)} → ${esc(r.dst.name)}</b><small>${r.id} · ${esc(r.svc)} · ${esc(r.ticket || 'kein Ticket')}</small></span></button>`).join('')}</div></div>
+      <button class="btn" data-go="fw:${f.id}">${ico('table')} Regelwerk öffnen</button>`;
+    return;
+  }
+  const a = M.areas.find(x => x.id === s.id), segs = a.id === 'onprem' ? ['plat', 'core'] : [a.seg];
+  const inside = M.nodes.filter(n => n.x >= a.x && n.x <= a.x + a.w && n.y >= a.y && n.y <= a.y + a.h);
+  const cross = M.conns.filter(c => segs.includes(nd(c.from).seg) !== segs.includes(nd(c.to).seg));
+  el.innerHTML = `<div><div class="eyebrow">${{zone: 'Netzwerkzone', cluster: 'Cluster', ns: 'Namespace', subzone: 'Teilnetz'}[a.kind]}</div><h2>${esc(a.label)}</h2></div>
+    <dl class="kv"><dt>Netz</dt><dd class="mono" style="font-size:11.5px">${esc(a.sub || '—')}</dd><dt>Komponenten</dt><dd>${inside.length}</dd><dt>Übergänge</dt><dd>${cross.length} Verbindungen über die Zonengrenze</dd></dl>
+    <div><h3>Enthaltene Komponenten</h3><div class="rows">${inside.map(n => `<button class="row" data-go="node:${n.id}"><span class="dot" style="background:var(--c-${TYPES[n.type].cat})"></span><span class="rt"><b>${esc(n.name)}</b><small>${esc(n.tech)}</small></span></button>`).join('')}</div></div>`;
+}
+function renderScen() {
+  $('#scen').innerHTML = '<span class="eyebrow">Szenario</span>' + Object.entries(SCEN).map(([k, v]) => `<button class="sc" data-scen="${k}" aria-pressed="${S.scen === k && !S.sel}">${v.label}</button>`).join('');
+}
+function renderTools() {
+  const tl = (k, icon, label, key) => `<button class="tl" data-tool="${k}" aria-pressed="${S.tool === k}" title="${label} (${key})">${ico(icon)}<span class="tx">${label}</span><kbd>${key}</kbd></button>`;
+  $('#tools').innerHTML = tl('select', 'cursor', 'Auswahl', 'V') + tl('hand', 'hand', 'Verschieben', 'H') + tl('connect', 'link', 'Verbinden', 'C')
+    + '<span class="sep"></span><button class="tl" data-zoom="-" aria-label="Verkleinern">−</button><span class="zoomv" id="zoomv"></span><button class="tl" data-zoom="+" aria-label="Vergrößern">+</button>'
+    + `<button class="tl" data-zoom="fit" title="Alles einpassen">${ico('fit')}</button>`;
+  cv.classList.toggle('tool-hand', S.tool === 'hand'); cv.classList.toggle('tool-connect', S.tool === 'connect');
+  applyCam();
+}
+function renderPalette() {
+  $('#sets').innerHTML = Object.entries(SETS).map(([k, v]) => `<button class="set" data-set="${k}" aria-pressed="${S.set === k}">${v.label}</button>`).join('');
+  $('#stencils').innerHTML = SETS[S.set].items.map((it, i) => `<button class="st" data-st="${i}" style="--cc:var(--c-${TYPES[it[0]].cat})"><i>${ico(TYPES[it[0]].icon)}</i><span>${esc(it[1])}</span></button>`).join('');
+  const L = [['zones', 'Zonen und Netze', M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length], ['plat', 'Cluster und Namespaces', M.areas.filter(a => a.kind === 'cluster' || a.kind === 'ns').length], ['fws', 'Firewalls', M.fws.length], ['nodes', 'Komponenten', M.nodes.length], ['conns', 'Verbindungen', M.conns.length], ['labels', 'Protokoll und Port', '']];
+  $('#layers').innerHTML = L.map(([k, l, n]) => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${l}</span><span class="n">${n}</span></button>`).join('');
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4200); }
+
+/* ================= Modell ändern ================= */
+function addConn(from, to) {
+  const ex = M.conns.find(c => c.from === from && c.to === to);
+  if (ex) { select('conn', ex.id); return; }
+  const a = nd(from), b = nd(to), c = {id: 'c' + (++seq), from, to, proto: 'HTTPS', port: '443', status: 'missing', ticket: null, purpose: ''};
+  M.conns.push(c); recompute();
+  const fws = R.get(c.id).fws.map(f => fwBy(f).name);
+  select('conn', c.id); renderPalette();
+  toast(fws.length ? `${a.name} → ${b.name} passiert ${fws.length} Firewall${fws.length > 1 ? 's' : ''}: ${fws.join(', ')}. Freigaben als Entwurf angelegt.` : `${a.name} → ${b.name} bleibt in der Zone ${SEG[a.seg]}. Keine Firewall-Freigabe nötig.`);
+}
+function addNode(it, x, y) {
+  const seg = segAt(x, y), id = 'n' + (++seq), base = slug(it[1]).toUpperCase();
+  M.nodes.push(N(id, it[1], it[2] || TYPES[it[0]].label, it[0], seg, Math.round(x / 5) * 5, Math.round(y / 5) * 5, 'noch offen', 'mittel', '', `G_${seg.toUpperCase()}_${base}`, [['noch offen', 'Adressen nachtragen']]));
+  recompute(); select('node', id); renderPalette();
+  toast(`${it[1]} in der Zone ${SEG[seg]} angelegt. Am blauen Punkt ziehen, um zu verbinden.`);
+}
+function removeSel() {
+  const s = S.sel; if (!s) return;
+  if (s.t === 'conn') M.conns = M.conns.filter(c => c.id !== s.id);
+  else if (s.t === 'node') { M.conns = M.conns.filter(c => c.from !== s.id && c.to !== s.id); M.nodes = M.nodes.filter(n => n.id !== s.id); }
+  else { toast('Zonen und Firewalls sind im Prototyp fest hinterlegt.'); return; }
+  recompute(); select(null); renderPalette();
+}
+function makeTicket(cid) {
+  const c = cn(cid), id = 'REQ00' + (++reqSeq), a = nd(c.from), b = nd(c.to);
+  T[id] = {title: `Freigabe ${a.name} → ${b.name} (tcp/${c.port})`, by: a.owner, date: '19.12.2026'};
+  c.ticket = id; c.status = 'pending';
+  recompute(); renderCanvas(); renderInsp();
+  toast(`${id} angelegt und mit ${R.get(c.id).fws.length} Regel(n) verknüpft. Im echten Werkzeug ginge der Antrag an ServiceNow oder Jira.`);
+}
+
+/* ================= Canvas-Interaktion ================= */
+let drag = null, raf = 0;
+const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; recompute(); renderCanvas(); }); };
+cv.addEventListener('pointerdown', e => {
+  if (e.button > 1) return;
+  const t = e.target, h = t.closest('[data-handle]'), n = t.closest('[data-node]'), f = t.closest('[data-fw]'), c = t.closest('[data-conn]'), a = t.closest('[data-area]');
+  const [wx, wy] = toWorld(e.clientX, e.clientY);
+  const pan = () => ({t: 'pan', sx: e.clientX, sy: e.clientY, cx: S.cam.x, cy: S.cam.y, area: a ? a.dataset.area : null, moved: false});
+  if (S.tool === 'hand' || e.button === 1) drag = {...pan(), area: null, moved: true};
+  else if (h || (S.tool === 'connect' && n)) drag = {t: 'conn', from: h ? h.dataset.handle : n.dataset.node};
+  else if (n) { const o = nd(n.dataset.node); drag = {t: 'node', id: o.id, ox: wx - o.x, oy: wy - o.y, seg: o.seg, moved: false}; if (!isSel('node', o.id)) select('node', o.id); }
+  else if (f) { select('fw', f.dataset.fw); return; }
+  else if (c) { select('conn', c.dataset.conn); return; }
+  else drag = pan();
+  cv.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (drag.t === 'pan') {
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (drag.moved) { S.cam.x = drag.cx + dx; S.cam.y = drag.cy + dy; applyCam(); }
+  } else if (drag.t === 'node') {
+    const [wx, wy] = toWorld(e.clientX, e.clientY), o = nd(drag.id);
+    const nx = Math.round((wx - drag.ox) / 5) * 5, ny = Math.round((wy - drag.oy) / 5) * 5;
+    if (nx !== o.x || ny !== o.y) { o.x = nx; o.y = ny; drag.moved = true; schedule(); }
+  } else if (drag.t === 'conn') {
+    const [wx, wy] = toWorld(e.clientX, e.clientY), a = nd(drag.from);
+    const el = document.elementFromPoint(e.clientX, e.clientY), n = el && el.closest ? el.closest('[data-node]') : null;
+    drag.over = n && n.dataset.node !== drag.from ? n.dataset.node : null;
+    const b = drag.over ? nd(drag.over) : null;
+    $('#g-top').innerHTML = `<path class="rubber" d="M${a.x + W / 2},${a.y}L${b ? b.x : f1(wx)},${b ? b.y : f1(wy)}"/>`;
+    document.querySelectorAll('.nd.drop').forEach(x => x.classList.remove('drop'));
+    if (n && drag.over) n.classList.add('drop');
+  }
+});
+const endDrag = e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.t === 'pan' && !d.moved) { if (d.area) select('area', d.area); else select(null); }
+  else if (d.t === 'node' && d.moved) {
+    const o = nd(d.id), seg = segAt(o.x, o.y);
+    if (seg !== d.seg) {
+      const before = {}; M.conns.forEach(c => { if (c.from === o.id || c.to === o.id) before[c.id] = R.get(c.id).fws.join(); });
+      o.seg = seg; M.conns.forEach(c => { if (c.id in before) c.lane = null; });
+      recompute();
+      let changed = 0;
+      M.conns.forEach(c => { if (c.id in before && R.get(c.id).fws.join() !== before[c.id] && R.get(c.id).fws.length) { c.status = 'missing'; c.ticket = null; delete c.per; changed++; } });
+      recompute();
+      toast(`${o.name} liegt jetzt in ${SEG[seg]}. ${changed ? changed + ' Verbindung(en) führen über andere Firewalls und brauchen neue Freigaben.' : 'Pfade neu berechnet.'}`);
+    }
+    renderCanvas(); renderInsp();
+  } else if (d.t === 'conn') { if (d.over) addConn(d.from, d.over); else renderCanvas(); }
+};
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaMode ? e.deltaY * 32 : e.deltaY;
+  zoomAt(e.clientX, e.clientY, Math.exp(-clamp(dy, -120, 120) * (e.ctrlKey ? .01 : .0022)));
+}, {passive: false});
+$('#mini').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect(), vb = [20, 40, 1380, 1060];
+  const sc = Math.min(r.width / vb[2], r.height / vb[3]), ox = (r.width - vb[2] * sc) / 2, oy = (r.height - vb[3] * sc) / 2;
+  const wx = vb[0] + (e.clientX - r.left - ox) / sc, wy = vb[1] + (e.clientY - r.top - oy) / sc, c = cv.getBoundingClientRect();
+  S.cam.x = c.width / 2 - wx * S.cam.k; S.cam.y = c.height / 2 - wy * S.cam.k; applyCam();
+});
+// Palette: ziehen oder klicken
+let pd = null;
+$('#stencils').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-st]'); if (!b) return;
+  pd = {it: SETS[S.set].items[+b.dataset.st], sx: e.clientX, sy: e.clientY, ghost: null};
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!pd) return;
+  if (!pd.ghost && Math.hypot(e.clientX - pd.sx, e.clientY - pd.sy) > 5) { pd.ghost = document.createElement('div'); pd.ghost.className = 'ghost'; pd.ghost.textContent = pd.it[1]; document.body.appendChild(pd.ghost); }
+  if (pd.ghost) { pd.ghost.style.left = e.clientX + 'px'; pd.ghost.style.top = e.clientY + 'px'; }
+});
+window.addEventListener('pointerup', e => {
+  if (!pd) return;
+  const p = pd; pd = null;
+  const r = cv.getBoundingClientRect();
+  if (p.ghost) {
+    p.ghost.remove();
+    if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) addNode(p.it, ...toWorld(e.clientX, e.clientY));
+  } else {
+    const k = M.nodes.length % 6;
+    addNode(p.it, ...toWorld(r.left + r.width / 2 + k * 14, r.top + r.height / 2 + k * 14));
+  }
+});
+window.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || S.view !== 'canvas' || e.metaKey || e.ctrlKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'delete' || k === 'backspace') { removeSel(); e.preventDefault(); }
+  else if (k === 'escape') select(null);
+  else if (k === 'v' || k === 'h' || k === 'c') { S.tool = {v: 'select', h: 'hand', c: 'connect'}[k]; renderTools(); }
+});
+
+/* ================= Deployment-Sicht (ArchiMate-Notation) ================= */
+const AMC = {biz: '#FFFFB5', app: '#B5FFFF', tech: '#C9E7B7'};
+const GLY = {
+  node: '<path d="M.5 3.500h8.500v8H.500zM.500 3.500l2.500-3h8.500L9 3.500M11.500.500v8L9 11.500"/>',
+  sysw: '<circle cx="5" cy="7" r="4.500"/><path d="M3.200 2.900a4.500 4.500 0 0 1 8.300 2.400 4.500 4.500 0 0 1-2.100 3.800"/>',
+  tsvc: '<rect x=".5" y="2.500" width="11.500" height="7" rx="3.500"/>',
+  appc: '<rect x="3" y=".5" width="9" height="11"/><rect x=".5" y="2.500" width="5.500" height="2.300" fill="#fff"/><rect x=".5" y="7" width="5.500" height="2.300" fill="#fff"/>',
+  actor: '<circle cx="6" cy="2.500" r="2"/><path d="M6 4.500v4M2.500 6h7M6 8.500l-2.800 3.300M6 8.500l2.800 3.300"/>'
+};
+function renderDeploy() {
+  let box = '', lab = '', edges = '', nodes = '';
+  for (const a of M.areas) {
+    if (a.kind === 'zone' || a.kind === 'subzone') {
+      box += `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${a.kind === 'zone' ? '#FAFAFA' : '#fff'}" stroke="#374151" stroke-dasharray="8 4"/>`;
+      lab += `<text class="sh-g" x="${a.x + 10}" y="${a.y + 19}">${esc(a.label.toUpperCase())}</text><text class="sh-s" x="${a.inline || a.kind === 'subzone' ? a.x + 22 + a.label.length * 8.6 : a.x + 10}" y="${a.inline || a.kind === 'subzone' ? a.y + 19 : a.y + 34}">${esc(a.sub)}</text>`;
+    } else {
+      box += `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${a.kind === 'cluster' ? '#E4F3DA' : '#D5EBC6'}" stroke="#111827" stroke-width=".9"/><g class="sh-gl" transform="translate(${a.x + a.w - 18},${a.y + 5})">${GLY.node}</g>`;
+      lab += `<text class="sh-n" x="${a.x + 8}" y="${a.y + (a.kind === 'cluster' ? 18 : 15)}" style="font-size:${a.kind === 'cluster' ? 11.5 : 10}px">${esc(a.label)}</text>`;
+    }
+  }
+  for (const c of M.conns) edges += `<path class="sh-e" d="${R.get(c.id).d}" marker-end="url(#mk-sh)"/>`;
+  for (const f of M.fws) {
+    const lw = f.name.length * 5.9 + 10, [lx, ly, an] = f.lbl, rx = an === 'e' ? lx - lw : an === 'm' ? lx - lw / 2 : lx;
+    nodes += `<g transform="translate(${f.x},${f.y})"><rect x="-20" y="-20" width="40" height="40" fill="${AMC.tech}" stroke="#111827" stroke-width=".9"/><g class="sh-ic" transform="translate(-10,-9) scale(.84)">${IC.firewall}</g><rect x="${rx}" y="${ly - 8}" width="${lw}" height="16" fill="#fff" stroke="#9CA3AF" stroke-width=".6"/><text class="sh-fl" x="${rx + 5}" y="${ly + 3.5}">${esc(f.name)}</text></g>`;
+  }
+  for (const n of M.nodes) {
+    const [el, layer, g] = TYPES[n.type].am;
+    nodes += `<g transform="translate(${n.x - W / 2},${n.y - H / 2})"><rect width="${W}" height="${H}" rx="${g === 'tsvc' ? 13 : 0}" fill="${AMC[layer]}" stroke="#111827" stroke-width=".9"/><text class="sh-st" x="${W / 2 - 6}" y="15" text-anchor="middle">«${el}»</text><text class="sh-n" x="${W / 2}" y="32" text-anchor="middle">${esc(cut(n.name, 22))}</text><g class="sh-gl" transform="translate(${W - 18},5)">${GLY[g]}</g></g>`;
+  }
+  const cell = (x, y, w, l, v) => `<rect x="${x}" y="${y}" width="${w}" height="34" fill="#fff" stroke="#111827" stroke-width=".9"/><text class="tb-l" x="${x + 7}" y="${y + 12}">${l}</text><text class="tb-v" x="${x + 7}" y="${y + 27}">${v}</text>`;
+  const tb = cell(840, 1104, 300, 'PROJEKT', 'Kundenportal, Produktion') + cell(1140, 1104, 240, 'SICHT', 'Deployment (Technology Layer)')
+    + cell(840, 1138, 200, 'NOTATION', 'angelehnt an ArchiMate 3.2') + cell(1040, 1138, 100, 'MODELL', 'v1.4') + cell(1140, 1138, 140, 'STAND', '19.12.2026') + cell(1280, 1138, 100, 'BLATT', '1 / 1');
+  const lg = `<g transform="translate(40,1112)"><text class="tb-l" y="0">LEGENDE</text>
+    <rect y="10" width="26" height="15" fill="${AMC.biz}" stroke="#111827" stroke-width=".8"/><text class="sh-s" x="33" y="21">Business</text>
+    <rect x="100" y="10" width="26" height="15" fill="${AMC.app}" stroke="#111827" stroke-width=".8"/><text class="sh-s" x="133" y="21">Application</text>
+    <rect x="216" y="10" width="26" height="15" fill="${AMC.tech}" stroke="#111827" stroke-width=".8"/><text class="sh-s" x="249" y="21">Technology</text>
+    <path class="sh-e" d="M0,44H26" marker-end="url(#mk-sh)"/><text class="sh-s" x="33" y="47">Flow-Beziehung</text>
+    <rect x="140" y="36" width="26" height="15" fill="#FAFAFA" stroke="#374151" stroke-dasharray="5 3"/><text class="sh-s" x="173" y="47">Grouping: Netzwerkzone</text></g>`;
+  $('#sheet').innerHTML = `<svg viewBox="14 34 1392 1160" role="img" aria-label="Deployment-Sicht in ArchiMate-Notation"><defs><marker id="mk-sh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9z" fill="#111827"/></marker></defs><rect x="24" y="44" width="1372" height="1140" fill="none" stroke="#111827" stroke-width="1.4"/>${box}${edges}<g class="sh-l">${lab}</g>${nodes}${tb}${lg}</svg>`;
+  const cnt = {};
+  M.nodes.forEach(n => { const [el, layer] = TYPES[n.type].am; cnt[el] = cnt[el] || {n: 0, layer}; cnt[el].n++; });
+  cnt['Node'] = cnt['Node'] || {n: 0, layer: 'tech'}; cnt['Node'].n += M.areas.filter(a => a.kind === 'cluster' || a.kind === 'ns').length + M.fws.length;
+  $('#deploy-side').innerHTML = `<div><div class="eyebrow">Sicht</div><h2>Deployment View</h2></div>
+    <p class="hint" style="margin:0">Diese Sicht wird aus dem Modell erzeugt und nicht separat gepflegt. Jeder Baustein trägt seine Zuordnung zu einem ArchiMate-Element.</p>
+    <p class="hint" style="margin:0">Einordnung: TOGAF schreibt keine Notation vor. Die Darstellung lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. Inhaltlich entspricht sie am ehesten dem Networked Computing/Hardware Diagram aus Phase D.</p>
+    <div><h3>Elemente</h3><div class="cnt">${Object.entries(cnt).map(([k, v]) => `<i style="background:${AMC[v.layer]}"></i><span>${k}</span><b>${v.n}</b>`).join('')}<i style="background:#FAFAFA;border-style:dashed"></i><span>Grouping (Zone)</span><b>${M.areas.filter(a => a.kind === 'zone' || a.kind === 'subzone').length}</b></div></div>
+    <div><h3>Beziehungen</h3><dl class="kv"><dt>Flow</dt><dd>${M.conns.length}</dd><dt>Composition</dt><dd>${M.areas.length - 7} (Cluster, Namespaces)</dd></dl></div>
+    <div><h3>Mögliche Exportformate</h3><div style="display:flex;flex-wrap:wrap;gap:5px"><span class="chip">PDF</span><span class="chip">SVG</span><span class="chip">ArchiMate Exchange</span><span class="chip">Structurizr DSL</span><span class="chip">draw.io</span></div></div>
+    <div><h3>Weitere Diagramme aus TOGAF Phase D</h3><div class="rows"><div class="row" style="cursor:default"><span class="rt"><b>Environments and Locations</b><small>Standorte, Umgebungen, Zonen</small></span></div><div class="row" style="cursor:default"><span class="rt"><b>Network and Communications</b><small>Netze, Übergänge, Protokolle</small></span></div><div class="row" style="cursor:default"><span class="rt"><b>Platform Decomposition</b><small>Plattformen und ihre Bausteine</small></span></div></div><p class="hint" style="margin:8px 0 0">Im Prototyp noch nicht umgesetzt.</p></div>`;
+}
+
+/* ================= Firewall-Freigaben ================= */
+const grpBox = g => `<div class="grp"><h4><span>${esc(g.name)}</span><span style="color:var(--ink-2)">${g.m.length}</span></h4><ul>${g.m.map(m => `<li><span>${esc(m[0])}</span><span>${esc(m[1])}</span></li>`).join('')}</ul></div>`;
+function renderFw() {
+  const of = id => id === 'all' ? M.rules : M.rules.filter(r => r.fw === id);
+  $('#fw-list').innerHTML = [{id: 'all', name: 'Alle Freigaben', vendor: `${M.fws.length} Firewalls und Security Groups`}, ...M.fws].map(f => {
+    const rs = of(f.id), p = rs.filter(r => r.status === 'pending').length, m = rs.filter(r => r.status === 'missing' || r.status === 'undoc').length, x = rs.filter(r => r.status === 'expired').length;
+    return `<button class="fwi${S.fwSel === f.id ? ' on' : ''}" data-fwsel="${f.id}"><span class="fwi-n">${esc(f.name)}</span><span class="fwi-v">${esc(f.vendor)}${f.a ? ' · ' + esc(f.a) + ' ↔ ' + esc(f.b) : ''}</span><span class="fwi-c"><span>${rs.length} Regeln</span>${p ? `<span class="pill pend">${p}</span>` : ''}${m ? `<span class="pill miss">${m}</span>` : ''}${x ? `<span class="pill exp">${x}</span>` : ''}</span></button>`;
+  }).join('');
+  const f = S.fwSel === 'all' ? null : fwBy(S.fwSel), all = of(S.fwSel);
+  $('#fw-head').innerHTML = f
+    ? `<div><div class="eyebrow">${esc(f.kind)}</div><h1>${esc(f.name)}</h1></div><div class="meta"><span>${esc(f.vendor)}</span><span>Verwaltung: ${esc(f.mgmt)}</span><span>${esc(f.a)} ↔ ${esc(f.b)}</span><span>${all.length} Regeln</span></div>`
+    : `<div><div class="eyebrow">Regelwerk</div><h1 style="font-family:var(--f-disp);font-size:22px">Alle Freigaben</h1></div><div class="meta"><span>${M.rules.length} Regeln auf ${M.fws.length} Firewalls</span><span>abgeleitet aus ${M.conns.filter(c => R.get(c.id).fws.length).length} zonenübergreifenden Verbindungen</span></div>`;
+  const tabs = [['rules', 'Regeln'], ['groups', 'Objektgruppen'], ['tickets', 'Tickets'], ['matrix', 'Zonenmatrix']];
+  const flt = [['all', 'Alle'], ['ok', 'Umgesetzt'], ['pending', 'Beantragt'], ['missing', 'Ohne Ticket'], ['expired', 'Abgelaufen']];
+  $('#fw-bar').innerHTML = `<div class="seg">${tabs.map(([k, l]) => `<button data-fwtab="${k}" aria-pressed="${S.fwTab === k}">${l}</button>`).join('')}</div>`
+    + (S.fwTab === 'rules' ? `<div class="seg">${flt.map(([k, l]) => `<button data-fwflt="${k}" aria-pressed="${S.fwFilter === k}">${l}</button>`).join('')}</div><input class="search" id="fw-q" type="search" placeholder="Regel, Gruppe, Ticket suchen" aria-label="Regeln durchsuchen" value="${esc(S.fwQuery)}">` : '');
+  const body = $('#fw-body');
+  if (S.fwTab === 'rules') {
+    const q = S.fwQuery.toLowerCase();
+    const rs = all.filter(r => (S.fwFilter === 'all' || r.status === S.fwFilter || (S.fwFilter === 'missing' && r.status === 'undoc')) && (!q || [r.id, r.name, r.src.name, r.dst.name, r.ticket, r.svc, r.note].join(' ').toLowerCase().includes(q)));
+    body.innerHTML = `<table class="tbl"><thead><tr><th>Nr.</th>${f ? '' : '<th>Firewall</th>'}<th>Regel</th><th>Quelle</th><th>Ziel</th><th>Dienst</th><th>Ticket</th><th>Status</th><th>Gültig</th></tr></thead><tbody>${rs.map(r => `<tr data-rule="${r.id}" class="${S.ruleSel === r.id ? 'sel' : ''}"><td class="num">${r.nr}</td>${f ? '' : `<td class="num">${esc(fwBy(r.fw).name)}</td>`}<td><div class="r-name">${esc(r.name).replace(/_/g, '_<wbr>')}</div><div class="r-note">${esc(r.note)}</div></td><td><span class="chip">${esc(r.src.name)}</span></td><td><span class="chip">${esc(r.dst.name)}</span></td><td class="num">${esc(r.svc)}<div class="r-note">${esc(r.proto)}</div></td><td>${r.ticket ? `<span class="chip">${esc(r.ticket)}</span>` : '<span class="r-note">kein Ticket</span>'}</td><td>${pill(r.status)}</td><td class="num">${esc(r.valid)}</td></tr>`).join('') || `<tr><td colspan="9" style="padding:24px;color:var(--ink-2)">Keine Regel passt zu Filter und Suche.</td></tr>`}</tbody></table>`;
+  } else if (S.fwTab === 'groups') {
+    const gs = new Map();
+    all.forEach(r => [r.src, r.dst].forEach(g => gs.set(g.name, g)));
+    body.innerHTML = `<div class="groups">${[...gs.values()].sort((a, b) => a.name.localeCompare(b.name)).map(grpBox).join('')}</div>`;
+  } else if (S.fwTab === 'tickets') {
+    const ids = [...new Set(all.map(r => r.ticket).filter(Boolean))];
+    body.innerHTML = `<table class="tbl"><thead><tr><th>Ticket</th><th>Titel</th><th>Status</th><th>Datum</th><th>Antragsteller</th><th>Regeln</th></tr></thead><tbody>${ids.map(id => { const t = ticketInfo(id), rs = all.filter(r => r.ticket === id);
+      return `<tr data-rule="${rs[0].id}"><td><span class="chip">${id}</span></td><td>${esc(t.title)}</td><td>${pill(t.state === 'In Genehmigung' ? 'pending' : rs[0].status === 'expired' ? 'expired' : 'ok').replace(/>[^<]+</, '>' + t.state + '<')}</td><td class="num">${t.date}</td><td>${esc(t.by)}</td><td class="num">${rs.map(r => r.id).join(', ')}</td></tr>`; }).join('')}</tbody></table>`;
+  } else {
+    const zs = Object.keys(SEG), cell = (a, b) => {
+      if (a === b) return '<td class="z">·</td>';
+      const cs = M.conns.filter(c => nd(c.from).seg === a && nd(c.to).seg === b);
+      if (!cs.length) return '<td class="z"></td>';
+      let w = 'ok'; cs.forEach(c => { const s = connStatus(c); if (RANK[s] > RANK[w]) w = s; });
+      return `<td class="${w}" title="${cs.map(c => nd(c.from).name + ' → ' + nd(c.to).name).join(', ')}">${cs.length}</td>`;
+    };
+    body.innerHTML = `<table class="matrix"><thead><tr><th>von \\ nach</th>${zs.map(z => `<th>${SEG[z].replace('Open Telekom Cloud', 'OTC').replace('Google Cloud', 'GCP')}</th>`).join('')}</tr></thead><tbody>${zs.map(a => `<tr><th>${SEG[a]}</th>${zs.map(b => cell(a, b)).join('')}</tr>`).join('')}</tbody></table><p class="hint" style="margin:0 16px 16px;max-width:70ch">Anzahl dokumentierter Verbindungen je Zonenübergang. Die Farbe zeigt den schlechtesten Freigabestatus im Feld.</p>`;
+  }
+  const r = M.rules.find(x => x.id === S.ruleSel), d = $('#fw-detail');
+  if (!r) { d.innerHTML = `<div><div class="eyebrow">Regeldetails</div><h2>Keine Regel gewählt</h2></div><p class="hint" style="margin:0">Eine Zeile anklicken, um Objektgruppen, Ticket und die zugehörige Verbindung im Diagramm zu sehen.</p>`; return; }
+  const t = r.ticket ? ticketInfo(r.ticket) : null, c = r.conn ? cn(r.conn) : null;
+  d.innerHTML = `<div><div class="eyebrow">Regel ${r.id} auf ${esc(fwBy(r.fw).name)}</div><h2 class="mono" style="font-size:15px">${esc(r.name)}</h2><div style="margin-top:7px">${pill(r.status)}</div></div>
+    <dl class="kv"><dt>Aktion</dt><dd>${r.action}</dd><dt>Dienst</dt><dd class="mono">${esc(r.svc)} · ${esc(r.proto)}</dd><dt>Gültig</dt><dd>${esc(r.valid)}</dd>${r.note ? `<dt>Zweck</dt><dd>${esc(r.note)}</dd>` : ''}</dl>
+    <div><h3>Quelle</h3>${grpBox(r.src)}</div><div><h3>Ziel</h3>${grpBox(r.dst)}</div>
+    <div><h3>Ticket</h3>${t ? `<div class="tcard"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip">${t.id}</span><span style="font-size:11.5px;color:var(--ink-2)">${t.sys}</span></div><b>${esc(t.title)}</b><dl class="kv"><dt>Status</dt><dd>${t.state}</dd><dt>Datum</dt><dd>${t.date}</dd><dt>Antrag</dt><dd>${esc(t.by)}</dd></dl></div>` : `<p class="hint" style="margin:0">Für diese Regel ist kein Ticket hinterlegt.</p>`}</div>
+    ${c ? `<button class="btn pri" data-go="conn:${c.id}">${ico('canvas')} ${esc(nd(c.from).name)} → ${esc(nd(c.to).name)} im Canvas zeigen</button>` : `<p class="hint" style="margin:0">Zu dieser Regel gibt es keine Verbindung im Modell. Sie ist ein Kandidat für die Bereinigung.</p>`}
+    ${c && r.status === 'missing' ? `<button class="btn" data-act="ticket:${c.id}">${ico('ticket')} Ticket anlegen</button>` : ''}`;
+}
+
+/* ================= Komponenten-Dokumentation ================= */
+function renderDocs() {
+  if (!nd(S.docSel)) S.docSel = M.nodes[0].id;
+  $('#doc-list').innerHTML = Object.keys(SEG).map(s => { const ns = M.nodes.filter(n => n.seg === s); return ns.length ? `<div class="dgrp">${SEG[s]}</div>` + ns.map(n => `<button class="di${S.docSel === n.id ? ' on' : ''}" data-doc="${n.id}" style="--cc:var(--c-${TYPES[n.type].cat})">${ico(TYPES[n.type].icon)}${esc(n.name)}</button>`).join('') : ''; }).join('');
+  const n = nd(S.docSel), t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id);
+  const host = M.areas.filter(a => (a.kind === 'cluster' || a.kind === 'ns') && n.x >= a.x && n.x <= a.x + a.w && n.y >= a.y && n.y <= a.y + a.h).map(a => a.label).join(' › ') || 'eigenständig';
+  const slo = {hoch: '99,9 %, Bereitschaft rund um die Uhr', mittel: '99,5 %, Betrieb zu Geschäftszeiten', niedrig: '99,0 %, bestmöglicher Betrieb'}[n.crit] || '—';
+  $('#doc-body').innerHTML = `<div class="docin"><article>
+    <div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">${esc(t.label)} · ${esc(SEG[n.seg])}</div><h1>${esc(n.name)}</h1><div class="lead">${esc(n.tech)}</div></div></div>
+    <h2>Zweck und Verantwortung</h2><p>${esc(n.desc || 'Noch nicht beschrieben.')}</p>${(MORE[n.id] || []).map(p => `<p>${esc(p)}</p>`).join('')}
+    <h2>Betrieb</h2><dl class="kv" style="grid-template-columns:140px minmax(0,1fr);font-size:13.5px"><dt>Laufzeitumgebung</dt><dd>${esc(host)}</dd><dt>Technologie</dt><dd>${esc(n.tech)}</dd><dt>Verfügbarkeit</dt><dd>${slo}</dd><dt>Verantwortlich</dt><dd>${esc(n.owner)}</dd></dl>
+    <h2>Schnittstellen</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Richtung</th><th>Gegenstelle</th><th>Protokoll</th><th>Firewalls</th><th>Freigabe</th></tr></thead><tbody>${cs.map(c => { const out = c.from === n.id, o = nd(out ? c.to : c.from), st = connStatus(c);
+      return `<tr data-go="conn:${c.id}"><td>${out ? 'ausgehend' : 'eingehend'}</td><td><b style="font-weight:600">${esc(o.name)}</b><div class="r-note">${esc(c.purpose || '')}</div></td><td class="num">${esc(c.proto)} · ${esc(c.port)}</td><td class="num">${R.get(c.id).fws.map(f => esc(fwBy(f).name)).join('<br>') || '—'}</td><td>${st === 'intra' ? '<span class="pill exp">zonenintern</span>' : pill(st)}</td></tr>`; }).join('') || '<tr><td colspan="5" style="color:var(--ink-2)">Keine Verbindungen dokumentiert.</td></tr>'}</tbody></table></div>
+    ${ADR[n.id] ? `<h2>Architekturentscheidungen</h2>${ADR[n.id].map(a => `<p style="font-size:13.5px"><span class="chip">${esc(a.split(' · ')[0])}</span> ${esc(a.split(' · ')[1])}</p>`).join('')}` : ''}
+    <h2>Weiterführende Dokumentation</h2><dl class="lnk"><dt>Runbook</dt><dd>Confluence › Betrieb › ${esc(n.name)}</dd><dt>Repository</dt><dd>gitlab.example/portal/${esc(slug(n.name).replace(/_/g, '-'))}</dd><dt>Dashboard</dt><dd>Grafana › ${esc(n.name)} › Golden Signals</dd><dt>Schnittstellen</dt><dd>OpenAPI- und AsyncAPI-Katalog</dd></dl>
+    </article>
+    <aside><div class="box"><div class="eyebrow">Auf einen Blick</div><dl class="kv" style="grid-template-columns:86px minmax(0,1fr)"><dt>Zone</dt><dd>${esc(SEG[n.seg])}</dd><dt>Kritikalität</dt><dd>${esc(n.crit)}</dd><dt>ArchiMate</dt><dd>${esc(t.am[0])}</dd><dt>Verbindungen</dt><dd>${cs.length}</dd></dl><button class="btn" data-go="node:${n.id}">${ico('canvas')} Im Canvas zeigen</button></div>
+    <div class="box"><div class="eyebrow">Objektgruppe</div>${grpBox(n.grp)}<span class="hint">Diese Gruppe erscheint als Quelle oder Ziel in den Firewall-Regeln.</span></div></aside></div>`;
+}
+
+/* ================= 3D-Ansicht ================= */
+// Drehung um die Hochachse: 0° = von vorne, 90° = von rechts. Neigung: 0° = Seitenansicht, 90° = Draufsicht.
+const ISO_VIEWS = {front: [0, 35], iso: [32, 38], top: [0, 90], left: [-90, 35], back: [180, 35], right: [90, 35]};
+const IBW = 34, IBD = 22;   // halbe Grundfläche eines Blocks
+const wrapDeg = a => ((a + 180) % 360 + 360) % 360 - 180;
+// Die 2D-Route endet an der Kartenkante. Im 3D-Bild läuft die Leitung bis unter den Block weiter, damit sie sichtbar angeschlossen ist.
+const isoSide = (p, n) => Math.abs(p[0] - n.x) > IBW + 4;
+const isoEnd = (p, n) => isoSide(p, n) ? [n.x, p[1]] : [p[0], n.y];
+const isoPort = (p, n) => isoSide(p, n) ? [n.x + Math.sign(p[0] - n.x) * IBW, p[1]] : [p[0], n.y + (p[1] >= n.y ? 1 : -1) * IBD];
+function renderIso() {
+  const svg = $('#iso'), bb = svg.getBoundingClientRect();
+  if (!bb.width) return;
+  const o = S.iso, th = o.th * Math.PI / 180, ph = o.ph * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), sp = Math.sin(ph), cp = Math.cos(ph);
+  const CX = 710, CY = 570, TH = 10, s = o.spread;
+  const raw = (x, y, z) => [(x - CX) * ct - (y - CY) * st, ((x - CX) * st + (y - CY) * ct) * sp - z * cp];
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, y] of [[40, 60], [1380, 60], [1380, 1170], [40, 1170]]) for (const z of [0, TH + s + 60]) { const p = raw(x, y, z); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const k = Math.min((bb.width - 48) / (x1 - x0), (bb.height - 72) / (y1 - y0)) * o.zoom;
+  const ox = bb.width / 2 + o.px - (x0 + x1) / 2 * k, oy = bb.height / 2 + o.py - (y0 + y1) / 2 * k;
+  const pt = (x, y, z) => { const p = raw(x, y, z); return [ox + p[0] * k, oy + p[1] * k]; };
+  const P = (x, y, z) => { const p = pt(x, y, z); return f1(p[0]) + ',' + f1(p[1]); };
+  const mat = z => `matrix(${(ct * k).toFixed(4)} ${(st * sp * k).toFixed(4)} ${(-st * k).toFixed(4)} ${(ct * sp * k).toFixed(4)} ${(ox - (CX * ct - CY * st) * k).toFixed(2)} ${(oy - ((CX * st + CY * ct) * sp + z * cp) * k).toFixed(2)})`;
+  const depth = (x, y) => x * st + y * ct;
+  // Sichtbar sind die beiden Seitenflächen, die zum Betrachter zeigen. Das Licht kommt im Bild von links.
+  const fx = st >= 0, fy = ct >= 0, shade = v => Math.round(clamp(86 - 16 * v, 60, 100));
+  const shx = shade(fx ? ct : -ct), shy = shade(fy ? -st : st);
+  const box = (a, b, c, d, z0, z1, cls, attr) => { const X = fx ? c : a, Y = fy ? d : b;
+    return `<g class="bx ${cls}" ${attr}><polygon class="f-s" style="--sh:${shy}%" points="${P(a, Y, z0)} ${P(c, Y, z0)} ${P(c, Y, z1)} ${P(a, Y, z1)}"/><polygon class="f-s" style="--sh:${shx}%" points="${P(X, b, z0)} ${P(X, d, z0)} ${P(X, d, z1)} ${P(X, b, z1)}"/><polygon class="f-t" points="${P(a, b, z1)} ${P(c, b, z1)} ${P(c, d, z1)} ${P(a, d, z1)}"/></g>`; };
+  // Text auf dem Boden dreht in 90°-Schritten mit, damit er aus jeder Blickrichtung lesbar bleibt
+  const ta = -Math.round(o.th / 90) * 90, tr = ta * Math.PI / 180, ux = Math.round(Math.cos(tr)), uy = Math.round(Math.sin(tr)), vx = -uy, vy = ux;
+  const fade = f1(clamp((sp - .12) / .22, 0, 1));
+  // Bodentext sucht sich in seiner Fläche eine freie Ecke: erst vorne, wo kein Block davor steht, sonst hinten
+  const U = (x, y) => x * ux + y * uy, V = (x, y) => x * vx + y * vy;
+  const uv = r => { const a = U(r[0], r[1]), b = U(r[2], r[3]), c = V(r[0], r[1]), d = V(r[2], r[3]); return [Math.min(a, b), Math.min(c, d), Math.max(a, b), Math.max(c, d)]; };
+  const plates = M.areas.filter(a => a.kind === 'cluster' || a.kind === 'subzone');
+  // Hindernisse mit Sichtschatten: was aus der Blickrichtung hinter einem Block liegt, ist im Bild verdeckt
+  const cot = cp / Math.max(sp, .25);
+  const shadow = (r, hgt) => { const q = uv(r), L = Math.min(hgt * cot, 150), du = U(-st * L, -ct * L), dv = V(-st * L, -ct * L); return [Math.min(q[0], q[0] + du) - 3, Math.min(q[1], q[1] + dv) - 1, Math.max(q[2], q[2] + du) + 3, Math.max(q[3], q[3] + dv) + 1]; };
+  const fwDim = f => f.shape === 'x' ? [8, 30, 44] : f.shape === 'y' ? [30, 8, 44] : [20, 20, 58];
+  const blocks = [...M.nodes.map(n => shadow([n.x - IBW, n.y - IBD, n.x + IBW, n.y + IBD], TYPES[n.type].h)), ...M.fws.map(f => { const [w, d, hh] = fwDim(f); return shadow([f.x - w, f.y - d, f.x + w, f.y + d], hh); })];
+  const plateBoxes = plates.map(a => uv([a.x, a.y, a.x + a.w, a.y + a.h]));
+  const ftxt = (a, cls, pu, pv, size, cw, str, obst) => {
+    const z = uv([a.x, a.y, a.x + a.w, a.y + a.h]), want = Math.min(str.length * cw, z[2] - z[0] - 2 * pu);
+    // freie Länge ab der Ecke, bis im Textband das erste Hindernis kommt
+    const room = (u, end, v0, v1) => { let m = want; for (const r of obst) { if (v0 >= r[3] || v1 <= r[1]) continue; if (end ? r[0] < u : r[2] > u) m = Math.min(m, end ? u - r[2] : r[0] - u); } return Math.max(0, m); };
+    const cand = [[z[0] + pu, z[3] - pv, 0], [z[2] - pu, z[3] - pv, 1], [z[0] + pu, z[1] + pv + size * .74, 0], [z[2] - pu, z[1] + pv + size * .74, 1]].map(c => [...c, room(c[0], c[2], c[1] - size, c[1] + 2)]);
+    const c = cand.find(q => q[3] >= want * .68) || cand[2], len = Math.max(c[3], want * .68), fs = f1(size * len / (str.length * cw));
+    const x = f1(c[0] * ux + c[1] * vx), y = f1(c[0] * uy + c[1] * vy);
+    return `<text class="${cls}" style="font-size:${fs}px;opacity:${fade}${c[2] ? ';text-anchor:end' : ''}" transform="rotate(${ta} ${x} ${y})" x="${x}" y="${y}">${esc(str)}</text>`;
+  };
+  let h = `<g class="iso-grid" transform="${mat(0)}">`;
+  for (let x = -300; x <= 1800; x += 100) h += `<path d="M${x},-300V1500"/>`;
+  for (let y = -300; y <= 1500; y += 100) h += `<path d="M-300,${y}H1800"/>`;
+  h += `</g><g class="iso-front" transform="${mat(0)}" style="opacity:${fade}"><text x="710" y="1142">VORNE</text><path d="M688,1154l22,13 22,-13"/></g>`;
+  const zones = M.areas.filter(a => a.kind === 'zone').sort((a, b) => depth(a.x + a.w / 2, a.y + a.h / 2) - depth(b.x + b.w / 2, b.y + b.h / 2));
+  for (const a of zones) h += box(a.x, a.y, a.x + a.w, a.y + a.h, 0, TH, 'zn', `style="--pc:var(--p-${a.prov})"`);
+  h += `<g transform="${mat(TH + s * .5)}">${plates.map(a => `<rect class="iso-plate k-${a.kind}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="10"/>${ftxt(a, 'iso-pt', 12, 9, 13, 7.2, a.label, blocks)}`).join('')}</g>`;
+  h += `<g transform="${mat(TH)}">${zones.map(a => ftxt(a, 'iso-zt', 14, 12, 19, 12.6, a.label.toUpperCase(), [...blocks, ...plateBoxes])).join('')}</g>`;
+  const zc = TH + s, pn = nd(o.pick), pf = fwBy(o.pick), hl = new Set();
+  if (pn) M.conns.forEach(c => { if (c.from === pn.id || c.to === pn.id) hl.add(c.id); });
+  else if (pf) M.conns.forEach(c => { if (R.get(c.id).fws.includes(pf.id)) hl.add(c.id); });
+  let low = '', top = '', ports = '';
+  for (const c of M.conns) {
+    const r = R.get(c.id);
+    if (!r.pts.length) continue;
+    const a = nd(c.from), b = nd(c.to), p0 = r.pts[0], p1 = r.pts[r.pts.length - 1];
+    const d = roundPath([isoEnd(p0, a), ...r.pts, isoEnd(p1, b)]), on = hl.has(c.id), cls = `st-${connStatus(c)}${on ? ' hl' : hl.size ? ' dim' : ''}`;
+    const g = `<path class="ie ${cls}" d="${d}"/><path class="ie-f ${cls}" d="${d}"/>`;
+    if (on) top += g; else low += g;
+    for (const [p, n] of [[p0, a], [p1, b]]) { const q = isoPort(p, n); ports += `<circle class="iso-port ${cls}" cx="${f1(q[0])}" cy="${f1(q[1])}" r="4.2"/>`; }
+  }
+  h += `<g class="${o.flow ? 'anim' : ''}" transform="${mat(zc + .5)}">${low}${top}${ports}</g>`;
+  const items = [], labs = [], up = (w, d) => (w * Math.abs(st) + d * Math.abs(ct)) * sp * k + 5;
+  for (const n of M.nodes) {
+    const t = TYPES[n.type], z1 = zc + t.h, pick = o.pick === n.id;
+    let g = '';
+    if (s > 8) { const a = pt(n.x, n.y, TH), b = pt(n.x, n.y, zc); g += `<line class="iso-stem" x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`; }
+    g += box(n.x - IBW, n.y - IBD, n.x + IBW, n.y + IBD, zc, z1, 'nb' + (pick ? ' pick' : ''), `data-n3="${n.id}" style="--bc:var(--c-${t.cat})"`);
+    g += `<g transform="${mat(z1)}"><g class="iso-ic" transform="rotate(${ta} ${n.x} ${n.y}) translate(${n.x - 13},${n.y - 13}) scale(1.08)">${IC[t.icon]}</g></g>`;
+    items.push({d: depth(n.x, n.y), g});
+    labs.push({d: depth(n.x, n.y), p: pt(n.x, n.y, z1), off: up(IBW, IBD), t: n.name, fw: 0, cls: pick ? ' on' : ''});
+  }
+  for (const f of M.fws) {
+    const [w, d2, hh] = fwDim(f), z1 = zc + hh, pick = o.pick === f.id;
+    items.push({d: depth(f.x, f.y), g: box(f.x - w, f.y - d2, f.x + w, f.y + d2, zc, z1, 'fb' + (pick ? ' pick' : ''), `data-f3="${f.id}"`)});
+    labs.push({d: depth(f.x, f.y), p: pt(f.x, f.y, z1), off: up(w, d2), t: f.name, fw: 1, cls: ' f' + (pick ? ' on' : '')});
+  }
+  items.sort((a, b) => a.d - b.d);
+  // Beschriftungen: vorne zuerst setzen, verdeckte nach oben ausweichen lassen
+  let lh = '';
+  if (o.labels) {
+    const placed = [];
+    labs.sort((a, b) => a.fw - b.fw || b.d - a.d);   // Komponenten vor Firewalls, vorne vor hinten
+    for (const l of labs) {
+      isoCtx.font = l.fw ? '500 10px "IBM Plex Mono", monospace' : '600 11px "IBM Plex Sans", sans-serif';
+      const w = isoCtx.measureText(l.t).width / 2 + 2, x = l.p[0];
+      let y = l.p[1] - l.off, n = 0;
+      while (n < 5 && placed.some(r => x - w < r[1] && x + w > r[0] && y - 11 < r[3] && y + 1 > r[2])) { y -= 12; n++; }
+      placed.push([x - w, x + w, y - 11, y + 1]);
+      if (n) lh += `<line class="iso-lead" x1="${f1(x)}" y1="${f1(l.p[1] - l.off + 2)}" x2="${f1(x)}" y2="${f1(y + 1)}"/>`;
+      lh += `<text class="iso-lb${l.cls}" x="${f1(x)}" y="${f1(y - 3)}">${esc(l.t)}</text>`;
+    }
+  }
+  svg.innerHTML = h + items.map(i => i.g).join('') + lh;
+  const c3 = $('#card3');
+  if (pn) c3.innerHTML = `<div class="eyebrow">${esc(TYPES[pn.type].label)} · ${esc(SEG[pn.seg])}</div><b style="font:600 16px var(--f-disp)">${esc(pn.name)}</b><span class="hint">${esc(pn.tech)} · ${hl.size} Verbindungen, im Bild hervorgehoben</span><button class="btn" data-go="node:${pn.id}">${ico('canvas')} Im Canvas zeigen</button>`;
+  else if (pf) { const rs = M.rules.filter(r => r.fw === pf.id); c3.innerHTML = `<div class="eyebrow">${esc(pf.kind)}</div><b class="mono" style="font-size:14px">${esc(pf.name)}</b><span class="hint">${esc(pf.vendor)} · ${rs.length} Regeln · ${hl.size} Verbindungen laufen hindurch</span><button class="btn" data-go="fw:${pf.id}">${ico('table')} Regelwerk öffnen</button>`; }
+  else c3.innerHTML = `<div class="eyebrow">Gleiche Daten, andere Sicht</div><span class="hint">Blöcke sind Komponenten, orangefarbene Wände sind Firewalls. Die Punkte laufen in Flussrichtung, gelb und rot markieren offene Freigaben. Ein Klick auf einen Block hebt seine Verbindungen hervor.</span>`;
+  isoSync();
+}
+function isoSync() {
+  const o = S.iso, r = Math.round(o.th), deg = v => String(v).replace('-', '−') + '°';
+  $('#iso-rot').value = r; $('#iso-tilt').value = Math.round(o.ph);
+  $('#iso-rot-o').textContent = deg(Math.abs(r) === 180 ? 180 : r); $('#iso-tilt-o').textContent = deg(Math.round(o.ph));
+  $('#iso-zoom').textContent = Math.round(o.zoom * 100) + ' %';
+  document.querySelectorAll('[data-v3]').forEach(b => { const v = ISO_VIEWS[b.dataset.v3]; b.setAttribute('aria-pressed', Math.abs(wrapDeg(o.th - v[0])) < .6 && Math.abs(o.ph - v[1]) < .6); });
+}
+let isoDrag = null, isoRaf = 0, isoAnim = 0;
+const isoCtx = document.createElement('canvas').getContext('2d');
+const isoSchedule = () => { if (!isoRaf) isoRaf = requestAnimationFrame(() => { isoRaf = 0; renderIso(); }); };
+// Blickrichtung weich anfahren, auf dem kürzeren Drehweg
+function isoTo(th, ph, reset) {
+  cancelAnimationFrame(isoAnim);
+  const o = S.iso, a0 = o.th, p0 = o.ph, da = wrapDeg(th - a0), z0 = o.zoom, px = o.px, py = o.py, t0 = performance.now();
+  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden ? 0 : 420;
+  const step = now => {
+    const t = dur ? clamp((now - t0) / dur, 0, 1) : 1, e = 1 - Math.pow(1 - t, 3);
+    o.th = t === 1 ? wrapDeg(th) : wrapDeg(a0 + da * e); o.ph = p0 + (ph - p0) * e;
+    if (reset) { o.zoom = z0 + (1 - z0) * e; o.px = px * (1 - e); o.py = py * (1 - e); }
+    renderIso();
+    if (t < 1) isoAnim = requestAnimationFrame(step);
+  };
+  step(t0);
+}
+function isoZoom(f, mx, my) {
+  const o = S.iso, bb = $('#iso').getBoundingClientRect(), z = clamp(o.zoom * f, .6, 6);
+  f = z / o.zoom;
+  if (mx == null) { mx = bb.width / 2; my = bb.height / 2; }
+  o.px = (mx - bb.width / 2) * (1 - f) + o.px * f; o.py = (my - bb.height / 2) * (1 - f) + o.py * f; o.zoom = z;
+  isoSchedule();
+}
+$('#iso').addEventListener('pointerdown', e => {
+  cancelAnimationFrame(isoAnim);
+  isoDrag = {x: e.clientX, y: e.clientY, th: S.iso.th, ph: S.iso.ph, px: S.iso.px, py: S.iso.py, pan: e.shiftKey || e.button > 0, moved: false, t: e.target};
+  e.currentTarget.setPointerCapture(e.pointerId);
+});
+$('#iso').addEventListener('pointermove', e => {
+  if (!isoDrag) return;
+  const dx = e.clientX - isoDrag.x, dy = e.clientY - isoDrag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) isoDrag.moved = true;
+  if (!isoDrag.moved) return;
+  e.currentTarget.classList.add('drag');
+  if (isoDrag.pan) { S.iso.px = isoDrag.px + dx; S.iso.py = isoDrag.py + dy; }
+  else { S.iso.th = wrapDeg(isoDrag.th - dx * .35); S.iso.ph = clamp(isoDrag.ph + dy * .25, 0, 90); }
+  isoSchedule();
+});
+const isoUp = e => {
+  const d = isoDrag; isoDrag = null;
+  e.currentTarget.classList.remove('drag');
+  if (!d || d.moved || e.type === 'pointercancel') return;
+  const b = d.t.closest ? d.t.closest('[data-n3],[data-f3]') : null;
+  S.iso.pick = b ? (b.dataset.n3 || b.dataset.f3) : null; renderIso();
+};
+$('#iso').addEventListener('pointerup', isoUp);
+$('#iso').addEventListener('pointercancel', isoUp);
+$('#iso').addEventListener('contextmenu', e => e.preventDefault());
+$('#iso').addEventListener('dblclick', () => isoTo(ISO_VIEWS.iso[0], ISO_VIEWS.iso[1], true));
+$('#iso').addEventListener('wheel', e => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); isoZoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+$('#iso-spread').addEventListener('input', e => { S.iso.spread = +e.target.value; isoSchedule(); });
+$('#iso-rot').addEventListener('input', e => { cancelAnimationFrame(isoAnim); S.iso.th = wrapDeg(+e.target.value); isoSchedule(); });
+$('#iso-tilt').addEventListener('input', e => { cancelAnimationFrame(isoAnim); S.iso.ph = +e.target.value; isoSchedule(); });
+$('#iso-flow').addEventListener('change', e => { S.iso.flow = e.target.checked; renderIso(); });
+$('#iso-lbl').addEventListener('change', e => { S.iso.labels = e.target.checked; renderIso(); });
+$('[data-z3="fit"]').innerHTML = ico('fit');
+
+/* ================= Navigation ================= */
+const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas'], ['deployment', 'Deployment View', 'sheet', 'v-deploy'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw'], ['komponenten', 'Komponenten', 'doc', 'v-docs'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d']];
+function show(view, push = true) {
+  if (!VIEWS.some(v => v[0] === view)) view = 'canvas';
+  S.view = view;
+  $('#tabs').innerHTML = VIEWS.map(v => `<button class="tab" role="tab" data-view="${v[0]}" aria-selected="${v[0] === view}">${ico(v[2])}${v[1]}</button>`).join('');
+  VIEWS.forEach(v => $('#' + v[3]).classList.toggle('on', v[0] === view));
+  if (view === 'canvas') { if (!S.fitted) fit(); renderCanvas(); renderInsp(); renderScen(); }
+  else if (view === 'deployment') renderDeploy();
+  else if (view === 'firewall') renderFw();
+  else if (view === 'komponenten') renderDocs();
+  else renderIso();
+  if (push && location.hash !== '#' + view) { try { history.replaceState(null, '', '#' + view); } catch (err) { location.hash = view; } }
+}
+function go(target) {
+  const i = target.indexOf(':'), t = target.slice(0, i), id = target.slice(i + 1);
+  if (t === 'conn' || t === 'node' || t === 'area') { S.sel = {t, id}; show('canvas'); }
+  else if (t === 'rule') { const r = M.rules.find(x => x.id === id); S.ruleSel = id; S.fwTab = 'rules'; S.fwFilter = 'all'; S.fwQuery = ''; if (r && S.fwSel !== 'all') S.fwSel = r.fw; show('firewall'); const row = document.querySelector('tr.sel'); if (row) row.scrollIntoView({block: 'nearest'}); }
+  else if (t === 'fw') { S.fwSel = id; S.fwTab = 'rules'; S.fwFilter = 'all'; S.fwQuery = ''; S.ruleSel = null; show('firewall'); }
+  else if (t === 'doc') { S.docSel = id; show('komponenten'); }
+}
+document.addEventListener('click', e => {
+  const q = s => e.target.closest(s);
+  let b;
+  if ((b = q('[data-view]'))) show(b.dataset.view);
+  else if ((b = q('[data-go]'))) go(b.dataset.go);
+  else if ((b = q('[data-act]'))) { const [a, id] = b.dataset.act.split(':'); if (a === 'ticket') { makeTicket(id); if (S.view === 'firewall') renderFw(); } }
+  else if ((b = q('[data-scen]'))) { S.scen = b.dataset.scen; S.sel = null; renderCanvas(); renderInsp(); renderScen(); }
+  else if ((b = q('[data-tool]'))) { S.tool = b.dataset.tool; renderTools(); }
+  else if ((b = q('[data-zoom]'))) { const r = cv.getBoundingClientRect(), z = b.dataset.zoom; if (z === 'fit') fit(); else zoomAt(r.left + r.width / 2, r.top + r.height / 2, z === '+' ? 1.25 : .8); }
+  else if ((b = q('[data-v3]'))) { const v = ISO_VIEWS[b.dataset.v3]; isoTo(v[0], v[1], true); }
+  else if ((b = q('[data-z3]'))) { const z = b.dataset.z3; if (z === 'fit') isoTo(S.iso.th, S.iso.ph, true); else isoZoom(z === '+' ? 1.25 : .8); }
+  else if ((b = q('[data-set]'))) { S.set = b.dataset.set; renderPalette(); }
+  else if ((b = q('[data-layer]'))) { const k = b.dataset.layer; S.layers[k] = !S.layers[k]; renderPalette(); renderCanvas(); }
+  else if ((b = q('[data-fwsel]'))) { S.fwSel = b.dataset.fwsel; S.ruleSel = null; renderFw(); }
+  else if ((b = q('[data-fwtab]'))) { S.fwTab = b.dataset.fwtab; renderFw(); }
+  else if ((b = q('[data-fwflt]'))) { S.fwFilter = b.dataset.fwflt; renderFw(); }
+  else if ((b = q('[data-rule]'))) { S.ruleSel = b.dataset.rule; S.fwTab = 'rules'; renderFw(); }
+  else if ((b = q('[data-doc]'))) { S.docSel = b.dataset.doc; renderDocs(); $('#doc-body').scrollTop = 0; }
+  else if (q('#theme')) { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.dataset.theme = dark ? 'light' : 'dark'; }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'in-name' || t.id === 'in-tech') { const n = S.sel && nd(S.sel.id); if (!n) return; n[t.id === 'in-name' ? 'name' : 'tech'] = t.value; buildRules(); renderCanvas(); if (t.id === 'in-name') { const h2 = document.querySelector('#insp h2'); if (h2) h2.textContent = t.value; } }
+  else if (t.id === 'fw-q') { S.fwQuery = t.value; const pos = t.selectionStart; renderFw(); const n = $('#fw-q'); n.focus(); n.setSelectionRange(pos, pos); }
+});
+window.addEventListener('hashchange', () => show(location.hash.slice(1), false));
+window.addEventListener('resize', () => { if (S.view === 'canvas') fit(); else if (S.view === 'ansicht-3d') renderIso(); else S.fitted = false; });
+
+/* ================= Start ================= */
+function start(saved) {
+  if (saved && Array.isArray(saved.nodes) && Array.isArray(saved.conns)) { M.nodes = saved.nodes; M.conns = saved.conns; seq = saved.seq || seq; }
+  recompute();
+  renderPalette(); renderTools();
+  show((saved && saved.view) || location.hash.slice(1) || 'canvas', false);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({view: S.view, nodes: M.nodes, conns: M.conns, seq}));
+if (hot && hot.ready) hot.ready(d => start(d || {})); else start((hot && hot.data) || {});
+</script>
+</body>
+</html>

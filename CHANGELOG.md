@@ -1,0 +1,17 @@
+# Changelog
+
+Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
+
+## [Unreleased]
+
+### Hinzugefügt
+
+- Canvas mit Zonen, Teilnetzen, Clustern, Namespaces, Bausteinen, Firewalls und Verbindungen: anlegen, verschieben, Größe ändern, verbinden, löschen.
+- Firewall-Freigaben: aus Verbindungen und Übergängen abgeleitete Regeln mit Status und Ticket je Firewall, Objektgruppen, Zusatzregeln, Zonenmatrix, Ticketliste.
+- Deployment View als Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
+- Komponentenseiten mit Zweck, Betrieb, Schnittstellen, Entscheidungen und Links.
+- 3D-Ansicht mit freier Drehung und animierten Datenflüssen.
+- Projektdatei `.archbluebook` (JSON, ein Eintrag je Zeile), Öffnen, Speichern, automatische Zwischenspeicherung.
+- Rückgängig und Wiederholen für alle Änderungen am Modell.
+- Export als SVG, PNG, CSV, Markdown und ArchiMate-Austauschdatei (experimentell), Drucken.
+- Desktop-App für Windows, macOS und Linux mit nativem Menü und Dateizuordnung.

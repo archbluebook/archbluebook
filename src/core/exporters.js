@@ -1,0 +1,79 @@
+// Exporte als Text: Regelwerk (CSV), Dokumentation (Markdown), ArchiMate-Austauschdatei (XML).
+// Reine Funktionen auf Modell, Wegen und Regeln, ohne DOM.
+import { TYPES, ST, SLO, AREA_KIND } from './catalog.js';
+import { statusOf } from './routing.js';
+
+/** Regelwerk als CSV mit Semikolon, so wie Excel es in deutscher Einstellung erwartet. */
+export function rulesCsv(M, rules) {
+  const q = v => { const s = String(v == null ? '' : v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const addr = g => g.m.map(m => m[0]).join(', ');
+  const fw = id => (M.fws.find(f => f.id === id) || {}).name || id;
+  const head = ['Firewall', 'Nr', 'Regel', 'Quelle', 'Quelladressen', 'Ziel', 'Zieladressen', 'Dienst', 'Protokoll', 'Aktion', 'Ticket', 'Status', 'Gültig', 'Zweck', 'Im Modell'];
+  const rows = rules.map(r => [fw(r.fw), r.nr, r.name, r.src.name, addr(r.src), r.dst.name, addr(r.dst), r.svc, r.proto, r.action, r.ticket || '', ST[r.status].l, r.valid, r.note, r.conn ? 'ja' : 'nein']);
+  return '\uFEFF' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n') + '\r\n';
+}
+
+/** Dokumentation aller Komponenten und das Regelwerk als Markdown. */
+export function docsMarkdown(M, R, rules) {
+  const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const node = id => M.nodes.find(n => n.id === id), fw = id => (M.fws.find(f => f.id === id) || {}).name || id;
+  let md = `# ${M.meta.name}${M.meta.env ? ', ' + M.meta.env : ''}\n\nArchitekturdokumentation${M.meta.modelVersion ? `, Modell v${M.meta.modelVersion}` : ''}. ${M.nodes.length} Komponenten, ${M.conns.length} Verbindungen, ${M.fws.length} Firewalls, ${rules.length} Firewall-Regeln.\n`;
+  md += `\n## Netzwerkzonen\n\n| Zone | Art | Netz, Standort | Komponenten |\n|---|---|---|---|\n`;
+  for (const a of M.areas.filter(a => a.seg)) md += `| ${cell(a.label)} | ${AREA_KIND[a.kind]} | ${cell(a.sub)} | ${M.nodes.filter(n => n.seg === a.seg).length} |\n`;
+  md += `\n## Komponenten\n`;
+  const groups = [...M.segments.map(s => [s.name, M.nodes.filter(n => n.seg === s.id)]), ['Ohne Zone', M.nodes.filter(n => !M.segments.some(s => s.id === n.seg))]];
+  for (const [name, ns] of groups) {
+    if (!ns.length) continue;
+    md += `\n### ${name}\n`;
+    for (const n of ns) {
+      const t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id);
+      md += `\n#### ${n.name}\n\n${t.label}${n.tech ? ' · ' + n.tech : ''}\n\n${n.desc || 'Noch nicht beschrieben.'}\n`;
+      for (const p of n.doc.more) md += `\n${p}\n`;
+      md += `\n- Verantwortlich: ${n.owner || 'noch offen'}\n- Kritikalität: ${n.crit}${SLO[n.crit] ? ` (${SLO[n.crit]})` : ''}\n- ArchiMate: ${t.am[0]}\n- Objektgruppe: \`${n.grp.name}\`${n.grp.m.length ? ' (' + n.grp.m.map(m => m[0]).join(', ') + ')' : ''}\n`;
+      if (cs.length) {
+        md += `\n| Richtung | Gegenstelle | Protokoll | Firewalls | Freigabe | Zweck |\n|---|---|---|---|---|---|\n`;
+        for (const c of cs) { const out = c.from === n.id, o = node(out ? c.to : c.from), st = statusOf(c, R, rules), r = R.get(c.id);
+          md += `| ${out ? 'ausgehend' : 'eingehend'} | ${cell(o.name)} | ${cell(c.proto)} · ${cell(c.port)} | ${r && r.fws.length ? r.fws.map(fw).map(cell).join(', ') : '–'} | ${ST[st].l} | ${cell(c.purpose)} |\n`; }
+      }
+      if (n.doc.adr.length) md += `\nArchitekturentscheidungen:\n\n${n.doc.adr.map(a => `- ${a}`).join('\n')}\n`;
+      if (n.doc.links.length) md += `\nWeiterführend:\n\n${n.doc.links.map(([k, v]) => `- ${k}: ${v}`).join('\n')}\n`;
+    }
+  }
+  md += `\n## Firewall-Regeln\n`;
+  for (const f of M.fws) {
+    const rs = rules.filter(r => r.fw === f.id);
+    md += `\n### ${f.name}\n\n${[f.kind, f.vendor, f.mgmt && 'Verwaltung: ' + f.mgmt, f.a && `${f.a} ↔ ${f.b}`].filter(Boolean).join(' · ')}\n`;
+    if (!rs.length) { md += `\nKeine Regeln.\n`; continue; }
+    md += `\n| Nr. | Regel | Quelle | Ziel | Dienst | Ticket | Status | Gültig |\n|---|---|---|---|---|---|---|---|\n`;
+    for (const r of rs) md += `| ${r.nr} | \`${cell(r.name)}\` | ${cell(r.src.name)} | ${cell(r.dst.name)} | ${cell(r.svc)} | ${cell(r.ticket || '–')} | ${ST[r.status].l} | ${cell(r.valid)} |\n`;
+  }
+  const tk = Object.entries(M.tickets);
+  if (tk.length) {
+    md += `\n## Tickets\n\n| Ticket | Titel | Antragsteller | Datum |\n|---|---|---|---|\n`;
+    for (const [id, t] of tk) md += `| ${cell(id)} | ${cell(t.title)} | ${cell(t.by)} | ${cell(t.date)} |\n`;
+  }
+  return md;
+}
+
+const xml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[c]));
+const xid = (p, id) => 'id-' + p + '-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+
+/**
+ * ArchiMate Model Exchange File (Open Group, Format 3.x): Elemente und Beziehungen, ohne Diagramme.
+ * Experimentell: nicht gegen das Schema oder ein anderes Werkzeug geprüft.
+ */
+export function archimateXml(M) {
+  const el = [], rel = [], inside = (a, x, y) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
+  const E = (id, type, name, doc) => el.push(`    <element identifier="${id}" xsi:type="${type}">\n      <name xml:lang="de">${xml(name)}</name>${doc ? `\n      <documentation xml:lang="de">${xml(doc)}</documentation>` : ''}\n    </element>`);
+  const Rl = (id, type, s, t, name) => rel.push(`    <relationship identifier="${id}" source="${s}" target="${t}" xsi:type="${type}">${name ? `\n      <name xml:lang="de">${xml(name)}</name>\n    ` : ''}</relationship>`);
+  for (const a of M.areas) E(xid('a', a.id), a.seg ? 'Grouping' : 'Node', a.label, a.sub);
+  for (const f of M.fws) E(xid('f', f.id), 'Node', f.name, [f.kind, f.vendor].filter(Boolean).join(', '));
+  for (const n of M.nodes) E(xid('n', n.id), TYPES[n.type].am[0].replace(/ /g, ''), n.name, [n.tech, n.desc].filter(Boolean).join('. '));
+  // Enthaltensein: jede Fläche und jeder Baustein hängt an der kleinsten Fläche, die ihn umschließt
+  const host = (x, y, self) => M.areas.filter(a => a !== self && inside(a, x, y) && (!self || (inside(a, self.x + self.w, self.y + self.h) && a.w * a.h > self.w * self.h))).sort((p, q) => p.w * p.h - q.w * q.h)[0];
+  let k = 0;
+  for (const a of M.areas) { const h = host(a.x, a.y, a); if (h) Rl(xid('r', ++k), h.seg ? 'Aggregation' : 'Composition', xid('a', h.id), xid('a', a.id)); }
+  for (const n of M.nodes) { const h = host(n.x, n.y); if (h) Rl(xid('r', ++k), h.seg ? 'Aggregation' : 'Association', xid('a', h.id), xid('n', n.id)); }
+  for (const c of M.conns) Rl(xid('c', c.id), 'Flow', xid('n', c.from), xid('n', c.to), `${c.proto} ${c.port}`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd" identifier="${xid('model', M.meta.name || 'modell')}">\n  <name xml:lang="de">${xml(M.meta.name)}${M.meta.env ? ', ' + xml(M.meta.env) : ''}</name>\n  <elements>\n${el.join('\n')}\n  </elements>\n  <relationships>\n${rel.join('\n')}\n  </relationships>\n</model>\n`;
+}

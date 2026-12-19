@@ -1,0 +1,84 @@
+# ArchBluebook
+
+> Architecture documentation for hybrid enterprise systems. One model of network zones, components and connections drives a drag-and-drop canvas, a deployment view, the firewall rule base, per-component docs and a 3D view. Desktop app for Windows, macOS and Linux; also runs in the browser. Open source under Apache-2.0. The user interface is German for now.
+
+![Canvas mit dem Beispielprojekt Kundenportal](docs/screenshot-canvas.png)
+
+ArchBluebook dokumentiert Systeme, die über mehrere Netze verteilt sind: Rechenzentrum, DMZ, AWS, Azure, Google Cloud, Open Telekom Cloud. Man zeichnet Zonen, legt Bausteine hinein und verbindet sie. Alles Weitere leitet das Werkzeug aus diesem einen Modell ab: welche Firewalls eine Verbindung passiert, welche Regeln dort nötig sind, welche davon ein Ticket haben und welche nicht.
+
+Stand: Version 0.1.0, eine frühe Fassung. Was noch fehlt, steht unter [Grenzen](#grenzen).
+
+## Was es kann
+
+- **Canvas.** Zonen, Teilnetze, Cluster und Namespaces als Flächen, Bausteine aus Paletten (generisch, ArchiMate, Kubernetes/OpenShift, AWS, Azure, GCP), Firewalls als Übergänge zwischen Zonen. Verschieben, Größe ändern, verbinden, zoomen, Ebenen ein- und ausblenden, Szenarien hervorheben.
+- **Firewall-Freigaben.** Je Verbindung und passierter Firewall entsteht eine Regel mit Quelle, Ziel, Dienst, Status und Ticket. Objektgruppen (IP-Gruppen) hängen am Baustein. Dazu Zusatzregeln, die nur auf der Firewall stehen, eine Zonenmatrix und die Ticketliste.
+- **Deployment View.** Ein Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
+- **Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Schnittstellen, Entscheidungen, Links zu Runbook, Repository und Dashboard.
+- **3D-Ansicht.** Dieselben Daten räumlich, frei drehbar, mit animierten Datenflüssen.
+- **Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation als Markdown, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
+- **Projektdatei.** Eine JSON-Datei mit der Endung `.archbluebook`, ein Eintrag je Zeile, damit Änderungen in Git lesbar bleiben. Aufbau: [docs/dateiformat.md](docs/dateiformat.md).
+- **Offline.** Kein Konto, keine Telemetrie, kein Netzwerkzugriff zur Laufzeit.
+
+## Installieren
+
+Fertige Pakete gibt es, sobald die erste Version veröffentlicht ist. Bis dahin baut man sie selbst, Node.js ab 22.12 vorausgesetzt:
+
+```bash
+npm ci
+```
+
+```bash
+npm run dist
+```
+
+Die Pakete für das eigene Betriebssystem liegen danach in `release/`: DMG und ZIP für macOS, Installer und portable EXE für Windows, AppImage und tar.gz für Linux.
+
+Die Pakete sind nicht signiert. macOS und Windows warnen deshalb beim ersten Start. Auf macOS öffnet ein Rechtsklick auf die App und „Öffnen“ sie trotzdem, auf Windows „Weitere Informationen“ und „Trotzdem ausführen“.
+
+## Entwickeln
+
+| Befehl | Wirkung |
+| --- | --- |
+| `npm run dev` | Oberfläche im Browser, <http://localhost:5173> |
+| `npm run desktop:dev` | Desktop-App auf dem Entwicklungsserver, Änderungen erscheinen sofort |
+| `npm test` | Tests für Modell, Wegführung, Regeln, Aktionen und Exporte |
+| `npm run build` | Oberfläche nach `dist/` bauen |
+| `npm run smoke` | Desktop-App unsichtbar starten und Oberfläche und Dateizugriff prüfen |
+| `npm run check` | Tests und Selbsttest nacheinander |
+| `npm run dist` | Pakete für das eigene Betriebssystem bauen |
+| `npm run example` | `examples/kundenportal.archbluebook` aus dem eingebauten Beispiel schreiben |
+| `npm run icon` | `build/icon.png` aus `public/logo.svg` erzeugen |
+| `npm run release -- 0.2.0` | Version vorbereiten: prüfen, Nummer heben, Commit und Tag anlegen |
+
+Der Aufbau des Codes und die Regeln für Änderungen stehen in [AGENTS.md](AGENTS.md), die Gründe für die großen Entscheidungen in [docs/adr](docs/adr/README.md). Wer beitragen möchte, liest [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Bedienung in Kürze
+
+1. Links unter „Struktur“ eine Zone auf die Zeichenfläche ziehen, an den Griffen auf Größe bringen.
+2. Bausteine aus einer Palette hineinlegen. Die Zone ergibt sich aus der Lage.
+3. Am blauen Punkt eines Bausteins ziehen, um ihn mit einem anderen zu verbinden.
+4. Eine Firewall zwischen zwei Zonen setzen. Verbindungen zwischen den Zonen laufen dann hindurch und bekommen dort eine Regel.
+5. Im Reiter „Firewall-Freigaben“ Status und Ticket je Regel pflegen.
+
+| Taste | Wirkung |
+| --- | --- |
+| `V`, `H`, `C` | Auswahl, Verschieben, Verbinden |
+| `Entf` | Auswahl löschen |
+| `Strg+D` | Baustein duplizieren |
+| Pfeiltasten | Auswahl verschieben |
+| `Strg+Z`, `Strg+Y` | Rückgängig, Wiederholen |
+| `Strg+S`, `Strg+O` | Speichern, Öffnen |
+
+Auf dem Mac steht `Cmd` an Stelle von `Strg`.
+
+## Grenzen
+
+- Die Oberfläche ist deutsch, eine Übersetzung gibt es noch nicht.
+- Die Deployment View lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. TOGAF selbst schreibt keine Notation vor.
+- Der ArchiMate-Export enthält Elemente und Beziehungen ohne Diagramme und ist gegen kein anderes Werkzeug geprüft.
+- Kein Import aus anderen Werkzeugen, keine gemeinsame Bearbeitung, ein Projekt je Fenster.
+- Die Pakete sind nicht signiert und aktualisieren sich nicht selbst.
+
+## Lizenz
+
+[Apache-Lizenz 2.0](LICENSE). Die mitgelieferten Schriften und die Laufzeit stehen unter eigenen Lizenzen, siehe [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
