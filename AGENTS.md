@@ -29,6 +29,7 @@ index.html             app skeleton with the Content Security Policy
 src/main.js            entry point: header, commands (file, export, undo), wiring
 src/core/              domain logic, runs without a DOM and is tested
   brand.js             name, id and file extension of the tool
+  i18n.js              language layer: tr(), trn(), current language
   catalog.js           component types, providers, area kinds and their roles, status values
   palette.js           stencils of the palette: components, areas and firewalls per set, search
   icons.js             our own line icons on a 24 px grid
@@ -44,10 +45,12 @@ src/core/              domain logic, runs without a DOM and is tested
 src/views/             one module per view, plus ui.js (dialogs, menus, form fields) and image.js (SVG, PNG)
 src/platform/io.js     file access: in the browser through its dialogs, in the desktop app through window.desktop
 src/styles/            app.css (base styling), editor.css (forms, dialogs, print)
-src/data/sample.json   the built-in sample "Kundenportal"
+src/i18n/              the texts of the UI, one table per area and language
+src/data/              the built-in sample: sample.json (German), sample.en.json (English)
 electron/main.cjs      main process: window, menu, file dialogs, protocol app://, MCP server (HTTP on 127.0.0.1)
 electron/preload.cjs   the bridge window.desktop
-skills/                the skill "architekturdokumentation" that the MCP server ships
+electron/i18n.cjs      texts of the main process: menu, dialogs
+skills/                the skill "architecture-documentation" that the MCP server ships
 scripts/               dev start, icon, example file, release, upload script for Confluence
 tests/                 vitest
 docs/adr/              architecture decisions
@@ -76,17 +79,26 @@ mockup/                the original prototype as a design reference, not part of
 7. **No outbound network.** No telemetry, no fonts or scripts loaded at runtime. The Content Security Policy in `index.html` stays at `'self'`. That is why the upload to Confluence is not done by the app but by `scripts/confluence-upload.mjs`, which is included in every Confluence package, see [ADR 0011](docs/adr/0011-confluence-export-as-a-package.md). The only open door is the MCP server: `127.0.0.1` only, with an access token only, see [ADR 0012](docs/adr/0012-mcp-server-in-the-desktop-app.md).
 8. **The desktop shell stays tight.** No Node in the UI. Every new channel in `electron/main.cjs` checks `trusted(e)` and its arguments. Writing is only allowed to paths that were chosen in a dialog (`approved`). See [ADR 0006](docs/adr/0006-security-model-of-the-desktop-app.md).
 9. **Do not touch `mockup/`.** It is the design reference.
-10. **MCP tools live in `src/core/mcp.js`.** They validate their inputs, change the model only through `actions.js` inside `act.batch()` and neither read nor write files: paths are confirmed by a person in a dialog. Whoever changes a tool keeps `skills/architekturdokumentation/SKILL.md` and `tests/mcp.test.js` in step.
+10. **MCP tools live in `src/core/mcp.js`.** They validate their inputs, change the model only through `actions.js` inside `act.batch()` and neither read nor write files: paths are confirmed by a person in a dialog. Whoever changes a tool keeps `skills/architecture-documentation/SKILL.md` and `tests/mcp.test.js` in step.
 
 ## Language
 
-Documentation, code comments, test titles and commit messages are in English. The user interface is German for now, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md). This also covers everything the product says to its users: the texts of the MCP tools, the skill and the output of the Confluence upload script.
+Documentation, code comments, test titles and commit messages are in English, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md).
 
-UI texts are German with real umlauts and German quotation marks („so“). A message says what happened and what to do next. Technical terms such as Deployment View, Canvas or Security Group stay English where operations teams call them that.
+The user interface is German and English, see [ADR 0016](docs/adr/0016-bilingual-user-interface.md). No text that the product shows is written into the code:
+
+- Every text has a key `area.name` and an entry in `src/i18n/de/<area>.js` and `src/i18n/en/<area>.js`. `tests/i18n.test.js` fails if the two languages differ in keys or placeholders.
+- Look texts up with `tr(key, vars)` and `trn(key, n)` from `src/core/i18n.js` at the time they are needed, never at module load: the language changes at runtime. Tables at module level use `lazyMap()`, `localize()` or getters.
+- Values go into placeholders (`'{n} Regeln auf {m} Firewalls'`). Do not build sentences from fragments.
+- Stored values and form values are ids, even where they are German words (`hoch`, `Abgelaufen`, `unbefristet`, the label positions `unten`/`oben`). Translate their display, never the value.
+- The main process has its own table in `electron/i18n.cjs`, the Confluence upload script carries its own as well: neither can import from `src/`.
+- The MCP server and the skill are English only and do not follow the language of the user interface.
+
+German texts use real umlauts and German quotation marks („so“), English texts sentence case and straight quotes. A message says what happened and what to do next. Technical terms such as Deployment View, Canvas or Security Group stay English where operations teams call them that.
 
 ## Checking a change to the UI
 
-Start `npm run dev` and walk through the affected view in the browser. Only the dev server provides `window.__app` with `M`, `S`, `R`, `D`, `act` and the export functions for the console. Loading modules with `import()` in the console yields a second, empty instance and is misleading.
+Start `npm run dev` and walk through the affected view in the browser. Only the dev server provides `window.__app` with `M`, `S`, `R`, `D`, `act` and the export functions for the console. Loading modules with `import()` in the console yields a second, empty instance and is misleading. `__app.setLang('en')` and `__app.setLang('de')` switch the language as the menu does; check a change to a text in both.
 
 File dialogs cannot be automated in the browser. The file channel and the MCP server of the desktop app are checked by `npm run smoke`. The MCP tools themselves can be tried in the dev server without the desktop app: `await __app.mcp.handle({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_model'}})`.
 

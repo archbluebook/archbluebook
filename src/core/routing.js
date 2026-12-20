@@ -3,8 +3,13 @@
 // The required firewall rules follow from connection and route.
 import { W, H, RANK } from './catalog.js';
 import { slug, f1 } from './util.js';
+import { tr } from './i18n.js';
 
 export const LANES = [0, 1, -1, 2, -2, 3, -3];   // offset of parallel lines on the same track
+// Validity of a rule that does not expire. The German word is the value stored in the file (extraRules[].valid) and stays
+// as it is in every language; what is shown comes from validLabel(). Any other validity is free text.
+export const NO_EXPIRY = 'unbefristet';
+export const validLabel = v => (v === NO_EXPIRY ? tr('core.valid.unlimited') : v);
 
 function graph(M) {
   const G = {};
@@ -156,7 +161,7 @@ export function buildRules(M, R) {
     for (const fid of r.fws) {
       const nr = (cnt[fid] = (cnt[fid] || 0) + 10), o = (c.per && c.per[fid]) || {};
       rules.push({id: `${fid}-${nr}`, fw: fid, nr, name: `allow_${slug(a.name)}_to_${slug(b.name)}`, src: a.grp, dst: b.grp, svc: `${c.transport || 'tcp'}/${c.port}`, proto: c.proto, action: 'allow',
-        ticket: o.ticket !== undefined ? o.ticket : (c.ticket || null), status: o.status || c.status || 'missing', valid: c.valid || 'unbefristet', conn: c.id, note: c.purpose || ''});
+        ticket: o.ticket !== undefined ? o.ticket : (c.ticket || null), status: o.status || c.status || 'missing', valid: c.valid || NO_EXPIRY, conn: c.id, note: c.purpose || ''});
     }
   }
   for (const x of M.extraRules) { const nr = (cnt[x.fw] = (cnt[x.fw] || 0) + 10); rules.push({...x, id: `${x.fw}-${nr}`, nr, extra: x.id, conn: null}); }
@@ -175,9 +180,18 @@ export function statusOf(c, R, rules) {
 
 export const worst = list => list.reduce((w, s) => (RANK[s] > RANK[w] ? s : w), 'ok');
 
-/** Details of a ticket, plus a processing state derived from the rules. */
+// Processing states of a ticket. The German text is the value stored in the file (tickets[id].state) and stays as it is;
+// what is shown comes from ticketStateLabel(). The last two are only ever derived from the rules.
+export const TICKET_STATE = {'In Genehmigung': 'pending', 'Umgesetzt': 'done', 'Abgelehnt': 'rejected', 'Geschlossen': 'closed', 'Abgelaufen': 'expired', 'Ohne Regel': 'none'};
+/** Display text of a processing state in the current language. Any other text is shown as it was entered. */
+export const ticketStateLabel = s => (Object.hasOwn(TICKET_STATE, s) ? tr(`core.ticketState.${TICKET_STATE[s]}`) : s);
+
+/**
+ * Details of a ticket, plus a processing state derived from the rules.
+ * state is the stored value (see TICKET_STATE), stateLabel the text to show.
+ */
 export function ticketInfoOf(M, rules, id) {
   const t = M.tickets[id] || {}, rs = rules.filter(r => r.ticket === id);
   const state = t.state || (rs.some(r => r.status === 'pending') ? 'In Genehmigung' : rs.length && rs.every(r => r.status === 'expired') ? 'Abgelaufen' : rs.length ? 'Umgesetzt' : 'Ohne Regel');
-  return {id, title: t.title || 'Freigabe', by: t.by || '—', date: t.date || '—', state, url: t.url || (M.meta.ticketUrl ? M.meta.ticketUrl.replace('{id}', encodeURIComponent(id)) : ''), sys: M.meta.ticketSystem || 'Ticketsystem', rules: rs};
+  return {id, title: t.title || tr('core.ticket.title'), by: t.by || '—', date: t.date || '—', state, stateLabel: ticketStateLabel(state), url: t.url || (M.meta.ticketUrl ? M.meta.ticketUrl.replace('{id}', encodeURIComponent(id)) : ''), sys: M.meta.ticketSystem || tr('core.ticket.system'), rules: rs};
 }

@@ -1,0 +1,47 @@
+// Texts of the namespace "ifcview" (de).
+export default {
+  'ifcview.title': 'Schnittstellen',
+  'ifcview.neighborCount.one': '{n} Nachbarsystem',
+  'ifcview.neighborCount.other': '{n} Nachbarsysteme',
+  'ifcview.noContract': '{n} ohne Vertrag',
+  'ifcview.inDraft': '{n} im Entwurf',
+  'ifcview.tab.ctx': 'Kontext',
+  'ifcview.tab.list': 'Verzeichnis',
+  'ifcview.exportTitle': 'Verzeichnis und Verträge als Markdown exportieren',
+  'ifcview.empty.title': 'Noch keine Schnittstellen',
+  'ifcview.empty.text': 'Im Canvas einen Baustein als Nachbarsystem kennzeichnen und mit dem System verbinden.',
+
+  'ifcview.neighbor': 'Nachbarsystem',
+  'ifcview.interface': 'Schnittstelle',
+  'ifcview.direction': 'Richtung',
+  'ifcview.dir.in': 'eingehend',
+  'ifcview.dir.out': 'ausgehend',
+  'ifcview.tech': 'Technologie',
+  'ifcview.availability': 'Verfügbarkeit',
+  'ifcview.support': 'Support',
+  'ifcview.contract': 'Vertrag',
+
+  'ifcview.ctxAria': 'Kontextdiagramm {name}: das System und seine Schnittstellen zu Nachbarsystemen',
+  'ifcview.componentCount.one': '{n} Komponente',
+  'ifcview.componentCount.other': '{n} Komponenten',
+  'ifcview.legendAgreed': 'Vertrag vereinbart',
+
+  'ifcview.eyebrow': 'Schnittstelle · {dir}',
+  'ifcview.sinceDate': 'seit {date}',
+  'ifcview.ours': 'Eigener Baustein',
+  'ifcview.clearance': 'Freigabe',
+  'ifcview.purpose': 'Zweck',
+  'ifcview.purposePh': 'Wozu dient die Schnittstelle?',
+  'ifcview.since': 'Gültig seit',
+  'ifcview.datePh': 'TT.MM.JJJJ',
+  'ifcview.done': 'Fertig',
+  'ifcview.edit': 'Bearbeiten',
+  'ifcview.contractCreate': 'Vertrag anlegen',
+  'ifcview.contractRemove': 'Vertrag entfernen',
+  'ifcview.inCanvas': 'Im Canvas',
+
+  'ifcview.neighborEyebrow': 'Nachbarsystem · {type}',
+  'ifcview.owner': 'Verantwortlich',
+  'ifcview.ownerPh': 'Team oder Person',
+  'ifcview.documentation': 'Dokumentation'
+};

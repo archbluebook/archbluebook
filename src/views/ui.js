@@ -1,6 +1,7 @@
 // Shared building blocks of the UI: form fields with model binding, dialogs, notifications.
 import { $, esc } from '../core/util.js';
 import { S } from '../core/state.js';
+import { tr } from '../core/i18n.js';
 
 let toastT;
 export function toast(msg) {
@@ -28,7 +29,7 @@ export const fld2 = (...f) => `<div class="fld2">${f.join('')}</div>`;
 
 /**
  * Collapsible section for everything that is rarely needed. Closed initially.
- * The state is tied to the key, not to the object: once „Objektgruppe“ has been opened, it is shown for every component.
+ * The state is tied to the key, not to the object: once "Object group" has been opened, it is shown for every component.
  */
 export const fold = (key, title, body, count = null) => `<details class="fold" data-fold="${key}"${S.open[key] ? ' open' : ''}><summary><span>${title}${count == null ? '' : `<span class="n">${count}</span>`}</span></summary><div class="fold-b">${body}</div></details>`;
 /** Section with a heading, always visible. */
@@ -52,7 +53,7 @@ export function convert(as, v) {
  * Dialog with a form. Returns the field values or null if canceled.
  * fields: [{name, label, value, options, rows, ph, hint}], body: ready-made HTML between intro and fields, cancel: false for pure notices
  */
-export function formDialog({title, intro = '', body = '', fields = [], ok = 'Übernehmen', alt = '', danger = false, cancel = true}) {
+export function formDialog({title, intro = '', body = '', fields = [], ok = tr('ui.apply'), alt = '', danger = false, cancel = true}) {
   const d = document.createElement('dialog');
   d.className = 'dlg';
   d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${intro ? `<p>${intro}</p>` : ''}${body}${fields.map((f, i) => {
@@ -61,7 +62,7 @@ export function formDialog({title, intro = '', body = '', fields = [], ok = 'Üb
       : f.rows ? `<textarea id="${id}" name="${f.name}" rows="${f.rows}" placeholder="${esc(f.ph || '')}">${esc(val)}</textarea>`
       : `<input id="${id}" name="${f.name}" value="${esc(val)}" placeholder="${esc(f.ph || '')}" autocomplete="off">`;
     return `<div class="fld"><label for="${id}">${esc(f.label)}</label>${input}${f.hint ? `<span class="hint">${f.hint}</span>` : ''}</div>`;
-  }).join('')}<div class="dlg-b">${cancel ? '<button class="btn" value="cancel" formnovalidate>Abbrechen</button>' : ''}${alt ? `<button class="btn" value="alt" formnovalidate>${esc(alt)}</button>` : ''}<button class="btn pri${danger ? ' danger' : ''}" value="ok">${esc(ok)}</button></div></form>`;
+  }).join('')}<div class="dlg-b">${cancel ? `<button class="btn" value="cancel" formnovalidate>${esc(tr('ui.cancel'))}</button>` : ''}${alt ? `<button class="btn" value="alt" formnovalidate>${esc(alt)}</button>` : ''}<button class="btn pri${danger ? ' danger' : ''}" value="ok">${esc(ok)}</button></div></form>`;
   document.body.appendChild(d);
   d.showModal();
   const first = d.querySelector('input,select,textarea');

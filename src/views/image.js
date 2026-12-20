@@ -5,6 +5,7 @@ import { S, bounds } from '../core/state.js';
 import { deploySvg } from './deploy.js';
 import { renderIfc } from './interfaces.js';
 import { legendSpace } from './canvas.js';
+import { tr } from '../core/i18n.js';
 import sans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
 import sans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url';
 import sans600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
@@ -108,7 +109,7 @@ export async function svgToPng(svg, scale = 2) {
   const url = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
   try {
     const img = new Image();
-    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Das Bild konnte nicht erzeugt werden.')); img.src = url; });
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error(tr('image.failed'))); img.src = url; });
     if (img.decode) await img.decode().catch(() => {});
     const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(scale, 8000 / Math.max(w, h));
     const c = document.createElement('canvas');
@@ -116,7 +117,7 @@ export async function svgToPng(svg, scale = 2) {
     const ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-    if (!blob) throw new Error('Das Bild konnte nicht erzeugt werden.');
+    if (!blob) throw new Error(tr('image.failed'));
     return new Uint8Array(await blob.arrayBuffer());
   } finally { URL.revokeObjectURL(url); }
 }

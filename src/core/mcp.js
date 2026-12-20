@@ -2,9 +2,12 @@
 // This module holds the tools and the responses to JSON-RPC messages. The transport (HTTP, access token) is provided by the
 // desktop shell in electron/main.cjs. Runs without DOM: whatever needs a window (image, save, confirmation) comes in as host.
 // The tools, too, change the model only through actions.js, one undo step per call.
-import { M, R, D, nd, fwBy, cn, segName, connStatus, fwsOf } from './state.js';
+// Everything the server says is English, whatever language the UI is set to: its reader is an AI tool, not the person at the screen.
+// The texts are literals in this file. Replies carry the stable ids of the model instead of the UI's labels.
+import { M, R, D, nd, fwBy, cn, segBy, connStatus, fwsOf } from './state.js';
 import * as act from './actions.js';
-import { TYPES, PROV, ROLES, CRIT, W, H, FW_LBL } from './catalog.js';
+import { TYPES, PROV, ROLES, CRIT, W, H } from './catalog.js';
+import { trIn } from './i18n.js';
 import { emptyProject, serialize, EXT } from './project.js';
 import { rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml } from './exporters.js';
 import { IFC_SECTIONS, IFC_STATE, interfaceOf } from './interfaces.js';
@@ -25,49 +28,49 @@ const fail = m => { throw new ToolError(m); };
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const has = (o, k) => o[k] !== undefined && o[k] !== null;
 function str(o, k, {req = false, max = 200, def} = {}) {
-  if (!has(o, k)) { if (req) fail(`„${k}“ fehlt.`); return def; }
-  if (typeof o[k] !== 'string' && typeof o[k] !== 'number') fail(`„${k}“ muss Text sein.`);
+  if (!has(o, k)) { if (req) fail(`"${k}" is missing.`); return def; }
+  if (typeof o[k] !== 'string' && typeof o[k] !== 'number') fail(`"${k}" must be a string.`);
   const s = String(o[k]).trim();
-  if (req && !s) fail(`„${k}“ darf nicht leer sein.`);
-  if (s.length > max) fail(`„${k}“ ist länger als ${max} Zeichen.`);
+  if (req && !s) fail(`"${k}" must not be empty.`);
+  if (s.length > max) fail(`"${k}" is longer than ${max} characters.`);
   return s;
 }
 function num(o, k, {min = -100000, max = 100000} = {}) {
   if (!has(o, k)) return undefined;
   const v = typeof o[k] === 'number' ? o[k] : NaN;
-  if (!Number.isFinite(v) || v < min || v > max) fail(`„${k}“ muss eine Zahl zwischen ${min} und ${max} sein.`);
+  if (!Number.isFinite(v) || v < min || v > max) fail(`"${k}" must be a number between ${min} and ${max}.`);
   return v;
 }
 function pick(o, k, allowed, def) {
-  if (!has(o, k)) { if (def === undefined) fail(`„${k}“ fehlt. Möglich: ${allowed.join(', ')}.`); return def; }
-  if (!allowed.includes(o[k])) fail(`„${k}“ kennt nur: ${allowed.join(', ')}.`);
+  if (!has(o, k)) { if (def === undefined) fail(`"${k}" is missing. Allowed: ${allowed.join(', ')}.`); return def; }
+  if (!allowed.includes(o[k])) fail(`"${k}" only accepts: ${allowed.join(', ')}.`);
   return o[k];
 }
 function items(args, k, max = 200) {
   const l = args[k];
-  if (!Array.isArray(l) || !l.length) fail(`„${k}“ muss eine Liste mit mindestens einem Eintrag sein.`);
-  if (l.length > max) fail(`„${k}“ nimmt höchstens ${max} Einträge je Aufruf.`);
-  if (!l.every(isObj)) fail(`Jeder Eintrag in „${k}“ muss ein Objekt sein.`);
+  if (!Array.isArray(l) || !l.length) fail(`"${k}" must be a list with at least one entry.`);
+  if (l.length > max) fail(`"${k}" takes at most ${max} entries per call.`);
+  if (!l.every(isObj)) fail(`Every entry in "${k}" must be an object.`);
   return l;
 }
 function only(o, allowed, what) {
   const bad = Object.keys(o).filter(k => !allowed.includes(k));
-  if (bad.length) fail(`${what}: unbekanntes Feld „${bad[0]}“. Möglich: ${allowed.join(', ')}.`);
+  if (bad.length) fail(`${what}: unknown field "${bad[0]}". Allowed: ${allowed.join(', ')}.`);
 }
 function pos(o) {
   const x = num(o, 'x'), y = num(o, 'y');
-  if ((x === undefined) !== (y === undefined)) fail('„x“ und „y“ gehören zusammen.');
+  if ((x === undefined) !== (y === undefined)) fail('"x" and "y" belong together: give both or neither.');
   return x === undefined ? null : [x, y];
 }
 function strings(v, k, max = 60) {
-  if (!Array.isArray(v) || v.length > max || !v.every(s => typeof s === 'string' && s.length <= 4000)) fail(`„${k}“ muss eine Liste von Texten sein.`);
+  if (!Array.isArray(v) || v.length > max || !v.every(s => typeof s === 'string' && s.length <= 4000)) fail(`"${k}" must be a list of strings.`);
   return v.map(s => s.trim()).filter(Boolean);
 }
 function pairs(v, k) {
-  if (!Array.isArray(v) || v.length > 200) fail(`„${k}“ muss eine Liste sein.`);
+  if (!Array.isArray(v) || v.length > 200) fail(`"${k}" must be a list.`);
   return v.map(e => {
     const p = typeof e === 'string' ? [e, ''] : e;
-    if (!Array.isArray(p) || !p.length || p.length > 2 || !p.every(s => typeof s === 'string' && s.length <= 300)) fail(`„${k}“: jeder Eintrag ist ein Text oder ein Paar aus zwei Texten.`);
+    if (!Array.isArray(p) || !p.length || p.length > 2 || !p.every(s => typeof s === 'string' && s.length <= 300)) fail(`"${k}": every entry is a string or a pair of two strings.`);
     return [p[0].trim(), (p[1] || '').trim()];
   }).filter(p => p[0]);
 }
@@ -76,25 +79,27 @@ const lean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== u
 
 /* ---------- Lookup: id or unique name ---------- */
 function find(list, ref, key, what) {
-  if (typeof ref !== 'string' || !ref) fail(`${what}: Kennung oder Name fehlt.`);
+  if (typeof ref !== 'string' || !ref) fail(`${what}: id or name is missing.`);
   const byId = list.find(o => o.id === ref);
   if (byId) return byId;
   const named = list.filter(o => o[key] === ref);
   if (named.length === 1) return named[0];
-  return fail(named.length ? `${what} „${ref}“ gibt es mehrfach. Bitte die Kennung aus get_model nehmen.` : `${what} „${ref}“ gibt es nicht. Kennungen stehen in get_model.`);
+  return fail(named.length ? `${what} "${ref}" exists more than once. Use the id from get_model.` : `${what} "${ref}" does not exist. The ids are listed in get_model.`);
 }
-const areaOf = ref => find(M.areas, ref, 'label', 'Die Fläche');
-const nodeOf = ref => find(M.nodes, ref, 'name', 'Die Komponente');
-const fwOf = ref => find(M.fws, ref, 'name', 'Die Firewall');
-const connOf = ref => find(M.conns, ref, 'id', 'Die Verbindung');
+const areaOf = ref => find(M.areas, ref, 'label', 'Area');
+const nodeOf = ref => find(M.nodes, ref, 'name', 'Component');
+const fwOf = ref => find(M.fws, ref, 'name', 'Firewall');
+const connOf = ref => find(M.conns, ref, 'id', 'Connection');
 // Zone, subnet or junction as segment id
 function segOf(ref) {
   const named = M.areas.filter(o => o.label === ref), a = M.areas.find(o => o.id === ref) || (named.length === 1 ? named[0] : null);
-  if (a) return a.seg || fail(`„${a.label}“ ist eine Gruppe, ein Cluster oder ein Namespace. Übergänge gibt es nur zwischen Zonen, Teilnetzen und Verteilerknoten.`);
-  return find([...M.junctions, ...M.segments], ref, 'name', 'Die Zone').id;
+  if (a) return a.seg || fail(`"${a.label}" is a group, a cluster or a namespace. Crossings exist only between zones, subnets and junctions.`);
+  return find([...M.junctions, ...M.segments], ref, 'name', 'Zone').id;
 }
 const segArea = seg => M.areas.find(a => a.seg === seg);
 const zoneId = seg => (seg ? (segArea(seg) || {id: seg}).id : undefined);
+// Name of a zone, subnet or junction as the user entered it. Empty if the segment does not exist.
+const zoneName = seg => (segBy(seg) || {}).name || '';
 
 /* ---------- Layout ---------- */
 const snap5 = v => Math.ceil(v / 5) * 5;
@@ -142,7 +147,7 @@ function childSpot(p, w, h, m = PAD) {
     else if (p.h > p.w) grow(p, p.w + w + m, p.h);
     else grow(p, p.w, p.h + h + m);
   }
-  return fail(`In „${p.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
+  return fail(`There is no room in "${p.label}". Give "x" and "y".`);
 }
 // free spot for a component in an area: on the grid, not inside a nested area
 function nodeSpot(a) {
@@ -157,7 +162,7 @@ function nodeSpot(a) {
     else if ((a.h + CH) * 1.5 > a.w) grow(a, a.w + CW, a.h);
     else grow(a, a.w, a.h + CH);
   }
-  return fail(`In „${a.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
+  return fail(`There is no room in "${a.label}". Give "x" and "y".`);
 }
 // Spot for a firewall on the edge of an area i that lies inside o: on a side edge, so that the title stays clear.
 // First the side with more room to the edge of o, then the height nearest the middle where nothing is in the way.
@@ -185,18 +190,20 @@ function fwSpot(sa, sb) {
 }
 
 /* ---------- Read ---------- */
+const q = s => `"${s}"`;
+const capped = (list, max) => (list.length > max ? [...list.slice(0, max), `… and ${list.length - max} more.`] : list);
 function issues() {
-  const out = [], q = s => `„${s}“`;
-  M.areas.forEach((a, i) => M.areas.slice(i + 1).forEach(b => { if (overlap(a, b) && !holds(a, b) && !holds(b, a)) out.push(`Die Flächen ${q(a.label)} und ${q(b.label)} überlappen sich. Eine davon mit update verschieben oder verkleinern.`); }));
-  M.nodes.forEach((a, i) => M.nodes.slice(i + 1).forEach(b => { if (overlap(nodeBox(a), nodeBox(b))) out.push(`${q(a.name)} und ${q(b.name)} liegen übereinander.`); }));
-  for (const n of M.nodes) if (!homeOf(n)) out.push(n.seg ? `${q(n.name)} liegt außerhalb aller Flächen und zählt zur nächsten Zone ${q(segName(n.seg))}. Mit update und „in“ in eine Fläche setzen.` : `${q(n.name)} liegt in keiner Zone.`);
-  for (const f of M.fws) if (!M.transitions.some(t => t.hops.includes(f.id))) out.push(`Die Firewall ${q(f.name)} steht in keinem Übergang.`);
+  const out = [];
+  M.areas.forEach((a, i) => M.areas.slice(i + 1).forEach(b => { if (overlap(a, b) && !holds(a, b) && !holds(b, a)) out.push(`The areas ${q(a.label)} and ${q(b.label)} overlap. Move or shrink one of them with update.`); }));
+  M.nodes.forEach((a, i) => M.nodes.slice(i + 1).forEach(b => { if (overlap(nodeBox(a), nodeBox(b))) out.push(`${q(a.name)} and ${q(b.name)} lie on top of each other.`); }));
+  for (const n of M.nodes) if (!homeOf(n)) out.push(zoneName(n.seg) ? `${q(n.name)} lies outside all areas and counts as part of the nearest zone ${q(zoneName(n.seg))}. Put it into an area with update and "in".` : `${q(n.name)} is not in any zone.`);
+  for (const f of M.fws) if (!M.transitions.some(t => t.hops.includes(f.id))) out.push(`The firewall ${q(f.name)} is not part of any crossing.`);
   for (const c of M.conns) {
     if (!(R.get(c.id) || {}).nopath) continue;
-    const a = nd(c.from), b = nd(c.to);
-    out.push(`${a.name} → ${b.name}: Zwischen ${q(segName(a.seg))} und ${q(segName(b.seg))} gibt es keinen Übergang. Eine Firewall mit „between“ anlegen.`);
+    const a = nd(c.from), b = nd(c.to), za = zoneName(a.seg), zb = zoneName(b.seg);
+    out.push(za && zb ? `${a.name} → ${b.name}: there is no crossing between ${q(za)} and ${q(zb)}. Create a firewall with "between".` : `${a.name} → ${b.name}: there is no route, because ${q((za ? b : a).name)} is not in any zone.`);
   }
-  return out.length > 40 ? [...out.slice(0, 40), `… und ${out.length - 40} weitere.`] : out;
+  return capped(out, 40);
 }
 
 function model() {
@@ -232,7 +239,7 @@ function setNode(n, o) {
   if (has(o, 'name')) set('name', str(o, 'name', {req: true, max: 80}));
   if (has(o, 'type')) set('type', pick(o, 'type', Object.keys(TYPES)));
   if (has(o, 'tech')) set('tech', str(o, 'tech', {max: 80}));
-  if (has(o, 'external')) { if (typeof o.external !== 'boolean') fail('„external“ ist true oder false.'); set('ext', o.external); }
+  if (has(o, 'external')) { if (typeof o.external !== 'boolean') fail('"external" is true or false.'); set('ext', o.external); }
   if (has(o, 'owner')) set('owner', str(o, 'owner', {max: 120}));
   if (has(o, 'crit')) set('crit', pick(o, 'crit', CRIT));
   if (has(o, 'desc')) set('desc', str(o, 'desc', {max: 4000}));
@@ -247,16 +254,18 @@ function setFw(f, o) {
   if (has(o, 'name')) set('name', str(o, 'name', {req: true, max: 80}));
   for (const k of ['vendor', 'kind', 'mgmt', 'a', 'b']) if (has(o, k)) set(k, str(o, k, {max: 120}));
   if (has(o, 'shape')) set('shape', pick(o, 'shape', ['x', 'y', 'hub']));
-  if (has(o, 'labelPos')) set('lblpos', pick(o, 'labelPos', Object.keys(FW_LBL)));
+  if (has(o, 'labelPos')) set('lblpos', LABEL_POS[pick(o, 'labelPos', Object.keys(LABEL_POS))]);
 }
+// Position of a firewall's label on the canvas: the name in the MCP interface → the key in FW_LBL of the catalog
+const LABEL_POS = {below: 'unten', above: 'oben', right: 'rechts', left: 'links'};
 const CONN_STATUS = ['ok', 'pending', 'missing', 'expired'];
-// Interface contract: the same fields as in the app's form, plus state and “gültig seit”
+// Interface contract: the same fields as in the app's form, plus state and since (valid since)
 const IFC_FIELDS = IFC_SECTIONS.flatMap(s => s.fields);
 const IFC_KEYS = ['state', 'since', ...IFC_FIELDS.map(f => f[0])];
 function setContract(c, v) {
   if (v === null) { act.removeContract(c.id); return; }
-  if (!isObj(v)) fail('„contract“ ist ein Objekt mit den Feldern des Vertrags, oder null, um ihn zu entfernen.');
-  if (!interfaceOf(M, c.id)) fail(`${nd(c.from).name} → ${nd(c.to).name} ist keine Schnittstelle. Ein Vertrag gehört an eine Verbindung zwischen dem eigenen System und einem Nachbarsystem: zuerst genau eine der beiden Komponenten mit „external“ kennzeichnen.`);
+  if (!isObj(v)) fail('"contract" is an object with the fields of the contract, or null to remove it.');
+  if (!interfaceOf(M, c.id)) fail(`${nd(c.from).name} → ${nd(c.to).name} is not an interface. A contract belongs on a connection between your own system and a neighboring system: first mark exactly one of the two components with "external".`);
   only(v, IFC_KEYS, 'contract');
   act.addContract(c.id);
   const set = (k, x) => act.setField('conn', c.id, 'ifc.' + k, x);
@@ -274,11 +283,11 @@ function setConn(c, o) {
   if (has(o, 'status')) set('status', pick(o, 'status', CONN_STATUS));
   if ('ticket' in o) set('ticket', has(o, 'ticket') ? str(o, 'ticket', {max: 60}) : '');
   if (has(o, 'per')) {
-    if (!isObj(o.per)) fail('„per“ muss ein Objekt sein: {Firewall: {status, ticket}}.');
+    if (!isObj(o.per)) fail('"per" must be an object: {firewall: {status, ticket}}.');
     for (const [ref, v] of Object.entries(o.per)) {
       const f = fwOf(ref);
       if (v === null) { set(`per.${f.id}.status`, ''); set(`per.${f.id}.ticket`, ''); continue; }
-      if (!isObj(v)) fail('„per“: je Firewall ein Objekt mit status und ticket, oder null für „wie die Verbindung“.');
+      if (!isObj(v)) fail('"per": one object with status and ticket per firewall, or null for "same as the connection".');
       if (has(v, 'status')) set(`per.${f.id}.status`, pick(v, 'status', CONN_STATUS));
       if ('ticket' in v) set(`per.${f.id}.ticket`, has(v, 'ticket') ? str(v, 'ticket', {max: 60}) : '-');
     }
@@ -289,7 +298,7 @@ function setConn(c, o) {
 function roleFor(o, kind) {
   const fit = Object.keys(ROLES).filter(k => ROLES[k].kind === kind);
   if (!has(o, 'role') || o.role === '') return '';
-  if (!fit.length) fail(`„role“ gibt es bei „${kind}“ nicht.`);
+  if (!fit.length) fail(`"role" is not available for "${kind}".`);
   return pick(o, 'role', fit);
 }
 function setArea(a, o) {
@@ -319,9 +328,9 @@ function addAreas(args) {
     only(o, F.area, 'areas');
     const kind = pick(o, 'kind', ['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone'), label = str(o, 'label', {req: true, max: 80});
     if (kind === 'junction') { created.push({id: act.addJunction(label), kind, label}); continue; }
-    if (M.areas.some(a => a.label === label)) fail(`Eine Fläche „${label}“ gibt es schon.`);
+    if (M.areas.some(a => a.label === label)) fail(`An area "${label}" already exists.`);
     const host = has(o, 'in') ? areaOf(o.in) : null, p = pos(o);
-    if (kind === 'zone' && host && host.kind !== 'group') fail(`„${label}“: Eine Zone liegt höchstens in einer Gruppe, nicht in „${host.label}“. Für ein Netz in einer Zone „subzone“ nehmen.`);
+    if (kind === 'zone' && host && host.kind !== 'group') fail(`"${label}": a zone lies in a group at most, not in "${host.label}". For a network inside a zone use "subzone".`);
     const role = roleFor(o, kind), mark = role ? ROLES[role].short.length * 7 + 16 : 0;
     // if not given, wide enough for badge and title to fit
     const w = snap5(num(o, 'w', {min: 90, max: 6000}) || Math.max(SIZE[kind][0], (kind === 'zone' ? 90 + label.length * 9 : 60 + label.length * 7) + mark)), h = snap5(num(o, 'h', {min: 60, max: 6000}) || SIZE[kind][1]);
@@ -339,7 +348,7 @@ function addNodes(args) {
     only(o, F.node, 'nodes');
     const type = pick(o, 'type', Object.keys(TYPES), 'service'), name = str(o, 'name', {req: true, max: 80}), p = pos(o);
     const host = has(o, 'in') ? areaOf(o.in) : null;
-    if (!p && !host) fail(`„${name}“: „in“ (Fläche) oder „x“ und „y“ angeben.`);
+    if (!p && !host) fail(`"${name}": give "in" (area) or "x" and "y".`);
     const [x, y] = p || nodeSpot(host);
     const n = nd(act.addNode([type, name, str(o, 'tech', {max: 80, def: ''})], x, y));
     setNode(n, without(o, ['name', 'type', 'tech']));
@@ -354,11 +363,11 @@ function addFirewalls(args) {
     const name = str(o, 'name', {req: true, max: 80}), p = pos(o);
     let pair = null;
     if (has(o, 'between')) {
-      if (!Array.isArray(o.between) || o.between.length !== 2) fail(`„${name}“: „between“ nennt genau zwei Zonen.`);
+      if (!Array.isArray(o.between) || o.between.length !== 2) fail(`"${name}": "between" names exactly two zones.`);
       pair = o.between.map(segOf);
-      if (pair[0] === pair[1]) fail(`„${name}“: „between“ braucht zwei verschiedene Zonen.`);
+      if (pair[0] === pair[1]) fail(`"${name}": "between" needs two different zones.`);
     }
-    if (!pair && !p) fail(`„${name}“: „between“ (zwei Zonen) oder „x“ und „y“ angeben.`);
+    if (!pair && !p) fail(`"${name}": give "between" (two zones) or "x" and "y".`);
     const [x, y] = p || fwSpot(pair[0], pair[1]);
     const f = fwBy(act.addFw(x, y, {name}, pair));
     setFw(f, without(o, ['name']));
@@ -371,7 +380,7 @@ function addConnections(args) {
   for (const o of items(args, 'connections')) {
     only(o, F.conn, 'connections');
     const a = nodeOf(o.from), b = nodeOf(o.to);
-    if (a === b) fail(`„${a.name}“: Eine Verbindung braucht zwei verschiedene Komponenten.`);
+    if (a === b) fail(`"${a.name}": a connection needs two different components.`);
     const existed = M.conns.some(c => c.from === a.id && c.to === b.id), c = cn(act.addConn(a.id, b.id));
     setConn(c, without(o, ['from', 'to']));
     created.push(lean({id: c.id, from: a.name, to: b.name, firewalls: fwsOf(c).map(f => fwBy(f).name), status: connStatus(c), existed: existed || undefined}));
@@ -394,7 +403,7 @@ function update(args) {
   const changed = [];
   for (const it of items(args, 'items')) {
     const kind = pick(it, 'kind', KINDS), o = it.set;
-    if (!isObj(o) || !Object.keys(o).length) fail('„set“ fehlt: ein Objekt mit den Feldern, die sich ändern.');
+    if (!isObj(o) || !Object.keys(o).length) fail('"set" is missing: an object with the fields that change.');
     const p = pos(o);
     if (kind === 'project') { only(o, META, 'project'); act.setMeta(Object.fromEntries(META.filter(k => has(o, k)).map(k => [k, str(o, k, {max: 300})]))); changed.push('project'); continue; }
     if (kind === 'area') {
@@ -415,14 +424,16 @@ function update(args) {
       if (p) act.moveItem('fw', f.id, p[0], p[1]);
     } else if (kind === 'connection') {
       only(o, F.conn.filter(k => k !== 'from' && k !== 'to'), 'connection');
-      setConn(connOf(it.id), o);
+      const c = connOf(it.id);
+      named.add(c.id);
+      setConn(c, o);
     } else if (kind === 'scenario') {
-      const s = find(M.scenarios, it.id, 'label', 'Das Szenario');
+      const s = find(M.scenarios, it.id, 'label', 'Scenario');
       only(o, ['label', 'connections'], 'scenario');
       if (has(o, 'label')) act.setField('scen', s.id, 'label', str(o, 'label', {req: true, max: 80}));
-      if (has(o, 'connections')) { if (!Array.isArray(o.connections)) fail('„connections“ muss eine Liste sein.'); act.setField('scen', s.id, 'conns', [...new Set(o.connections.map(r => connOf(r).id))]); }
+      if (has(o, 'connections')) { if (!Array.isArray(o.connections)) fail('"connections" must be a list.'); act.setField('scen', s.id, 'conns', [...new Set(o.connections.map(r => connOf(r).id))]); }
     } else {
-      if (!M.tickets[it.id]) fail(`Das Ticket „${it.id}“ gibt es nicht.`);
+      if (!M.tickets[it.id]) fail(`Ticket "${it.id}" does not exist.`);
       only(o, ['title', 'by', 'date', 'state', 'url'], 'ticket');
       for (const k of Object.keys(o)) act.setField('ticket', it.id, k, str(o, k, {max: 300, def: ''}));
     }
@@ -438,87 +449,105 @@ function remove(args) {
     else if (kind === 'node') act.removeItem('node', nodeOf(it.id).id);
     else if (kind === 'firewall') act.removeItem('fw', fwOf(it.id).id);
     else if (kind === 'connection') act.removeItem('conn', connOf(it.id).id);
-    else if (kind === 'transition') act.removeTransition(find(M.transitions, it.id, 'id', 'Der Übergang').id);
-    else if (kind === 'scenario') act.removeScenario(find(M.scenarios, it.id, 'label', 'Das Szenario').id);
+    else if (kind === 'transition') act.removeTransition(find(M.transitions, it.id, 'id', 'Crossing').id);
+    else if (kind === 'scenario') act.removeScenario(find(M.scenarios, it.id, 'label', 'Scenario').id);
     else if (M.tickets[it.id]) act.removeTicket(it.id);
-    else fail(`Das Ticket „${it.id}“ gibt es nicht.`);
+    else fail(`Ticket "${it.id}" does not exist.`);
     removed.push(`${kind} ${it.id}`);
   }
   return {removed};
 }
 
-// Collect the UI's hints. Anything that only explains mouse operation is left out.
-const tidy = notes => notes.map(n => n.replace(/ ?(Am blauen Punkt|An den Ecken|Im Inspektor)[^.]*\./g, '').trim()).filter(n => n && !/^[^.]* angelegt\.$/.test(n)).slice(0, 30);
-const change = fn => args => { const {result, notes} = act.batch(() => fn(args)); return lean({...result, notes: tidy(notes), issues: issues()}); };
+/* ---------- Side effects ---------- */
+// What a call changed beyond the elements it named: components that now count as part of another zone, connections that take
+// another route or got another status. The app tells its user the same in messages, but those are in the UI language.
+// So the server derives the notes from the model itself: the state before the call against the state after it.
+const named = new Set();   // connections a call changes on purpose; their new status is no side effect
+const snapshot = () => ({zone: new Map(M.nodes.map(n => [n.id, n.seg])), conn: new Map(M.conns.map(c => [c.id, {fws: fwsOf(c).join(' '), status: connStatus(c)}]))});
+function effects(was) {
+  const out = [];
+  for (const n of M.nodes) if (was.zone.has(n.id) && was.zone.get(n.id) !== n.seg) out.push(zoneName(n.seg) ? `${q(n.name)} is now in zone ${q(zoneName(n.seg))}.` : `${q(n.name)} is no longer in any zone.`);
+  for (const c of M.conns) {
+    const w = was.conn.get(c.id), fws = fwsOf(c), status = connStatus(c), who = `${nd(c.from).name} → ${nd(c.to).name} (${c.id})`;
+    if (!w) continue;
+    if (w.fws !== fws.join(' ')) out.push(status === 'nopath' ? `${who} has no route any more. Status: nopath.` : `${who} now passes ${fws.length ? fws.map(f => fwBy(f).name).join(', ') : 'no firewall'}. Status: ${status}.`);
+    else if (w.status !== status && !named.has(c.id)) out.push(`${who} now has status ${status}, before ${w.status}.`);
+  }
+  return capped(out, 30);
+}
+const change = fn => args => { const was = snapshot(); named.clear(); const {result} = act.batch(() => fn(args)); return lean({...result, notes: effects(was), issues: issues()}); };
 
 /* ---------- Tool list ---------- */
 const S = { str: {type: 'string'}, num: {type: 'number'}, bool: {type: 'boolean'}, list: (item, extra = {}) => ({type: 'array', items: item, ...extra}),
   obj: (properties, required = [], extra = {}) => ({type: 'object', properties, required, ...extra}), of: (values, description) => ({type: 'string', enum: values, ...(description ? {description} : {})}),
   d: (type, description) => ({...type, description}) };
-const XY = {x: S.d(S.num, 'Wahlweise feste Lage. Ohne x und y sucht ArchBluebook eine freie Stelle.'), y: S.num};
+const XY = {x: S.d(S.num, 'Optional fixed position. Without x and y, ArchBluebook picks a free spot.'), y: S.num};
 const VIEW = S.of(['canvas', 'context', 'deployment', '3d']);
-const STATUS = S.of(CONN_STATUS, 'ok = umgesetzt, pending = beantragt, missing = Ticket fehlt, expired = abgelaufen');
-const CONN_FIELDS = {proto: S.d(S.str, 'z. B. HTTPS, gRPC, PostgreSQL. Vorgabe HTTPS.'), port: S.d(S.str, 'Port des Ziels, mehrere mit Komma. Vorgabe 443.'), transport: S.d(S.str, 'tcp (Vorgabe) oder udp'),
-  purpose: S.d(S.str, 'kurzer Zweck, z. B. „Bestellungen schreiben“'), status: STATUS, ticket: S.d({type: ['string', 'null']}, 'Ticketnummer der Freigabe, nur wenn belegt'), valid: S.d(S.str, 'Befristung, z. B. „bis 31.12.2027“'),
-  per: S.d({type: 'object'}, 'Abweichender Stand je Firewall: {Firewall: {status, ticket}}, null hebt die Abweichung auf'),
-  contract: S.d({type: ['object', 'null']}, `Schnittstellenvertrag. Nur an einer Schnittstelle, also einer Verbindung zwischen dem eigenen System und einem Nachbarsystem (external). Nur die genannten Felder ändern sich, ein leerer Text leert ein Feld, null entfernt den ganzen Vertrag. state: ${Object.entries(IFC_STATE).map(([k, l]) => `${k} = ${l}`).join(', ')} (Vorgabe draft). since = gültig seit. ${IFC_FIELDS.map(([k, l, , kind]) => `${k} = ${l}${kind === 'pairs' ? ' (Paare)' : ''}`).join(', ')}. users sind Paare [Benutzer, Berechtigung], links Paare [Titel, Ziel].`)};
-const NODE_FIELDS = {type: S.of(Object.keys(TYPES), Object.entries(TYPES).map(([k, t]) => `${k} = ${t.label}`).join(', ')), name: S.d(S.str, 'höchstens etwa 17 Zeichen, sonst kürzt die Karte'), tech: S.d(S.str, 'Technik, höchstens etwa 22 Zeichen, z. B. „Spring Boot · EKS“'),
-  external: S.d(S.bool, 'true = Nachbarsystem, gehört nicht zum eigenen System. Jede Verbindung zwischen dem System und einem Nachbarsystem ist eine Schnittstelle. Vorgabe je Typ: Akteure, externe Systeme und SaaS-Dienste sind Nachbarsysteme.'),
-  owner: S.d(S.str, 'verantwortliches Team, nur wenn bekannt'), crit: S.of(CRIT, 'Kritikalität, Vorgabe mittel'), desc: S.d(S.str, 'ein bis drei Sätze: wozu es die Komponente gibt'), group: S.d(S.str, 'Name der Objektgruppe im Regelwerk, sonst aus Zone und Name gebildet'),
-  addresses: S.d(S.list({}), 'Adressen der Objektgruppe: Texte oder Paare [Adresse, Bezeichnung]'), more: S.d(S.list(S.str), 'weitere Absätze der Komponentenseite'), adr: S.d(S.list(S.str), 'Architekturentscheidungen, je ein Satz'), links: S.d(S.list({}), 'Paare [Titel, Ziel], z. B. ["Repository", "…"]')};
-const FW_FIELDS = {name: S.str, vendor: S.d(S.str, 'Hersteller oder Produkt'), kind: S.d(S.str, 'z. B. Firewall, Security Group, Network Policy'), mgmt: S.d(S.str, 'womit sie verwaltet wird'), a: S.d(S.str, 'Beschriftung der einen Seite, sonst der Zonenname'), b: S.str,
-  shape: S.of(['x', 'y', 'hub'], 'Form in der 3D-Ansicht'), labelPos: S.of(Object.keys(FW_LBL), 'Lage der Beschriftung im Canvas')};
-const AREA_FIELDS = {label: S.d(S.str, 'kurzer Name, z. B. „AWS Produktion“'), role: S.of(['', ...Object.keys(ROLES)], `wie die Fläche beim Anbieter heißt, erscheint als Marke im Kopf, leer nimmt sie weg. ${['subzone', 'group', 'cluster'].map(k => `${k}: ${Object.keys(ROLES).filter(r => ROLES[r].kind === k).map(r => `${r} = ${ROLES[r].label}`).join(', ')}`).join('. ')}`), sub: S.d(S.str, 'Unterzeile: Region, Netzname, CIDR'), prov: S.of(Object.keys(PROV), 'Anbieter, bestimmt Farbe und Kürzel. Nur bei zone und subzone.'), inline: S.d(S.bool, 'Unterzeile neben dem Titel statt darunter'),
-  w: S.d(S.num, 'Breite. Flächen wachsen mit, wenn Komponenten ohne x, y hineinkommen.'), h: S.num};
-const REF = S.d(S.str, 'Kennung oder eindeutiger Name');
+const STATUS = S.of(CONN_STATUS, 'ok = implemented, pending = requested, missing = ticket missing, expired = expired');
+// English label of an entry, whatever the UI language: from the English dictionary, or from the table itself when the name is the same in every language
+const enLabel = (key, entry) => { const t = trIn('en', key); return t !== key ? t : (Object.getOwnPropertyDescriptor(entry || {}, 'label') || {}).value; };
+const labelled = (id, label) => (label && label.toLowerCase() !== id ? `${id} = ${label}` : id);
+const CONN_FIELDS = {proto: S.d(S.str, 'e.g. HTTPS, gRPC, PostgreSQL. Default HTTPS.'), port: S.d(S.str, 'Port of the target, several separated by commas. Default 443.'), transport: S.d(S.str, 'tcp (default) or udp'),
+  purpose: S.d(S.str, 'short purpose, e.g. "write orders"'), status: STATUS, ticket: S.d({type: ['string', 'null']}, 'Ticket number of the clearance, only if there is evidence for it'), valid: S.d(S.str, 'Time limit, e.g. "until 31 Dec 2027"'),
+  per: S.d({type: 'object'}, 'Different state per firewall: {firewall: {status, ticket}}. null removes the difference.'),
+  contract: S.d({type: ['object', 'null']}, `Interface contract. Only on an interface, that is, a connection between your own system and a neighboring system (external). Only the fields given change, an empty string clears a field, null removes the whole contract. state: ${Object.keys(IFC_STATE).join(', ')} (default draft). since = valid since. ${IFC_FIELDS.map(([k, , , kind]) => labelled(k, enLabel(`ifc.field.${k}`)) + (kind === 'pairs' ? ' (pairs)' : '')).join(', ')}. users are pairs [user, permission], links are pairs [title, target].`)};
+const NODE_FIELDS = {type: S.of(Object.keys(TYPES), Object.keys(TYPES).map(k => labelled(k, enLabel(`catalog.type.${k}`, TYPES[k]))).join(', ')), name: S.d(S.str, 'about 17 characters at most, otherwise the card cuts it off'), tech: S.d(S.str, 'Technology, about 22 characters at most, e.g. "Spring Boot · EKS"'),
+  external: S.d(S.bool, 'true = neighboring system, not part of your own system. Every connection between the system and a neighboring system is an interface. Default by type: actors, external systems and SaaS services are neighboring systems.'),
+  owner: S.d(S.str, 'responsible team, only if known'), crit: S.of(CRIT, 'Criticality: hoch = high, mittel = medium, niedrig = low. Default mittel.'), desc: S.d(S.str, 'one to three sentences: what the component is there for'), group: S.d(S.str, 'Name of the object group in the rule set, otherwise derived from zone and name'),
+  addresses: S.d(S.list({}), 'Addresses of the object group: strings or pairs [address, label]'), more: S.d(S.list(S.str), 'further paragraphs of the component page'), adr: S.d(S.list(S.str), 'architecture decisions, one sentence each'), links: S.d(S.list({}), 'Pairs [title, target], e.g. ["Repository", "…"]')};
+const FW_FIELDS = {name: S.str, vendor: S.d(S.str, 'vendor or product'), kind: S.d(S.str, 'e.g. Firewall, Security Group, Network Policy'), mgmt: S.d(S.str, 'what it is managed with'), a: S.d(S.str, 'Label of one side, otherwise the name of the zone'), b: S.str,
+  shape: S.of(['x', 'y', 'hub'], 'Shape in the 3D view'), labelPos: S.of(Object.keys(LABEL_POS), 'Position of the label on the canvas')};
+const AREA_FIELDS = {label: S.d(S.str, 'short name, e.g. "AWS Production"'), role: S.of(['', ...Object.keys(ROLES)], `What the area is called at the provider. Shown as a badge in its header, an empty string removes it. ${['subzone', 'group', 'cluster'].map(k => `${k}: ${Object.keys(ROLES).filter(r => ROLES[r].kind === k).map(r => labelled(r, enLabel(`catalog.role.${r}`, ROLES[r]))).join(', ')}`).join('. ')}.`), sub: S.d(S.str, 'Subtitle: region, network name, CIDR'), prov: S.of(Object.keys(PROV), 'Provider, determines color and abbreviation. Only for zone and subzone.'), inline: S.d(S.bool, 'Subtitle next to the title instead of below it'),
+  w: S.d(S.num, 'Width. Areas grow when components are put into them without x, y.'), h: S.num};
+const REF = S.d(S.str, 'id or unique name');
 const EXPORTS = ['markdown', 'interfaces', 'csv', 'archimate', 'svg', 'project'];
-const NO_IMAGE = 'Diese Ansicht hat kein Bild. Das Kontextdiagramm gibt es erst mit der ersten Schnittstelle.';
+const NO_IMAGE = 'This view has no image. The context diagram only exists once there is a first interface.';
 
 function tools(host) {
-  const need = (fn, what) => fn || (() => fail(`${what} geht nur in der Desktop-App mit offenem Fenster.`));
+  const need = (fn, what) => fn || (() => fail(`${what} only works in the desktop app with an open window.`));
   return [
-    {name: 'guide', title: 'Anleitung', readOnly: true, description: 'Zuerst lesen: Vorgehen und Regeln, um mit ArchBluebook eine Architekturdokumentation zu erstellen oder zu aktualisieren.',
+    {name: 'guide', title: 'Guide', readOnly: true, description: 'Read this first: procedure and rules for creating or updating architecture documentation with ArchBluebook.',
       inputSchema: S.obj({}), run: () => host.guide},
-    {name: 'get_model', title: 'Modell lesen', readOnly: true, description: 'Das offene Projekt: Flächen, Komponenten, Firewalls, Übergänge, Verbindungen mit abgeleitetem Freigabestatus, Szenarien, Tickets und unter „issues“, was noch nicht stimmt. Eine Verbindung mit „interface“ (in = eingehend, out = ausgehend) ist eine Schnittstelle zu einem Nachbarsystem, „contract“ ist ihr Vertrag.',
+    {name: 'get_model', title: 'Read the model', readOnly: true, description: 'Returns the open project: areas, components, firewalls, crossings (under "transitions"), connections with their derived clearance status, scenarios, tickets and, under "issues", what is not right yet. A connection with "interface" (in = inbound, out = outbound) is an interface to a neighboring system, "contract" is its interface contract.',
       inputSchema: S.obj({}), run: () => model()},
-    {name: 'add_areas', title: 'Flächen anlegen', description: 'Legt Zonen, Teilnetze, Gruppen, Cluster, Namespaces und Verteilerknoten an. Von außen nach innen: erst die umschließende Fläche, danach mit „in“ die Flächen darin. x, y ist die linke obere Ecke.',
-      inputSchema: S.obj({areas: S.list(S.obj({kind: S.of(['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone = Netz mit eigener Grenze (Vorgabe), subzone = Teilnetz in einer Zone, group = ordnende Fläche des Anbieters wie Subscription, Account, Region oder Resource Group, cluster und ns gliedern ebenfalls nur die Zeichnung, junction = Verteilerknoten ohne Fläche wie ein Transit-Hub'),
-        ...AREA_FIELDS, in: S.d(S.str, 'Fläche, in der diese liegt (Kennung oder Name). Eine zone liegt höchstens in einer group.'), ...XY}, ['label']), {minItems: 1})}, ['areas']), run: change(addAreas)},
-    {name: 'add_nodes', title: 'Komponenten anlegen', description: 'Legt Komponenten an. „in“ nennt die Fläche, die Zone ergibt sich aus der Lage. x, y ist die Mitte der Karte (156 × 44).',
-      inputSchema: S.obj({nodes: S.list(S.obj({...NODE_FIELDS, in: S.d(S.str, 'Fläche (Kennung oder Name): Zone, Teilnetz, Gruppe, Cluster oder Namespace'), ...XY}, ['name']), {minItems: 1})}, ['nodes']), run: change(addNodes)},
-    {name: 'add_firewalls', title: 'Firewalls anlegen', description: 'Legt Firewalls, Security Groups oder Network Policies an. „between“ nennt die zwei Zonen, zwischen denen sie steht: Der Übergang entsteht mit, Verbindungen zwischen den Zonen laufen hindurch und bekommen dort eine Regel. Gibt es den Übergang schon, kommt die Firewall in Reihe dazu.',
-      inputSchema: S.obj({firewalls: S.list(S.obj({...FW_FIELDS, between: S.d(S.list(S.str, {minItems: 2, maxItems: 2}), 'zwei Zonen, Teilnetze oder Verteilerknoten (Kennung oder Name)'), ...XY}, ['name']), {minItems: 1})}, ['firewalls']), run: change(addFirewalls)},
-    {name: 'add_connections', title: 'Verbindungen anlegen', description: 'Legt gerichtete Verbindungen vom Aufrufer zum Ziel an. Je Richtung gibt es zwischen zwei Komponenten eine Verbindung. Die Antwort nennt die Firewalls auf dem Weg und den Freigabestatus.',
+    {name: 'add_areas', title: 'Create areas', description: 'Creates zones, subnets, groups, clusters, namespaces and junctions. Work from the outside in: first the enclosing area, then the areas inside it with "in". x, y is the top left corner.',
+      inputSchema: S.obj({areas: S.list(S.obj({kind: S.of(['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone = network with a boundary of its own (default), subzone = subnet inside a zone, group = organizing area of the provider such as a subscription, account, region or resource group, cluster and ns (namespace) likewise only organize the drawing, junction = junction without an area, such as a transit hub'),
+        ...AREA_FIELDS, in: S.d(S.str, 'Area this one lies in (id or name). A zone lies in a group at most.'), ...XY}, ['label']), {minItems: 1})}, ['areas']), run: change(addAreas)},
+    {name: 'add_nodes', title: 'Create components', description: 'Creates components. "in" names the area, the zone follows from the position. x, y is the center of the card (156 × 44).',
+      inputSchema: S.obj({nodes: S.list(S.obj({...NODE_FIELDS, in: S.d(S.str, 'Area (id or name): zone, subnet, group, cluster or namespace'), ...XY}, ['name']), {minItems: 1})}, ['nodes']), run: change(addNodes)},
+    {name: 'add_firewalls', title: 'Create firewalls', description: 'Creates firewalls, security groups or network policies. "between" names the two zones the firewall stands between: the crossing is created along with it, connections between the zones pass through it and get a rule there. If the crossing already exists, the firewall is added in series.',
+      inputSchema: S.obj({firewalls: S.list(S.obj({...FW_FIELDS, between: S.d(S.list(S.str, {minItems: 2, maxItems: 2}), 'two zones, subnets or junctions (id or name)'), ...XY}, ['name']), {minItems: 1})}, ['firewalls']), run: change(addFirewalls)},
+    {name: 'add_connections', title: 'Create connections', description: 'Creates directed connections from the caller to the target. Between two components there is one connection per direction. The reply names the firewalls on the route and the clearance status.',
       inputSchema: S.obj({connections: S.list(S.obj({from: REF, to: REF, ...CONN_FIELDS}, ['from', 'to']), {minItems: 1})}, ['connections']), run: change(addConnections)},
-    {name: 'add_scenarios', title: 'Szenarien anlegen', description: 'Fasst Verbindungen zu einem benannten Ablauf zusammen, etwa „Anmeldung“. Im Canvas lässt sich ein Szenario hervorheben.',
-      inputSchema: S.obj({scenarios: S.list(S.obj({label: S.str, connections: S.list(S.d(S.str, 'Kennung der Verbindung'))}, ['label']), {minItems: 1})}, ['scenarios']), run: change(addScenarios)},
-    {name: 'update', title: 'Ändern', description: 'Ändert Felder, verschiebt oder ändert die Größe. Nur die genannten Felder ändern sich. Eine Fläche zu verschieben nimmt ihren Inhalt mit. kind „project“ ändert die Projektangaben und braucht keine id.',
-      inputSchema: S.obj({items: S.list(S.obj({kind: S.of(KINDS), id: REF, set: S.d({type: 'object'}, `Felder je Art. area: ${AREA_SET.join(', ')}. node: ${F.node.join(', ')}. firewall: ${F.fw.filter(k => k !== 'between').join(', ')}. connection: ${F.conn.slice(2).join(', ')}. scenario: label, connections. ticket: title, by, date, state, url. project: ${META.join(', ')}.`)}, ['kind', 'set']), {minItems: 1})}, ['items']), run: change(update)},
-    {name: 'remove', title: 'Löschen', destructive: true, description: 'Löscht Elemente. Mit einer Komponente gehen ihre Verbindungen, mit einer Firewall ihre Übergänge. Der Inhalt einer gelöschten Fläche bleibt stehen.',
+    {name: 'add_scenarios', title: 'Create scenarios', description: 'Groups connections into a named flow, such as "Sign-in". A scenario can be highlighted on the canvas.',
+      inputSchema: S.obj({scenarios: S.list(S.obj({label: S.str, connections: S.list(S.d(S.str, 'id of the connection'))}, ['label']), {minItems: 1})}, ['scenarios']), run: change(addScenarios)},
+    {name: 'update', title: 'Change', description: 'Changes fields, moves or resizes. Only the fields given change. Moving an area takes its content along. kind "project" changes the project details and needs no id.',
+      inputSchema: S.obj({items: S.list(S.obj({kind: S.of(KINDS), id: REF, set: S.d({type: 'object'}, `Fields per kind. area: ${AREA_SET.join(', ')}. node: ${F.node.join(', ')}. firewall: ${F.fw.filter(k => k !== 'between').join(', ')}. connection: ${F.conn.slice(2).join(', ')}. scenario: label, connections. ticket: title, by, date, state, url. project: ${META.join(', ')}.`)}, ['kind', 'set']), {minItems: 1})}, ['items']), run: change(update)},
+    {name: 'remove', title: 'Delete', destructive: true, description: 'Deletes elements. A component takes its connections with it, a firewall its crossings. The content of a deleted area stays where it is.',
       inputSchema: S.obj({items: S.list(S.obj({kind: S.of(['area', 'node', 'firewall', 'connection', 'transition', 'scenario', 'ticket']), id: REF}, ['kind', 'id']), {minItems: 1})}, ['items']), run: change(remove)},
-    {name: 'undo', title: 'Rückgängig', description: 'Nimmt die letzten Schritte zurück. Jeder ändernde Aufruf ist ein Schritt, ebenso jede Änderung des Menschen in der App.',
-      inputSchema: S.obj({steps: S.d({type: 'integer', minimum: 1, maximum: 20}, 'Vorgabe 1')}), run: a => { let n = 0; const want = Math.min(20, Math.max(1, Math.trunc(num(a, 'steps', {min: 1, max: 20}) || 1))); while (n < want && act.undo()) n++; return {undone: n, issues: issues()}; }},
-    {name: 'get_image', title: 'Ansicht als Bild', readOnly: true, description: 'Zeigt eine Ansicht als PNG, um die Anordnung zu prüfen. Schaltet die App auf diese Ansicht. context ist das Kontextdiagramm: das System mit seinen Nachbarsystemen und Schnittstellen.',
-      inputSchema: S.obj({view: {...VIEW, description: 'Vorgabe canvas'}}), run: async a => ({image: await need(host.image, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})},
-    {name: 'export', title: 'Exportieren', readOnly: true, description: 'Liefert einen Export als Text, um ihn ins Repository zu schreiben: markdown (Dokumentation aller Komponenten, Schnittstellen und Regeln), interfaces (Schnittstellen und ihre Verträge als Markdown), csv (Firewall-Regeln), archimate (Austauschdatei), svg (Bild einer Ansicht), project (die Projektdatei).',
-      inputSchema: S.obj({format: S.of(EXPORTS), view: {...VIEW, description: 'nur bei svg, Vorgabe canvas'}}, ['format']),
+    {name: 'undo', title: 'Undo', description: 'Takes back the last steps. Every changing call is one step, and so is every change the user makes in the app.',
+      inputSchema: S.obj({steps: S.d({type: 'integer', minimum: 1, maximum: 20}, 'default 1')}), run: a => { let n = 0; const want = Math.min(20, Math.max(1, Math.trunc(num(a, 'steps', {min: 1, max: 20}) || 1))); while (n < want && act.undo()) n++; return {undone: n, issues: issues()}; }},
+    {name: 'get_image', title: 'View as image', readOnly: true, description: 'Returns a view as PNG, to check the layout. Switches the app to that view. context is the context diagram: the system with its neighboring systems and interfaces.',
+      inputSchema: S.obj({view: {...VIEW, description: 'default canvas'}}), run: async a => ({image: await need(host.image, 'An image')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})},
+    {name: 'export', title: 'Export', readOnly: true, description: 'Returns an export as text, to write it into the repository: markdown (documentation of all components, interfaces and rules), interfaces (interfaces and their contracts as Markdown), csv (firewall rules), archimate (exchange file), svg (image of a view), project (the project file). Headings and labels in an export are in the language the app is set to, which need not be English.',
+      inputSchema: S.obj({format: S.of(EXPORTS), view: {...VIEW, description: 'only for svg, default canvas'}}, ['format']),
       run: async a => ({markdown: () => docsMarkdown(M, R, D.rules), interfaces: () => interfacesMarkdown(M), csv: () => rulesCsv(M, D.rules).replace(/^\uFEFF/, ''), archimate: () => archimateXml(M), project: () => serialize(M),
-        svg: () => need(host.svg, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})[pick(a, 'format', EXPORTS)]()},
-    {name: 'new_project', title: 'Neues Projekt', destructive: true, description: 'Ersetzt das offene Projekt durch ein leeres. Hat das offene Projekt ungespeicherte Änderungen, fragt die App den Menschen.',
-      inputSchema: S.obj({name: S.str, env: S.d(S.str, 'Umgebung, z. B. Produktion')}, ['name']),
+        svg: () => need(host.svg, 'An image')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})[pick(a, 'format', EXPORTS)]()},
+    {name: 'new_project', title: 'New project', destructive: true, description: 'Replaces the open project with an empty one. If the open project has unsaved changes, the app asks the user.',
+      inputSchema: S.obj({name: S.str, env: S.d(S.str, 'Environment, e.g. production')}, ['name']),
       run: async a => {
         const name = str(a, 'name', {req: true, max: 120}), env = str(a, 'env', {max: 80, def: ''});
-        if (act.doc.dirty && !(await need(host.guard, 'Die Rückfrage zu ungespeicherten Änderungen')())) fail('Abgebrochen: Der Mensch hat das Verwerfen der ungespeicherten Änderungen abgelehnt.');
+        if (act.doc.dirty && !(await need(host.guard, 'Asking about unsaved changes')())) fail('Cancelled: the user declined to discard the unsaved changes.');
         const p = emptyProject(name);
         p.meta.env = env;
         act.loadProject(p);
         return {project: M.meta};
       }},
-    {name: 'open_project', title: 'Projekt öffnen', destructive: true, description: `Öffnet eine Projektdatei (.${EXT}) vom Rechner des Menschen. Die App fragt den Menschen, ob sie die Datei öffnen darf.`,
-      inputSchema: S.obj({path: S.d(S.str, 'absoluter Pfad')}, ['path']), run: async a => ((await need(host.open, 'Öffnen')(str(a, 'path', {req: true, max: 1000}))) ? model() : fail('Nicht geöffnet: Der Mensch hat abgelehnt.'))},
-    {name: 'save_project', title: 'Projekt speichern', description: `Speichert das Projekt. Hat es noch keine Datei, öffnet die App den Speichern-Dialog, und der Mensch bestätigt den Ort. „path“ schlägt dort einen Ort vor, üblich ist docs/architektur.${EXT} im Repository.`,
-      inputSchema: S.obj({path: S.d(S.str, 'absoluter Pfad als Vorschlag für den Dialog')}),
-      run: async a => { const r = await need(host.save, 'Speichern')(str(a, 'path', {max: 1000})); return r ? {saved: r.path || r.name} : fail('Nicht gespeichert: Der Mensch hat den Dialog abgebrochen.'); }}
+    {name: 'open_project', title: 'Open project', destructive: true, description: `Opens a project file (.${EXT}) from the user's computer. The app asks the user whether it may open the file.`,
+      inputSchema: S.obj({path: S.d(S.str, 'absolute path')}, ['path']), run: async a => ((await need(host.open, 'Opening')(str(a, 'path', {req: true, max: 1000}))) ? model() : fail('Not opened: the user declined.'))},
+    {name: 'save_project', title: 'Save project', description: `Saves the project. If it has no file yet, the app opens the save dialog and the user confirms the location. "path" suggests a location there, the usual one is docs/architecture.${EXT} in the repository.`,
+      inputSchema: S.obj({path: S.d(S.str, 'absolute path as a suggestion for the dialog')}),
+      run: async a => { const r = await need(host.save, 'Saving')(str(a, 'path', {max: 1000})); return r ? {saved: r.path || r.name} : fail('Not saved: the user cancelled the dialog.'); }}
   ];
 }
 
@@ -535,7 +564,7 @@ async function sha256(bytes) {
 
 /**
  * Builds the interface.
- * @param {{version: string, skill: string, host?: object}} o skill: text of skills/architekturdokumentation/SKILL.md.
+ * @param {{version: string, skill: string, host?: object}} o skill: text of skills/architecture-documentation/SKILL.md.
  *   host: {guard(), save(path), open(path), image(view), svg(view)} from the UI
  * @returns {{handle: (msg: object, headers?: object) => Promise<{status: number, body: object|null}>, tools: object[]}}
  */
@@ -544,18 +573,18 @@ export function createMcp({version, skill, host = {}}) {
   const list = tools({...host, guide: body}), byName = new Map(list.map(t => [t.name, t]));
   const serverInfo = {name: BRAND.id, title: BRAND.name, version};
   const capabilities = {tools: {}, prompts: {}, resources: {}};
-  const instructions = `${BRAND.name} dokumentiert die Architektur von Systemen über mehrere Netze: Zonen, Komponenten, Firewalls und Verbindungen in einem Modell, daraus Canvas, Deployment View, Firewall-Freigaben und Komponentenseiten. `
-    + 'Die Werkzeuge ändern das Projekt, das in der Desktop-App gerade offen ist. Der Mensch sieht jede Änderung sofort. '
-    + 'Vor der ersten Änderung „guide“ lesen und mit „get_model“ den Stand holen. Reihenfolge beim Aufbau: add_areas, add_nodes, add_firewalls, add_connections. Danach „issues“ in get_model beheben und mit get_image das Bild prüfen.';
+  const instructions = `${BRAND.name} documents the architecture of systems that span several networks: zones, components, firewalls and connections in one model, and from it the canvas, the deployment view, the firewall clearances and the component pages. `
+    + 'The tools change the project that is currently open in the desktop app. The user sees every change immediately. '
+    + 'Before the first change, read "guide" and get the current state with "get_model". Order when building: add_areas, add_nodes, add_firewalls, add_connections. Then fix the "issues" in get_model and check the picture with get_image.';
   let entry = null;
   const skillEntry = async () => {
     if (!entry) { const bytes = new TextEncoder().encode(skill); entry = {uri: skillUri, frontmatter: fm, resources: [{uri: skillUri, digest: await sha256(bytes), size: bytes.length}]}; }
     return entry;
   };
   const PROMPTS = [
-    {name: 'architektur-erstellen', title: 'Architekturdokumentation neu erstellen', description: `Liest die Codebasis und legt daraus in ${BRAND.name} ein Architekturmodell an.`, task: 'Erstelle für diese Codebasis die Architekturdokumentation in ArchBluebook neu.'},
-    {name: 'architektur-aktualisieren', title: 'Architekturdokumentation aktualisieren', description: `Gleicht das Modell in ${BRAND.name} mit der Codebasis ab und ändert nur die Unterschiede.`, task: 'Aktualisiere die Architekturdokumentation in ArchBluebook nach dem Stand dieser Codebasis.'}
-  ].map(p => ({...p, arguments: [{name: 'umfang', description: 'Ordner oder Teil des Systems, auf den sich die Aufgabe beschränkt', required: false}]}));
+    {name: 'create-architecture', title: 'Create architecture documentation', description: `Reads the codebase and creates an architecture model from it in ${BRAND.name}.`, task: 'Create the architecture documentation for this codebase from scratch in ArchBluebook.'},
+    {name: 'update-architecture', title: 'Update architecture documentation', description: `Compares the model in ${BRAND.name} with the codebase and changes only the differences.`, task: 'Update the architecture documentation in ArchBluebook to match the current state of this codebase.'}
+  ].map(p => ({...p, arguments: [{name: 'scope', description: 'Folder or part of the system the task is limited to', required: false}]}));
 
   const METHODS = {
     initialize: p => ({protocolVersion: LEGACY.includes(p.protocolVersion) ? p.protocolVersion : LEGACY[0], capabilities, serverInfo, instructions}),
@@ -565,41 +594,41 @@ export function createMcp({version, skill, host = {}}) {
       annotations: {title: t.title, readOnlyHint: !!t.readOnly, destructiveHint: !!t.destructive, openWorldHint: false}})), cache: 300000}),
     'tools/call': async p => {
       const t = byName.get(p.name);
-      if (!t) throw new RpcError(-32602, `Unbekanntes Werkzeug: ${p.name}`);
+      if (!t) throw new RpcError(-32602, `Unknown tool: ${p.name}`);
       try {
         const args = p.arguments == null ? {} : p.arguments;
-        if (!isObj(args)) fail('Die Argumente müssen ein Objekt sein.');
+        if (!isObj(args)) fail('The arguments must be an object.');
         const r = await t.run(args);
         return {content: [r && r.image ? {type: 'image', data: r.image.data, mimeType: r.image.mimeType} : {type: 'text', text: text(r)}], isError: false};
       } catch (e) {
         if (!(e instanceof ToolError)) console.error(e);
-        return {content: [{type: 'text', text: e instanceof ToolError ? e.message : `Das hat nicht geklappt: ${e.message || e}`}], isError: true};
+        return {content: [{type: 'text', text: e instanceof ToolError ? e.message : `That did not work: ${e.message || e}`}], isError: true};
       }
     },
     'prompts/list': () => ({prompts: PROMPTS.map(({task, ...p}) => p), cache: 300000}),
     'prompts/get': p => {
       const pr = PROMPTS.find(x => x.name === p.name);
-      if (!pr) throw new RpcError(-32602, `Unbekannte Vorlage: ${p.name}`);
-      const scope = isObj(p.arguments) && typeof p.arguments.umfang === 'string' && p.arguments.umfang.trim() ? ` Umfang: ${p.arguments.umfang.trim().slice(0, 500)}.` : '';
-      return {description: pr.description, messages: [{role: 'user', content: {type: 'text', text: `${pr.task}${scope} Halte dich an diese Anleitung:\n\n${body}`}}]};
+      if (!pr) throw new RpcError(-32602, `Unknown prompt: ${p.name}`);
+      const scope = isObj(p.arguments) && typeof p.arguments.scope === 'string' && p.arguments.scope.trim() ? ` Scope: ${p.arguments.scope.trim().slice(0, 500)}.` : '';
+      return {description: pr.description, messages: [{role: 'user', content: {type: 'text', text: `${pr.task}${scope} Follow this guide:\n\n${body}`}}]};
     },
     'resources/list': () => ({resources: [
-      {uri: skillUri, name: fm.name, title: 'Skill: Architekturdokumentation', description: fm.description, mimeType: 'text/markdown'},
-      {uri: PROJECT_URI, name: 'project', title: 'Offenes Projekt', description: `Die Projektdatei (.${EXT}) des offenen Projekts als JSON.`, mimeType: 'application/json'}], cache: 300000}),
+      {uri: skillUri, name: fm.name, title: 'Skill: architecture documentation', description: fm.description, mimeType: 'text/markdown'},
+      {uri: PROJECT_URI, name: 'project', title: 'Open project', description: `The project file (.${EXT}) of the open project as JSON.`, mimeType: 'application/json'}], cache: 300000}),
     'resources/templates/list': () => ({resourceTemplates: [], cache: 300000}),
     'resources/read': (p, modern) => {
       if (p.uri === skillUri) return {contents: [{uri: skillUri, mimeType: 'text/markdown', text: skill}], cache: 300000};
       if (p.uri === PROJECT_URI) return {contents: [{uri: PROJECT_URI, mimeType: 'application/json', text: serialize(M)}], cache: 0};
-      throw new RpcError(modern ? -32602 : -32002, `Unbekannte Ressource: ${p.uri}`);
+      throw new RpcError(modern ? -32602 : -32002, `Unknown resource: ${p.uri}`);
     },
     'skills/list': async () => ({skills: [await skillEntry()], cache: 300000}),
-    'skills/get': async p => { if (p.uri !== skillUri) throw new RpcError(-32602, `Unbekannter Skill: ${p.uri}`); return {skill: await skillEntry(), cache: 300000}; }
+    'skills/get': async p => { if (p.uri !== skillUri) throw new RpcError(-32602, `Unknown skill: ${p.uri}`); return {skill: await skillEntry(), cache: 300000}; }
   };
 
   async function handle(msg, headers = {}) {
     const id = isObj(msg) && (typeof msg.id === 'string' || typeof msg.id === 'number') ? msg.id : null;
     const err = (e, status) => ({status: status || e.status || 200, body: {jsonrpc: '2.0', id, error: lean({code: e.code, message: e.message, data: e.data})}});
-    if (!isObj(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return err(new RpcError(-32600, 'Keine gültige JSON-RPC-Nachricht.'), 400);
+    if (!isObj(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return err(new RpcError(-32600, 'Not a valid JSON-RPC message.'), 400);
     if (id === null) return {status: 202, body: null};   // notification, no response
     const params = isObj(msg.params) ? msg.params : {}, meta = isObj(params._meta) ? params._meta : {}, asked = meta[NS + 'protocolVersion'];
     const modern = typeof asked === 'string';
@@ -612,7 +641,7 @@ export function createMcp({version, skill, host = {}}) {
         if (headers.name && typeof named === 'string' && !headers.name.startsWith('=?') && headers.name !== named) throw new RpcError(-32020, `Header mismatch: Mcp-Name header value '${headers.name}' does not match body value '${named}'`, undefined, 400);
       }
       const fn = Object.hasOwn(METHODS, msg.method) && (modern ? msg.method !== 'initialize' && msg.method !== 'ping' : msg.method !== 'server/discover') ? METHODS[msg.method] : null;
-      if (!fn) throw new RpcError(-32601, `Unbekannte Methode: ${msg.method}`, undefined, modern ? 404 : 200);
+      if (!fn) throw new RpcError(-32601, `Unknown method: ${msg.method}`, undefined, modern ? 404 : 200);
       const {cache, ...result} = await fn(params, modern);
       // The new version requires resultType on every result and caching information on lists.
       const body = modern ? {resultType: 'complete', ...result, ...(cache === undefined ? {} : {ttlMs: cache, cacheScope: 'private'}), _meta: {[NS + 'serverInfo']: serverInfo}} : result;
@@ -620,7 +649,7 @@ export function createMcp({version, skill, host = {}}) {
     } catch (e) {
       if (e instanceof RpcError) return err(e);
       console.error(e);
-      return err(new RpcError(-32603, 'Interner Fehler.'));
+      return err(new RpcError(-32603, 'Internal error.'));
     }
   }
   return {handle, tools: list};

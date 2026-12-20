@@ -2,6 +2,7 @@
 // Rotation about the vertical axis: 0° = from the front, 90° = from the right. Tilt: 0° = side view, 90° = top view.
 import { $, $$, esc, clamp, f1 } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
+import { tr, trn } from '../core/i18n.js';
 import { TYPES } from '../core/catalog.js';
 import { M, S, R, D, nd, fwBy, connStatus, fwsOf, segName, bounds, stacked } from '../core/state.js';
 import { roundPath } from '../core/routing.js';
@@ -35,7 +36,7 @@ export function renderIso() {
   const box = (a, b, c, d, z0, z1, cls, attr) => { const X = fx ? c : a, Y = fy ? d : b;
     return `<g class="bx ${cls}" ${attr}><polygon class="f-s" style="--sh:${shy}%" points="${P(a, Y, z0)} ${P(c, Y, z0)} ${P(c, Y, z1)} ${P(a, Y, z1)}"/><polygon class="f-s" style="--sh:${shx}%" points="${P(X, b, z0)} ${P(X, d, z0)} ${P(X, d, z1)} ${P(X, b, z1)}"/><polygon class="f-t" points="${P(a, b, z1)} ${P(c, b, z1)} ${P(c, d, z1)} ${P(a, d, z1)}"/></g>`; };
   // Text on the ground rotates along in 90° steps so that it stays readable from every viewing direction
-  const ta = -Math.round(o.th / 90) * 90, tr = ta * Math.PI / 180, ux = Math.round(Math.cos(tr)), uy = Math.round(Math.sin(tr)), vx = -uy, vy = ux;
+  const ta = -Math.round(o.th / 90) * 90, trad = ta * Math.PI / 180, ux = Math.round(Math.cos(trad)), uy = Math.round(Math.sin(trad)), vx = -uy, vy = ux;
   const fade = f1(clamp((sp - .12) / .22, 0, 1));
   // Ground text picks a free corner within its area: first at the front, where no block stands in front of it, otherwise at the back
   const U = (x, y) => x * ux + y * uy, V = (x, y) => x * vx + y * vy;
@@ -61,7 +62,7 @@ export function renderIso() {
   for (let x = gx0; x <= gx1; x += 100) h += `<path d="M${x},${gy0}V${gy1}"/>`;
   for (let y = gy0; y <= gy1; y += 100) h += `<path d="M${gx0},${y}H${gx1}"/>`;
   const fy0 = B.y + B.h + 62;
-  h += `</g><g class="iso-front" transform="${mat(0)}" style="opacity:${fade}"><text x="${f1(CX)}" y="${fy0}">VORNE</text><path d="M${f1(CX - 22)},${fy0 + 12}l22,13 22,-13"/></g>`;
+  h += `</g><g class="iso-front" transform="${mat(0)}" style="opacity:${fade}"><text x="${f1(CX)}" y="${fy0}">${tr('iso.front')}</text><path d="M${f1(CX - 22)},${fy0 + 12}l22,13 22,-13"/></g>`;
   const zones = M.areas.filter(a => a.kind === 'zone').sort((a, b) => depth(a.x + a.w / 2, a.y + a.h / 2) - depth(b.x + b.w / 2, b.y + b.h / 2));
   for (const a of zones) h += box(a.x, a.y, a.x + a.w, a.y + a.h, 0, TH, 'zn', `style="--pc:var(--p-${a.prov})"`);
   h += `<g transform="${mat(TH + s * .5)}">${plates.map(a => `<rect class="iso-plate k-${a.kind}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="10"/>${ftxt(a, 'iso-pt', 12, 9, 13, 7.2, a.label, blocks)}`).join('')}</g>`;
@@ -114,16 +115,16 @@ export function renderIso() {
   }
   svg.innerHTML = h + items.map(i => i.g).join('') + lh;
   const c3 = $('#card3');
-  if (pn) c3.innerHTML = `<div class="eyebrow">${esc(TYPES[pn.type].label)} · ${esc(segName(pn.seg))}</div><b>${esc(pn.name)}</b><span class="hint">${esc(pn.tech)} · ${hl.size} Verbindungen</span><button class="btn" data-go="node:${pn.id}">${ico('canvas')} Im Canvas</button>`;
-  else if (pf) { const rs = D.rules.filter(r => r.fw === pf.id); c3.innerHTML = `<div class="eyebrow">${esc(pf.kind)}</div><b class="mono">${esc(pf.name)}</b><span class="hint">${esc(pf.vendor)} · ${rs.length} Regeln · ${hl.size} Verbindungen</span><button class="btn" data-go="fw:${pf.id}">${ico('table')} Regelwerk</button>`; }
-  else c3.innerHTML = `<button class="btn" data-cmd="export-png">${ico('download')} Bild als PNG</button>`;
+  if (pn) c3.innerHTML = `<div class="eyebrow">${esc(TYPES[pn.type].label)} · ${esc(segName(pn.seg))}</div><b>${esc(pn.name)}</b><span class="hint">${esc(pn.tech)} · ${trn('iso.connCount', hl.size)}</span><button class="btn" data-go="node:${pn.id}">${ico('canvas')} ${tr('iso.inCanvas')}</button>`;
+  else if (pf) { const rs = D.rules.filter(r => r.fw === pf.id); c3.innerHTML = `<div class="eyebrow">${esc(pf.kind)}</div><b class="mono">${esc(pf.name)}</b><span class="hint">${esc(pf.vendor)} · ${trn('iso.ruleCount', rs.length)} · ${trn('iso.connCount', hl.size)}</span><button class="btn" data-go="fw:${pf.id}">${ico('table')} ${tr('iso.ruleSet')}</button>`; }
+  else c3.innerHTML = `<button class="btn" data-cmd="export-png">${ico('download')} ${tr('iso.exportPng')}</button>`;
   isoSync();
 }
 function isoSync() {
   const o = S.iso, r = Math.round(o.th), deg = v => String(v).replace('-', '−') + '°';
   $('#iso-rot').value = r; $('#iso-tilt').value = Math.round(o.ph);
   $('#iso-rot-o').textContent = deg(Math.abs(r) === 180 ? 180 : r); $('#iso-tilt-o').textContent = deg(Math.round(o.ph));
-  $('#iso-zoom').textContent = Math.round(o.zoom * 100) + ' %';
+  $('#iso-zoom').textContent = tr('iso.zoomPct', {n: Math.round(o.zoom * 100)});
   $$('[data-v3]').forEach(b => { const v = ISO_VIEWS[b.dataset.v3]; b.setAttribute('aria-pressed', Math.abs(wrapDeg(o.th - v[0])) < .6 && Math.abs(o.ph - v[1]) < .6); });
 }
 const isoSchedule = () => { if (!isoRaf) isoRaf = requestAnimationFrame(() => { isoRaf = 0; renderIso(); }); };

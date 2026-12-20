@@ -12,8 +12,8 @@ contextBridge.exposeInMainWorld('desktop', {
   openPath: p => ipcRenderer.invoke('file:open-path', p),
   /** Export file with a dialog. data: text or Uint8Array. Returns true or false. */
   exportFile: a => ipcRenderer.invoke('file:export', {name: a.name, data: a.data, filters: a.filters}),
-  /** Window title and marker for unsaved changes. */
-  setState: s => ipcRenderer.send('app:state', {title: s.title, dirty: s.dirty}),
+  /** Window title, marker for unsaved changes and language of the UI ('de' or 'en'), which menu and dialogs follow. */
+  setState: s => ipcRenderer.send('app:state', {title: s.title, dirty: s.dirty, lang: s.lang}),
   /** Commands from the native menu: fn(command, argument). */
   onMenu: fn => { ipcRenderer.on('menu', (_e, cmd, arg) => fn(cmd, arg)); },
   /** MCP server: read and change its state. Returns {enabled, running, url, token, error}. */

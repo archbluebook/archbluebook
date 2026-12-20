@@ -1,9 +1,11 @@
 // All changes to the model go through this module: create, delete, set fields, undo, redo.
-// Every completed change ends with commit(). That stores a state for "Rückgängig" and emits 'change'.
+// Every completed change ends with commit(). That stores a state for undo and emits 'change'.
 import { M, setM, S, R, D, nd, fwBy, cn, areaBy, segBy, segAt, segName, recompute, emit, fwsOf, inRect } from './state.js';
 import { TYPES, PROV, ROLES, FW_LBL } from './catalog.js';
-import { nextId, slug, snap, today, setPath } from './util.js';
+import { nextId, slug, snap, todayStored, setPath } from './util.js';
 import { setContractField } from './interfaces.js';
+import { NO_EXPIRY } from './routing.js';
+import { tr, trn, lazyMap } from './i18n.js';
 
 /* ---------- Document state and history ---------- */
 // saved: the state that was last loaded or saved. It determines whether there are unsaved changes.
@@ -13,6 +15,8 @@ let held = false;   // a batch is running: commit() only recomputes, the undo st
 let toastFn = () => {};
 export const onToast = fn => { toastFn = fn; };
 const toast = msg => toastFn(msg);
+// A message made of several sentences. Parts that do not apply are left out.
+const say = (...parts) => toast(parts.filter(Boolean).join(' '));
 
 export const canUndo = () => hist.undo.length > 0;
 export const canRedo = () => hist.redo.length > 0;
@@ -127,7 +131,6 @@ function resegment() {
   for (const n of M.nodes) { const s = segAt(n.x, n.y); if (s !== n.seg) { n.seg = s; moved++; } }
   return moved;
 }
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------- Create ---------- */
 function uniqueName(base, list, key = 'name') {
@@ -144,7 +147,7 @@ export function addNode(it, x, y) {
     grp: {name: `G_${slug(seg ? segName(seg) : 'net').toUpperCase()}_${slug(name).toUpperCase()}`, m: []}, doc: {more: [], adr: [], links: []}});
   S.sel = {t: 'node', id};
   commit();
-  toast(seg ? `${name} in ${segName(seg)} angelegt. Am blauen Punkt ziehen, um zu verbinden.` : `${name} angelegt. Noch gibt es keine Zone: links eine Zone auf die Fläche ziehen.`);
+  toast(seg ? tr('core.node.added', {name, zone: segName(seg)}) : tr('core.node.addedNoZone', {name}));
   return id;
 }
 
@@ -159,7 +162,8 @@ export function duplicateNode(id) {
 }
 
 const AREA_SIZE = {zone: [480, 340], subzone: [280, 170], group: [340, 230], cluster: [320, 200], ns: [180, 110]};
-const AREA_NAME = {subzone: 'Teilnetz', group: 'Gruppe', cluster: 'Cluster', ns: 'ns: neu'};
+// Default names of new areas, in the language current when the area is created
+const AREA_NAME = lazyMap('core.name.area', ['subzone', 'group', 'cluster', 'ns']);
 /**
  * Creates an area: zone, subnet, group, cluster or namespace. x, y is the center.
  * role: optionally a role from ROLES, e.g. 'az-rg' for a resource group. It determines name, size and the badge in the header.
@@ -186,7 +190,7 @@ export function addArea(kind, prov, x, y, role, opt = {}) {
   const moved = resegment(), changed = keepClearances(before);
   S.sel = {t: 'area', id};
   commit();
-  toast(`${a.label} angelegt.${moved ? ` ${plural(moved, 'Baustein liegt', 'Bausteine liegen')} jetzt darin.` : ''}${changed ? ` ${plural(changed, 'Verbindung braucht', 'Verbindungen brauchen')} neue Freigaben.` : ''} An den Ecken ziehen, um die Größe zu ändern.`);
+  say(tr('core.area.added', {name: a.label}), moved && trn('core.area.inside', moved), changed && trn('core.area.needClearances', changed), tr('core.area.resize'));
   return id;
 }
 
@@ -200,7 +204,7 @@ const distTo = (a, x, y) => Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math
  */
 export function addFw(x, y, preset = {}, between = null) {
   const id = nextId('fw', M.fws), before = clearancesBefore();
-  const f = {id, name: uniqueName(preset.name || 'fw-neu-01', M.fws), vendor: preset.vendor || '', kind: preset.kind || 'Firewall', mgmt: '', a: '', b: '', x: snap(x), y: snap(y), lbl: [...FW_LBL.unten], shape: 'hub'};
+  const f = {id, name: uniqueName(preset.name || tr('core.name.fw'), M.fws), vendor: preset.vendor || '', kind: preset.kind || 'Firewall', mgmt: '', a: '', b: '', x: snap(x), y: snap(y), lbl: [...FW_LBL.unten], shape: 'hub'};
   let pair = null;
   if (between) { if (segBy(between[0]) && segBy(between[1]) && between[0] !== between[1]) pair = [between[0], between[1]]; }
   else {
@@ -214,7 +218,7 @@ export function addFw(x, y, preset = {}, between = null) {
     if (near.length === 2) pair = [near[0].seg, near[1].seg];
   }
   M.fws.push(f);
-  let msg = `${f.name} angelegt. Im Inspektor festlegen, zwischen welchen Zonen sie steht.`;
+  let msg = tr('core.fw.added', {name: f.name});
   const old = pair && M.transitions.find(t => (t.a === pair[0] && t.b === pair[1]) || (t.a === pair[1] && t.b === pair[0]));
   if (pair && (between || !old)) {
     const [p, q] = pair, box = s => M.areas.filter(o => o.seg === s).sort((m, n) => m.w * m.h - n.w * n.h)[0];
@@ -224,7 +228,7 @@ export function addFw(x, y, preset = {}, between = null) {
     const pa = box(p), qa = box(q), cx = o => o.x + o.w / 2, cy = o => o.y + o.h / 2;
     if (pa && qa) f.shape = Math.abs(cx(pa) - cx(qa)) >= Math.abs(cy(pa) - cy(qa)) ? 'x' : 'y';
     const changed = keepClearances(before);
-    msg = `${f.name} steht jetzt zwischen ${f.a} und ${f.b}.${changed ? ` ${plural(changed, 'Verbindung läuft', 'Verbindungen laufen')} hindurch und ${changed === 1 ? 'braucht eine Freigabe' : 'brauchen Freigaben'}.` : ''}`;
+    msg = tr('core.fw.between', {name: f.name, a: f.a, b: f.b}) + (changed ? ' ' + trn('core.fw.through', changed) : '');
   }
   S.sel = {t: 'fw', id};
   commit();
@@ -241,15 +245,15 @@ export function addConn(from, to) {
   S.sel = {t: 'conn', id: c.id};
   commit();
   const r = R.get(c.id), fws = r.fws.map(f => fwBy(f).name);
-  toast(r.nopath ? `${a.name} und ${b.name} liegen in verschiedenen Zonen, zwischen denen kein Übergang modelliert ist. Eine Firewall dazwischen setzen oder an einer Firewall einen Übergang anlegen.`
-    : fws.length ? `${a.name} → ${b.name} passiert ${plural(fws.length, 'Firewall', 'Firewalls')}: ${fws.join(', ')}. Freigaben als Entwurf angelegt.`
-    : `${a.name} → ${b.name} bleibt in ${segName(a.seg)}. Keine Firewall-Freigabe nötig.`);
+  toast(r.nopath ? tr('core.conn.noCrossing', {a: a.name, b: b.name})
+    : fws.length ? trn('core.conn.passes', fws.length, {a: a.name, b: b.name, fws: fws.join(', ')})
+    : tr('core.conn.within', {a: a.name, b: b.name, zone: segName(a.seg)}));
   return c.id;
 }
 
 export function swapConn(id) {
   const c = cn(id); if (!c) return;
-  if (M.conns.some(o => o.from === c.to && o.to === c.from)) { toast('In Gegenrichtung gibt es schon eine Verbindung.'); return; }
+  if (M.conns.some(o => o.from === c.to && o.to === c.from)) { toast(tr('core.conn.reverseExists')); return; }
   [c.from, c.to] = [c.to, c.from];
   commit();
 }
@@ -257,23 +261,23 @@ export function swapConn(id) {
 /** Crossing between two segments via one or two firewalls */
 export function addTransition(a, b, fws) {
   fws = fws.filter(f => fwBy(f));
-  if (!segBy(a) || !segBy(b) || a === b || !fws.length) { toast('Ein Übergang braucht zwei verschiedene Zonen und mindestens eine Firewall.'); return; }
+  if (!segBy(a) || !segBy(b) || a === b || !fws.length) { toast(tr('core.transition.needs')); return; }
   const before = clearancesBefore();
   M.transitions.push({id: nextId('t', M.transitions), a, b, hops: fws, sa: null, sb: null});
   const changed = keepClearances(before);
   commit();
-  toast(`Übergang ${segName(a)} ↔ ${segName(b)} angelegt.${changed ? ` ${plural(changed, 'Verbindung nimmt', 'Verbindungen nehmen')} jetzt einen anderen Weg.` : ''}`);
+  say(tr('core.transition.added', {a: segName(a), b: segName(b)}), changed && trn('core.rerouted', changed));
 }
 export function removeTransition(id) {
   const before = clearancesBefore();
   M.transitions = M.transitions.filter(t => t.id !== id);
   const changed = keepClearances(before);
   commit();
-  if (changed) toast(`${plural(changed, 'Verbindung nimmt', 'Verbindungen nehmen')} jetzt einen anderen Weg.`);
+  if (changed) toast(trn('core.rerouted', changed));
 }
 export function addJunction(name) {
   const id = nextId('j', M.junctions);
-  M.junctions.push({id, name: name || 'Verteilerknoten'});
+  M.junctions.push({id, name: name || tr('core.name.junction')});
   commit(true);
   return id;
 }
@@ -295,7 +299,7 @@ export function removeSel() {
     M.fws = M.fws.filter(f => f.id !== s.id);
     for (const c of M.conns) if (c.per) { delete c.per[s.id]; if (!Object.keys(c.per).length) delete c.per; }
     const changed = keepClearances(before);
-    if (changed) toast(`Firewall gelöscht. ${plural(changed, 'Verbindung nimmt', 'Verbindungen nehmen')} jetzt einen anderen Weg.`);
+    if (changed) say(tr('core.fw.deleted'), trn('core.rerouted', changed));
   } else if (s.t === 'area') {
     const a = areaBy(s.id), before = clearancesBefore();
     M.areas = M.areas.filter(o => o.id !== s.id);
@@ -305,7 +309,7 @@ export function removeSel() {
     }
     resegment();
     const changed = keepClearances(before);
-    toast(`${a.label} gelöscht, der Inhalt bleibt stehen.${changed ? ` ${plural(changed, 'Verbindung nimmt', 'Verbindungen nehmen')} jetzt einen anderen Weg.` : ''}`);
+    say(tr('core.area.deleted', {name: a.label}), changed && trn('core.rerouted', changed));
   }
   S.sel = null;
   fixSelection();
@@ -370,7 +374,7 @@ export function dragEnd(before, what) {
   commit();
   if (!moved && !changed) return;
   const text = typeof what === 'function' ? what() : what;
-  toast(`${text || ''} ${changed ? `${plural(changed, 'Verbindung führt', 'Verbindungen führen')} über andere Firewalls und ${changed === 1 ? 'braucht eine neue Freigabe' : 'brauchen neue Freigaben'}.` : 'Wege neu berechnet.'}`.trim());
+  toast(`${text || ''} ${changed ? trn('core.drag.otherFws', changed) : tr('core.drag.recomputed')}`.trim());
 }
 
 /* ---------- Set fields ---------- */
@@ -417,7 +421,7 @@ export function setField(kind, id, path, value) {
 
 function ensureTicket(id, c) {
   id = String(id).trim();
-  if (id && !M.tickets[id]) M.tickets[id] = {title: c ? `Freigabe ${nd(c.from).name} → ${nd(c.to).name}` : 'Freigabe', by: c ? nd(c.from).owner : '', date: today()};
+  if (id && !M.tickets[id]) M.tickets[id] = {title: c ? tr('core.ticket.titleConn', {a: nd(c.from).name, b: nd(c.to).name}) : tr('core.ticket.title'), by: c ? nd(c.from).owner : '', date: todayStored()};
   return id || null;
 }
 
@@ -432,7 +436,7 @@ export function removeContract(connId) {
   const c = cn(connId); if (!c || !c.ifc) return;
   delete c.ifc;
   commit();
-  toast('Vertrag entfernt. Die Schnittstelle selbst bleibt bestehen.');
+  toast(tr('core.contract.removed'));
 }
 
 /* ---------- Tickets ---------- */
@@ -445,7 +449,7 @@ function nextTicketId() {
 /** Change the project details in one step. values: {name, env, modelVersion, ticketSystem, ticketUrl, ticketPrefix} */
 export function setMeta(values) {
   for (const [k, v] of Object.entries(values)) if (k in M.meta) M.meta[k] = String(v).trim();
-  if (!M.meta.name) M.meta.name = 'Projekt';
+  if (!M.meta.name) M.meta.name = tr('core.name.projectEmpty');
   commit();
 }
 
@@ -454,23 +458,23 @@ export function makeTicket(connId) {
   const c = cn(connId); if (!c) return;
   const a = nd(c.from), b = nd(c.to), id = nextTicketId(), open = D.rules.filter(r => r.conn === c.id && (r.status === 'missing' || r.status === 'undoc'));
   if (!open.length) return;
-  M.tickets[id] = {title: `Freigabe ${a.name} → ${b.name} (${c.transport || 'tcp'}/${c.port})`, by: a.owner, date: today()};
+  M.tickets[id] = {title: tr('core.ticket.titleSvc', {a: a.name, b: b.name, svc: `${c.transport || 'tcp'}/${c.port}`}), by: a.owner, date: todayStored()};
   if (c.per) for (const r of open) c.per[r.fw] = {status: 'pending', ticket: id};
   else { c.ticket = id; c.status = 'pending'; }
   commit();
-  toast(`${id} angelegt und mit ${plural(open.length, 'Regel', 'Regeln')} verknüpft. Der Antrag selbst wird im Ticketsystem gestellt${M.meta.ticketSystem ? ` (${M.meta.ticketSystem})` : ''}.`);
+  toast(trn('core.ticket.created', open.length, {id, sys: M.meta.ticketSystem ? ` (${M.meta.ticketSystem})` : ''}));
   return id;
 }
 export function addTicket() {
   const id = nextTicketId();
-  M.tickets[id] = {title: 'Neues Ticket', by: '', date: today()};
+  M.tickets[id] = {title: tr('core.name.ticket'), by: '', date: todayStored()};
   S.ticketSel = id;
   commit();
   return id;
 }
 function renameTicket(id, to) {
   if (!to || to === id) { emit('change'); return; }
-  if (M.tickets[to]) { toast(`Das Ticket ${to} gibt es schon.`); emit('change'); return; }
+  if (M.tickets[to]) { toast(tr('core.ticket.exists', {id: to})); emit('change'); return; }
   M.tickets = Object.fromEntries(Object.entries(M.tickets).map(([k, v]) => [k === id ? to : k, v]));
   const fix = o => { if (o.ticket === id) o.ticket = to; };
   for (const c of M.conns) { fix(c); if (c.per) Object.values(c.per).forEach(fix); }
@@ -485,14 +489,14 @@ export function removeTicket(id) {
   M.extraRules.forEach(o => { if (o.ticket === id) { o.ticket = null; o.status = 'undoc'; } });
   S.ticketSel = null;
   commit();
-  toast(`${id} gelöscht. Verknüpfte Regeln stehen wieder auf „Ticket fehlt“.`);
+  toast(tr('core.ticket.deleted', {id}));
 }
 
 /* ---------- Extra rules and scenarios ---------- */
 export function addExtraRule(fw) {
   if (!fwBy(fw)) return;
   const id = nextId('x', M.extraRules);
-  M.extraRules.push({id, fw, name: 'neue_regel', src: {name: 'QUELLE', m: []}, dst: {name: 'ZIEL', m: []}, svc: 'tcp/443', proto: 'HTTPS', action: 'allow', ticket: null, status: 'undoc', valid: 'unbefristet', conn: null, note: ''});
+  M.extraRules.push({id, fw, name: tr('core.name.rule'), src: {name: tr('core.name.src'), m: []}, dst: {name: tr('core.name.dst'), m: []}, svc: 'tcp/443', proto: 'HTTPS', action: 'allow', ticket: null, status: 'undoc', valid: NO_EXPIRY, conn: null, note: ''});
   recompute();
   const r = D.rules.find(x => x.extra === id);
   S.fwTab = 'rules'; S.fwFilter = 'all'; S.fwQuery = ''; S.ruleSel = r ? r.id : null;
@@ -505,7 +509,7 @@ export function removeExtraRule(id) {
 }
 export function addScenario(label, conns = []) {
   const id = nextId('sc', M.scenarios);
-  M.scenarios.push({id, label: label || 'Neues Szenario', conns: [...conns]});
+  M.scenarios.push({id, label: label || tr('core.name.scenario'), conns: [...conns]});
   commit();
   return id;
 }

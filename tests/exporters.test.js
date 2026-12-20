@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { archimateXml, docsMarkdown, interfacesMarkdown, rulesCsv } from '../src/core/exporters.js';
 import { interfacesOf } from '../src/core/interfaces.js';
+import { setLang } from '../src/core/i18n.js';
 import { buildRules, computeRoutes } from '../src/core/routing.js';
 import { sample } from './helpers.js';
 
@@ -42,6 +43,57 @@ describe('exports', () => {
     const m = sample();
     m.nodes[0].name = 'A & B <C>';
     expect(archimateXml(m)).toContain('A &amp; B &lt;C&gt;');
+  });
+
+  it('ArchiMate: names carry the language of the export', () => {
+    expect(archimateXml(M)).toContain('<name xml:lang="de">Kundenportal, Produktion</name>');
+    setLang('en');
+    const xml = archimateXml(M);
+    expect(xml).toContain('<name xml:lang="en">Kundenportal, Produktion</name>');
+    expect(xml).not.toContain('xml:lang="de"');
+  });
+});
+
+describe('exports in English', () => {
+  it('CSV: column headers, yes and no, validity', () => {
+    setLang('en');
+    const lines = rulesCsv(M, rules).slice(1).trimEnd().split('\r\n');
+    expect(lines[0]).toBe('Firewall;No;Rule;Source;Source addresses;Destination;Destination addresses;Service;Protocol;Action;Ticket;Status;Valid;Purpose;In model');
+    expect(lines[1].split(';').slice(-5)).toEqual(['CHG0041872', 'Implemented', 'no expiry', 'Kundenzugriff auf Portal und App-API', 'yes']);
+    expect(lines.some(l => l.endsWith(';no'))).toBe(true);
+    expect(lines.join('\n')).not.toMatch(/unbefristet|;ja$|;nein$/m);
+  });
+
+  it('Markdown: headings, table headers, criticality and validity', () => {
+    setLang('en');
+    const md = docsMarkdown(M, R, rules);
+    expect(md).toContain(`\nArchitecture documentation, model v1.4. ${M.nodes.length} components, ${M.conns.length} connections, ${M.fws.length} firewalls, ${rules.length} firewall rules.\n`);
+    for (const h of ['Network zones', 'Components', 'Interfaces', 'Firewall rules', 'Tickets']) expect(md).toContain(`\n## ${h}\n`);
+    expect(md).toContain('| Direction | Peer | Protocol | Firewalls | Clearance | Purpose |\n|---|---|---|---|---|---|\n');
+    expect(md).toContain('- Owner: Fachbereich Vertrieb\n- Criticality: high (');
+    expect(md).toContain('| CHG0041872 | Implemented | no expiry |');
+    expect(md).not.toMatch(/Kritikalität|Verantwortlich|unbefristet|\| (eingehend|ausgehend) \|/);
+  });
+
+  it('Markdown: singular for a single component', () => {
+    setLang('en');
+    const m = sample();
+    m.nodes = m.nodes.slice(0, 1); m.conns = [];
+    const r = computeRoutes(m);
+    expect(docsMarkdown(m, r, buildRules(m, r))).toContain(' 1 component, 0 connections, ');
+  });
+
+  it('interfaces as Markdown: title, index and contract', () => {
+    setLang('en');
+    const md = interfacesMarkdown(M);
+    expect(md.startsWith('# Interfaces Kundenportal, Produktion\n')).toBe(true);
+    expect(md).toContain('| Neighboring system | Interface | Direction | Technology | Availability | Contract |');
+    expect(md.match(/^\| .* \| (inbound|outbound) \|/gm)).toHaveLength(interfacesOf(M).length);
+    expect(md).toContain('- Direction: outbound, erp-adapter calls SAP S/4HANA\n- Technology: HTTPS (OData), port 44300\n- Contract: Agreed, valid since 01.09.2025\n');
+    expect(md).toContain('Contract: Contract missing');
+    const empty = sample();
+    for (const n of empty.nodes) n.ext = false;
+    expect(interfacesMarkdown(empty)).toBe('# Interfaces Kundenportal, Produktion\n\nNo interfaces to neighboring systems documented.\n');
   });
 });
 

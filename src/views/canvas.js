@@ -6,6 +6,7 @@ import { SETS, setGroups, stencil, stencilLabel, stencilLook, searchStencils } f
 import { M, S, R, D, nd, fwBy, cn, areaBy, isSel, select, recompute, connStatus, bounds, fwsOf, segName, stacked } from '../core/state.js';
 import { pointAt, quietSpot, worst } from '../core/routing.js';
 import * as act from '../core/actions.js';
+import { tr } from '../core/i18n.js';
 import { renderInsp } from './inspector.js';
 
 const OPEN = ['pending', 'missing', 'undoc', 'nopath'];
@@ -64,9 +65,9 @@ function fwSVG(f, rel) {
 }
 // Legend as a single row below the drawing so that it is also part of the export.
 // It explains the lines and the firewall symbol: as long as there are neither connections nor firewalls it is omitted,
-// and it only lists what occurs in the drawing.
-const LEGEND = [['st-ok', 'Freigabe umgesetzt', ['ok']], ['st-pending', 'beantragt', ['pending']], ['st-missing', 'Ticket fehlt', ['missing', 'undoc']], ['st-expired', 'abgelaufen', ['expired']],
-  ['st-nopath', 'kein Übergang', ['nopath']], ['st-intra', 'zonenintern', ['intra']]];
+// and it only lists what occurs in the drawing. Each row: class of the line, key of its text (canvas.legend.*), the statuses it stands for.
+const LEGEND = [['st-ok', 'ok', ['ok']], ['st-pending', 'pending', ['pending']], ['st-missing', 'missing', ['missing', 'undoc']], ['st-expired', 'expired', ['expired']],
+  ['st-nopath', 'nopath', ['nopath']], ['st-intra', 'intra', ['intra']]];
 const LEGEND_GAP = 64;   // distance to the drawing
 function legendRows() {
   const seen = new Set(M.conns.map(connStatus));
@@ -79,9 +80,9 @@ function legendSVG() {
   if (!rows.length && !M.fws.length) return '';
   const b = bounds();
   let x = 78, h = '';
-  for (const [cls, label] of rows) { h += `<g class="${cls}"><path class="ed-line" d="M${x},0H${x + 30}"/></g><text class="lg-l" x="${x + 38}" y="4">${label}</text>`; x += 52 + label.length * 5.9; }
-  if (M.fws.length) h += `<rect class="fw-box" x="${x}" y="-8" width="16" height="16" rx="4"/><text class="lg-l" x="${x + 24}" y="4">Firewall, Security Group</text>`;
-  return `<g class="legend" transform="translate(${b.x + 4},${b.y + b.h + LEGEND_GAP})"><text class="lg-t" y="4">LEGENDE</text>${h}</g>`;
+  for (const [cls, key] of rows) { const label = tr('canvas.legend.' + key); h += `<g class="${cls}"><path class="ed-line" d="M${x},0H${x + 30}"/></g><text class="lg-l" x="${x + 38}" y="4">${label}</text>`; x += 52 + label.length * 5.9; }
+  if (M.fws.length) h += `<rect class="fw-box" x="${x}" y="-8" width="16" height="16" rx="4"/><text class="lg-l" x="${x + 24}" y="4">${tr('canvas.legend.fw')}</text>`;
+  return `<g class="legend" transform="translate(${b.x + 4},${b.y + b.h + LEGEND_GAP})"><text class="lg-t" y="4">${tr('canvas.legend.title')}</text>${h}</g>`;
 }
 function handles(a) {
   const s = clamp(9 / S.cam.k, 5, 30), mx = a.x + a.w / 2, my = a.y + a.h / 2, x1 = a.x + a.w, y1 = a.y + a.h;
@@ -132,7 +133,7 @@ function applyCam() {
   const {x, y, k} = S.cam;
   world.setAttribute('transform', `translate(${f1(x)},${f1(y)}) scale(${k.toFixed(4)})`);
   $('#dots').setAttribute('patternTransform', `translate(${f1(x)},${f1(y)}) scale(${k.toFixed(4)})`);
-  const z = $('#zoomv'); if (z) z.textContent = Math.round(k * 100) + ' %';
+  const z = $('#zoomv'); if (z) z.textContent = tr('canvas.zoomValue', {n: Math.round(k * 100)});
   renderMini();
 }
 export function fit() {
@@ -155,29 +156,29 @@ function zoomAt(cx, cy, f) {
 /* ---------- Bars and palette ---------- */
 export function renderScen() {
   const b = (k, l) => `<button class="sc" data-scen="${k}" aria-pressed="${S.scen === k && !S.sel}">${esc(l)}</button>`;
-  $('#scen').innerHTML = '<span class="eyebrow">Szenario</span>' + b('all', 'Alle') + M.scenarios.map(s => b(s.id, s.label)).join('') + b('open', 'Offene Freigaben');
+  $('#scen').innerHTML = `<span class="eyebrow">${tr('canvas.scen.title')}</span>` + b('all', tr('canvas.scen.all')) + M.scenarios.map(s => b(s.id, s.label)).join('') + b('open', tr('canvas.scen.open'));
 }
 export function renderTools() {
-  const tl = (k, icon, label, key) => `<button class="tl" data-tool="${k}" aria-pressed="${S.tool === k}" title="${label} (${key})" aria-label="${label}">${ico(icon)}</button>`;
-  $('#tools').innerHTML = tl('select', 'cursor', 'Auswahl', 'V') + tl('hand', 'hand', 'Verschieben', 'H') + tl('connect', 'link', 'Verbinden', 'C')
-    + '<span class="sep"></span><button class="tl" data-zoom="-" title="Verkleinern" aria-label="Verkleinern">−</button><span class="zoomv" id="zoomv"></span><button class="tl" data-zoom="+" title="Vergrößern" aria-label="Vergrößern">+</button>'
-    + `<button class="tl" data-zoom="fit" title="Alles einpassen" aria-label="Alles einpassen">${ico('fit')}</button><span class="sep"></span><button class="tl" data-cmd="help" title="Bedienung" aria-label="Bedienung">?</button>`;
+  const tl = (k, icon, key, label = tr('canvas.tool.' + k)) => `<button class="tl" data-tool="${k}" aria-pressed="${S.tool === k}" title="${label} (${key})" aria-label="${label}">${ico(icon)}</button>`;
+  $('#tools').innerHTML = tl('select', 'cursor', 'V') + tl('hand', 'hand', 'H') + tl('connect', 'link', 'C')
+    + `<span class="sep"></span><button class="tl" data-zoom="-" title="${tr('canvas.zoomOut')}" aria-label="${tr('canvas.zoomOut')}">−</button><span class="zoomv" id="zoomv"></span><button class="tl" data-zoom="+" title="${tr('canvas.zoomIn')}" aria-label="${tr('canvas.zoomIn')}">+</button>`
+    + `<button class="tl" data-zoom="fit" title="${tr('canvas.zoomFit')}" aria-label="${tr('canvas.zoomFit')}">${ico('fit')}</button><span class="sep"></span><button class="tl" data-cmd="help" title="${tr('canvas.help')}" aria-label="${tr('canvas.help')}">?</button>`;
   cv.classList.toggle('tool-hand', S.tool === 'hand'); cv.classList.toggle('tool-connect', S.tool === 'connect');
   applyCam();
 }
 // One sentence on how to use it, as a tooltip instead of a permanent hint
-const stencilTip = it => (Array.isArray(it) ? `${it[2] || TYPES[it[0]].label}. Auf die Zeichenfläche ziehen oder anklicken.`
-  : it.k === 'fw' ? 'Zwischen zwei Zonen oder auf den Rand eines Teilnetzes ziehen: Der Übergang entsteht mit.'
-  : it.k === 'zone' || it.k === 'subzone' ? 'Auf die Zeichenfläche ziehen. Ein eigenes Netzsegment: Verbindungen hinein und hinaus brauchen einen Übergang.'
-  : 'Auf die Zeichenfläche ziehen. Ordnet nur, ohne eigenes Netzsegment.');
+const stencilTip = it => (Array.isArray(it) ? tr('canvas.tip.node', {name: it[2] || TYPES[it[0]].label})
+  : it.k === 'fw' ? tr('canvas.tip.fw')
+  : it.k === 'zone' || it.k === 'subzone' ? tr('canvas.tip.net')
+  : tr('canvas.tip.group'));
 export function renderPalette() {
   $('#sets').innerHTML = Object.entries(SETS).map(([k, v]) => `<option value="${k}"${S.set === k ? ' selected' : ''}>${v.label}</option>`).join('');
   const q = S.stq.trim(), groups = q ? searchStencils(q) : setGroups(S.set);
   $('#stencils').innerHTML = groups.map(([label, items]) => `<div class="st-g">${esc(label)}</div>` + items.map(([ref, it]) => { const [icon, color] = stencilLook(it);
     return `<button class="st" data-st="${ref}" title="${esc(stencilTip(it))}" style="--cc:var(--${color})"><i>${ico(icon)}</i><span>${esc(stencilLabel(it))}</span></button>`; }).join('')).join('')
-    || '<span class="hint">Nichts gefunden.</span>';
-  const L = [['zones', 'Zonen und Netze'], ['plat', 'Gruppen und Cluster'], ['fws', 'Firewalls'], ['nodes', 'Komponenten'], ['conns', 'Verbindungen'], ['labels', 'Protokoll und Port']];
-  $('#layers').innerHTML = L.map(([k, l]) => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${l}</span></button>`).join('');
+    || `<span class="hint">${tr('canvas.noStencil')}</span>`;
+  const L = ['zones', 'plat', 'fws', 'nodes', 'conns', 'labels'];
+  $('#layers').innerHTML = L.map(k => `<button class="layer" data-layer="${k}" aria-pressed="${S.layers[k]}">${ico(S.layers[k] ? 'eye' : 'eyeoff')}<span class="lname">${tr('canvas.layer.' + k)}</span></button>`).join('');
 }
 function addStencil(it, x, y) {
   if (Array.isArray(it)) act.addNode(it, x, y);
@@ -189,7 +190,7 @@ function addStencil(it, x, y) {
 export function renderCanvasView() {
   if (!S.fitted) fit();
   renderCanvas(); renderInsp(); renderScen(); renderPalette();
-  cv.setAttribute('aria-label', `Architekturdiagramm ${M.meta.name} mit Netzwerkzonen, Komponenten, Firewalls und Verbindungen`);
+  cv.setAttribute('aria-label', tr('canvas.aria', {name: M.meta.name}));
 }
 
 /* ---------- Interaction ---------- */
@@ -260,10 +261,10 @@ export function initCanvas() {
     if (!drag) return;
     const d = drag; drag = null;
     if (d.t === 'pan' && !d.moved) select(d.area ? 'area' : null, d.area);
-    else if (d.t === 'node' && d.moved) { const o = nd(d.id); act.dragEnd(d.before, () => (o.seg !== d.seg ? `${o.name} liegt jetzt in ${segName(o.seg)}.` : '')); }
+    else if (d.t === 'node' && d.moved) { const o = nd(d.id); act.dragEnd(d.before, () => (o.seg !== d.seg ? tr('canvas.toast.nodeMoved', {name: o.name, seg: segName(o.seg)}) : '')); }
     else if (d.t === 'fw' && d.moved) act.dragEnd(d.before, '');
-    else if (d.t === 'area') { if (d.moved) act.dragEnd(d.before, () => `${areaBy(d.id).label} verschoben.`); else if (!isSel('area', d.id)) select('area', d.id); }
-    else if (d.t === 'resize' && d.moved) act.dragEnd(d.before, () => `Größe von ${areaBy(d.id).label} geändert.`);
+    else if (d.t === 'area') { if (d.moved) act.dragEnd(d.before, () => tr('canvas.toast.areaMoved', {name: areaBy(d.id).label})); else if (!isSel('area', d.id)) select('area', d.id); }
+    else if (d.t === 'resize' && d.moved) act.dragEnd(d.before, () => tr('canvas.toast.areaResized', {name: areaBy(d.id).label}));
     else if (d.t === 'conn') { if (d.over) act.addConn(d.from, d.over); else renderCanvas(); }
   };
   cv.addEventListener('pointerup', endDrag);

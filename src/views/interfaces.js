@@ -2,13 +2,14 @@
 // The diagram is computed from the model: neighboring systems are components with ext, interfaces are the connections to them.
 import { $, esc, cut } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
+import { tr, trn } from '../core/i18n.js';
 import { TYPES, pill } from '../core/catalog.js';
 import { M, S, nd, connStatus } from '../core/state.js';
 import { CX, IFC_SECTIONS, IFC_ST, IFC_STATE, contextLayout, contractState, filledIn, ifcTeam, ifcTitle, interfacesOf } from '../core/interfaces.js';
 import { fld, fld2, fold, sect, linksText } from './ui.js';
 
 const statePill = st => `<span class="pill ${IFC_ST[st].c}">${IFC_ST[st].l}</span>`;
-const dirText = f => (f.dir === 'in' ? 'eingehend' : 'ausgehend');
+const dirText = f => tr(f.dir === 'in' ? 'ifcview.dir.in' : 'ifcview.dir.out');
 const isUrl = s => /^https?:\/\//i.test(s);
 const isSel = (t, id) => !!S.ifc.sel && S.ifc.sel.t === t && S.ifc.sel.id === id;
 
@@ -37,12 +38,12 @@ function contextSvg(L) {
   let lx = 0, legend = '';
   for (const k of ['agreed', 'draft', 'none', 'ended']) {
     if (!L.rows.some(r => contractState(r.conn) === k)) continue;
-    const label = k === 'agreed' ? 'Vertrag vereinbart' : IFC_ST[k].l;
+    const label = k === 'agreed' ? tr('ifcview.legendAgreed') : IFC_ST[k].l;
     legend += `<g class="cx-if st-${k}"><path class="cx-line" d="M${lx},0H${lx + 30}"/></g><text class="lg-l" x="${lx + 38}" y="4">${label}</text>`;
     lx += 62 + label.length * 5.9;
   }
-  const meta = [M.meta.env, `${L.inner} ${L.inner === 1 ? 'Komponente' : 'Komponenten'}`].filter(Boolean).join(' · ');
-  return `<svg class="cx${sel ? ' has-sel' : ''}" id="cx" viewBox="0 0 ${L.w} ${L.h}" style="max-width:${L.w}px;min-width:${Math.round(L.w * .86)}px" role="img" aria-label="Kontextdiagramm ${esc(M.meta.name)}: das System und seine Schnittstellen zu Nachbarsystemen"><defs>${['agreed', 'draft', 'none', 'ended', 'acc'].map(mk).join('')}</defs>
+  const meta = [M.meta.env, trn('ifcview.componentCount', L.inner)].filter(Boolean).join(' · ');
+  return `<svg class="cx${sel ? ' has-sel' : ''}" id="cx" viewBox="0 0 ${L.w} ${L.h}" style="max-width:${L.w}px;min-width:${Math.round(L.w * .86)}px" role="img" aria-label="${tr('ifcview.ctxAria', {name: esc(M.meta.name)})}"><defs>${['agreed', 'draft', 'none', 'ended', 'acc'].map(mk).join('')}</defs>
     <g data-ifsel=""><rect class="cx-sysbox" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="12"/><text class="cx-sysname" x="${cx}" y="${s.y + 30}">${esc(cut(M.meta.name, 26))}</text><text class="cx-sysmeta" x="${cx}" y="${s.y + 47}">${esc(meta)}</text></g>
     ${edges}${ports}${boxes}<g class="cx-legend" transform="translate(${CX.pad + 2},${s.y + s.h + 26})">${legend}</g></svg>`;
 }
@@ -51,7 +52,7 @@ function contextSvg(L) {
 // What follows from the model and appears at the top of every contract
 function facts(f) {
   const st = connStatus(f.conn);
-  return `<dl class="kv ifkv"><dt>Nachbarsystem</dt><dd>${esc(f.other.name)}</dd><dt>Eigener Baustein</dt><dd>${esc(f.ours.name)}</dd><dt>Technologie</dt><dd class="mono">${esc(f.conn.proto)} · ${esc(f.conn.port)}</dd>${st === 'intra' ? '' : `<dt>Freigabe</dt><dd>${pill(st)}</dd>`}</dl>`;
+  return `<dl class="kv ifkv"><dt>${tr('ifcview.neighbor')}</dt><dd>${esc(f.other.name)}</dd><dt>${tr('ifcview.ours')}</dt><dd>${esc(f.ours.name)}</dd><dt>${tr('ifcview.tech')}</dt><dd class="mono">${esc(f.conn.proto)} · ${esc(f.conn.port)}</dd>${st === 'intra' ? '' : `<dt>${tr('ifcview.clearance')}</dt><dd>${pill(st)}</dd>`}</dl>`;
 }
 // The contract for reading: only filled-in details, by section
 function contractBody(f) {
@@ -81,27 +82,27 @@ function contractForm(f) {
     if (kind === 'pairs') return fld(label, 'conn', c.id, p, linksText(k[key]), {rows: Math.max(2, (k[key] || []).length * 2), as: 'links', ph, mono: key === 'users'});
     return fld(label, 'conn', c.id, p, k[key] || '', {ph: key === 'team' && f.other.owner ? f.other.owner : ph, ...(kind === 'rows' ? {rows: 2} : {})});
   };
-  return `${fld('Zweck', 'conn', c.id, 'purpose', c.purpose, {ph: 'Wozu dient die Schnittstelle?'})}
-    ${fld2(fld('Vertrag', 'conn', c.id, 'ifc.state', k.state || 'draft', {options: Object.entries(IFC_STATE)}), fld('Gültig seit', 'conn', c.id, 'ifc.since', k.since || '', {ph: 'TT.MM.JJJJ'}))}
+  return `${fld(tr('ifcview.purpose'), 'conn', c.id, 'purpose', c.purpose, {ph: tr('ifcview.purposePh')})}
+    ${fld2(fld(tr('ifcview.contract'), 'conn', c.id, 'ifc.state', k.state || 'draft', {options: Object.entries(IFC_STATE)}), fld(tr('ifcview.since'), 'conn', c.id, 'ifc.since', k.since || '', {ph: tr('ifcview.datePh')}))}
     ${IFC_SECTIONS.map(s => fold(`ifc.${s.key}`, s.title, s.fields.map(field).join(''), filledIn(c, s) || null)).join('')}`;
 }
 
 function ifcPanel(f) {
   const c = f.conn, st = contractState(c), ed = S.ifc.edit;
-  const head = `<div><div class="eyebrow">Schnittstelle · ${dirText(f)}</div><h2>${esc(ifcTitle(f))}</h2><div class="pillrow">${statePill(st)}${c.ifc && c.ifc.since ? `<span class="since">seit ${esc(c.ifc.since)}</span>` : ''}</div></div>`;
-  const canvas = `<button class="btn" data-go="conn:${c.id}">${ico('canvas')} Im Canvas</button>`;
+  const head = `<div><div class="eyebrow">${tr('ifcview.eyebrow', {dir: dirText(f)})}</div><h2>${esc(ifcTitle(f))}</h2><div class="pillrow">${statePill(st)}${c.ifc && c.ifc.since ? `<span class="since">${tr('ifcview.sinceDate', {date: esc(c.ifc.since)})}</span>` : ''}</div></div>`;
+  const canvas = `<button class="btn" data-go="conn:${c.id}">${ico('canvas')} ${tr('ifcview.inCanvas')}</button>`;
   if (ed) return `${head}${facts(f)}${contractForm(f)}
-    <div class="btns"><button class="btn pri" data-act="ifc-edit">${ico('check')} Fertig</button>${c.ifc ? `<button class="btn danger" data-act="ifc-del:${c.id}">${ico('trash')} Vertrag entfernen</button>` : ''}</div>`;
+    <div class="btns"><button class="btn pri" data-act="ifc-edit">${ico('check')} ${tr('ifcview.done')}</button>${c.ifc ? `<button class="btn danger" data-act="ifc-del:${c.id}">${ico('trash')} ${tr('ifcview.contractRemove')}</button>` : ''}</div>`;
   return `${head}${facts(f)}${contractBody(f)}
-    <div class="btns">${c.ifc ? `<button class="btn" data-act="ifc-edit">${ico('edit')} Bearbeiten</button>` : `<button class="btn pri" data-act="ifc-add:${c.id}">${ico('plus')} Vertrag anlegen</button>`}${canvas}</div>`;
+    <div class="btns">${c.ifc ? `<button class="btn" data-act="ifc-edit">${ico('edit')} ${tr('ifcview.edit')}</button>` : `<button class="btn pri" data-act="ifc-add:${c.id}">${ico('plus')} ${tr('ifcview.contractCreate')}</button>`}${canvas}</div>`;
 }
 
 function neighbourPanel(n, ifs) {
   const t = TYPES[n.type] || TYPES.service;
-  return `<div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">Nachbarsystem · ${esc(t.label)}</div><h2>${esc(n.name)}</h2></div></div>
-    ${fld('Verantwortlich', 'node', n.id, 'owner', n.owner, {ph: 'Team oder Person'})}
-    ${sect('Schnittstellen', `<div class="rows">${ifs.map(f => `<button class="row" data-ifsel="conn:${f.conn.id}"><span class="dot" style="background:var(--${IFC_ST[contractState(f.conn)].c})"></span><span class="rt"><b>${esc(ifcTitle(f))}</b><small>${esc(f.conn.proto)} · ${dirText(f)}</small></span></button>`).join('')}</div>`, ifs.length)}
-    <div class="btns"><button class="btn" data-go="node:${n.id}">${ico('canvas')} Im Canvas</button><button class="btn" data-go="doc:${n.id}">${ico('doc')} Dokumentation</button></div>`;
+  return `<div class="ihead" style="--cc:var(--c-${t.cat})"><span class="tile">${ico(t.icon)}</span><div><div class="eyebrow">${tr('ifcview.neighborEyebrow', {type: esc(t.label)})}</div><h2>${esc(n.name)}</h2></div></div>
+    ${fld(tr('ifcview.owner'), 'node', n.id, 'owner', n.owner, {ph: tr('ifcview.ownerPh')})}
+    ${sect(tr('ifcview.title'), `<div class="rows">${ifs.map(f => `<button class="row" data-ifsel="conn:${f.conn.id}"><span class="dot" style="background:var(--${IFC_ST[contractState(f.conn)].c})"></span><span class="rt"><b>${esc(ifcTitle(f))}</b><small>${esc(f.conn.proto)} · ${dirText(f)}</small></span></button>`).join('')}</div>`, ifs.length)}
+    <div class="btns"><button class="btn" data-go="node:${n.id}">${ico('canvas')} ${tr('ifcview.inCanvas')}</button><button class="btn" data-go="doc:${n.id}">${ico('doc')} ${tr('ifcview.documentation')}</button></div>`;
 }
 
 /* ---------- View ---------- */
@@ -111,11 +112,11 @@ export function renderIfc() {
   const n = sel && sel.t === 'node' && ifs.some(x => x.other.id === sel.id) ? nd(sel.id) : null;
   if (sel && !f && !n) S.ifc.sel = null;   // the selection is no longer an interface, e.g. after a change in the canvas
   const count = k => ifs.filter(x => contractState(x.conn) === k).length, others = new Set(ifs.map(x => x.other.id)).size;
-  $('#if-head').innerHTML = `<h1>Schnittstellen</h1><div class="meta">${[`${others} ${others === 1 ? 'Nachbarsystem' : 'Nachbarsysteme'}`, count('none') && `${count('none')} ohne Vertrag`, count('draft') && `${count('draft')} im Entwurf`].filter(Boolean).join(' · ')}</div>`;
-  $('#if-bar').innerHTML = `<div class="seg">${[['ctx', 'Kontext'], ['list', 'Verzeichnis']].map(([k, l]) => `<button data-iftab="${k}" aria-pressed="${S.ifc.tab === k}">${l}</button>`).join('')}</div><span class="grow"></span><button class="btn" data-cmd="export-ifc" title="Verzeichnis und Verträge als Markdown exportieren">${ico('download')} Markdown</button>`;
+  $('#if-head').innerHTML = `<h1>${tr('ifcview.title')}</h1><div class="meta">${[trn('ifcview.neighborCount', others), count('none') && tr('ifcview.noContract', {n: count('none')}), count('draft') && tr('ifcview.inDraft', {n: count('draft')})].filter(Boolean).join(' · ')}</div>`;
+  $('#if-bar').innerHTML = `<div class="seg">${[['ctx', tr('ifcview.tab.ctx')], ['list', tr('ifcview.tab.list')]].map(([k, l]) => `<button data-iftab="${k}" aria-pressed="${S.ifc.tab === k}">${l}</button>`).join('')}</div><span class="grow"></span><button class="btn" data-cmd="export-ifc" title="${tr('ifcview.exportTitle')}">${ico('download')} Markdown</button>`;
   const body = $('#if-body');
-  if (!ifs.length) body.innerHTML = `<div class="if-empty"><div><b>Noch keine Schnittstellen</b><span>Im Canvas einen Baustein als Nachbarsystem kennzeichnen und mit dem System verbinden.</span></div></div>`;
-  else if (S.ifc.tab === 'list') body.innerHTML = `<table class="tbl"><thead><tr><th>Nachbarsystem</th><th>Schnittstelle</th><th>Richtung</th><th>Technologie</th><th>Verfügbarkeit</th><th>Support</th><th>Vertrag</th></tr></thead><tbody>${ifs.map(x => { const k = x.conn.ifc || {};
+  if (!ifs.length) body.innerHTML = `<div class="if-empty"><div><b>${tr('ifcview.empty.title')}</b><span>${tr('ifcview.empty.text')}</span></div></div>`;
+  else if (S.ifc.tab === 'list') body.innerHTML = `<table class="tbl"><thead><tr><th>${tr('ifcview.neighbor')}</th><th>${tr('ifcview.interface')}</th><th>${tr('ifcview.direction')}</th><th>${tr('ifcview.tech')}</th><th>${tr('ifcview.availability')}</th><th>${tr('ifcview.support')}</th><th>${tr('ifcview.contract')}</th></tr></thead><tbody>${ifs.map(x => { const k = x.conn.ifc || {};
     return `<tr data-ifsel="conn:${x.conn.id}" class="${isSel('conn', x.conn.id) ? 'sel' : ''}"><td><b style="font-weight:600">${esc(x.other.name)}</b><div class="r-note">${esc(ifcTeam(x))}</div></td><td>${esc(ifcTitle(x))}<div class="r-note">${esc(x.ours.name)}</div></td><td>${dirText(x)}</td><td class="num">${esc(x.conn.proto)} · ${esc(x.conn.port)}</td><td>${esc(k.sla || '—')}</td><td>${esc(k.hours || '—')}<div class="r-note">${esc(k.channel || '')}</div></td><td>${statePill(contractState(x.conn))}</td></tr>`; }).join('')}</tbody></table>`;
   else {   // The diagram does not shrink indefinitely: in a narrow window it scrolls, and the scroll position is kept on re-render.
     const old = body.querySelector('.cxwrap'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0];

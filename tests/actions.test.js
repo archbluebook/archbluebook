@@ -3,6 +3,7 @@ import * as act from '../src/core/actions.js';
 import { D, M, R, S, cn, connStatus, fwBy, nd } from '../src/core/state.js';
 import { serialize } from '../src/core/project.js';
 import { sample } from './helpers.js';
+import { setLang } from '../src/core/i18n.js';
 
 beforeEach(() => act.loadProject(sample()));
 
@@ -122,5 +123,30 @@ describe('clearances are kept when routes change', () => {
     expect(R.get('c1').fws).toEqual(['fwp']);
     act.undo();
     expect(serialize(M)).toBe(before);
+  });
+});
+
+describe('language', () => {
+  it('names new objects in the current language and keeps the names afterwards', () => {
+    const notes = []; act.onToast(m => notes.push(m));
+    const de = act.addArea('subzone', '', 2000, 2000);
+    setLang('en');
+    const en = act.addArea('subzone', '', 2600, 2000), sc = act.addScenario(), tk = act.addTicket();
+    act.onToast(() => {});
+    expect(M.areas.find(a => a.id === de).label).toBe('Teilnetz');
+    expect(M.areas.find(a => a.id === en).label).toBe('Subnet');
+    expect(M.scenarios.find(s => s.id === sc).label).toBe('New scenario');
+    expect(M.tickets[tk].title).toBe('New ticket');
+    expect(notes[0]).toMatch(/^Teilnetz angelegt\./);
+    expect(notes[1]).toMatch(/^Subnet created\./);
+  });
+
+  it('stores ids and dates the same in every language', () => {
+    setLang('en');
+    const id = act.addNode(['service', 'Shop', ''], 400, 400);
+    expect(nd(id).crit).toBe('mittel');
+    act.addExtraRule('fwp');
+    expect(M.extraRules.at(-1)).toMatchObject({name: 'new_rule', valid: 'unbefristet', status: 'undoc'});
+    expect(M.tickets[act.addTicket()].date).toMatch(/^\d\d\.\d\d\.\d{4}$/);
   });
 });

@@ -6,6 +6,8 @@ All notable changes to ArchBluebook. The format follows [Keep a Changelog](https
 
 ### Added
 
+- The user interface in English and German. It follows the language of the system and can be switched in the menu under "Language …" without a restart. Exports, images and the Confluence package follow the language; the Confluence upload script speaks both and takes `--lang`. See [ADR 0016](docs/adr/0016-bilingual-user-interface.md).
+- An English sample project "Customer portal" next to the German "Kundenportal", also as `examples/customer-portal.archbluebook`.
 - For going public: code of conduct, templates for bug reports, ideas and pull requests, monthly dependency updates, README with images of all views.
 - Groups as a new area that organizes without being a network of its own. They make it possible to model cloud structures and nest them to any depth: subscription, resource group, VNet, subnet, AKS cluster and namespace in Azure, account, region, availability zone, VPC, subnet, EKS and ECS in AWS, folder, project, region, VPC, subnet and GKE in Google Cloud. The role is shown as a badge in the header of the area.
 - Around 300 components in the palette, organized by domain: the common services of Azure, AWS and Google Cloud (such as Event Hubs, Databricks, Key Vault, Lambda, BigQuery), Kubernetes and widespread products such as Kafka, Snowflake or Keycloak.
@@ -29,12 +31,14 @@ All notable changes to ArchBluebook. The format follows [Keep a Changelog](https
 - The Confluence package contains the page "Schnittstellen" with context diagram and index, and below it one page per interface with its contract.
 - The MCP server knows the interfaces: AI tools mark neighboring systems (`external`), write interface contracts (`contract`), see the context diagram as an image and export the contracts as Markdown.
 - MCP server in the desktop app: AI tools such as Claude Code or Codex read and change the open project through 15 tools, lay things out themselves without coordinates, also create groups with a role (subscription, resource group, VPC) and see the result as an image. Address and setup are under "MCP-Verbindung …".
-- Skill "architekturdokumentation" that the MCP server ships: create architecture documentation from a codebase or bring it up to date.
+- Skill "architecture-documentation" that the MCP server ships: create architecture documentation from a codebase or bring it up to date.
 - Export as a Confluence package: a ZIP archive with the page tree (overview, deployment view, network zones, one page per component and per firewall, connections, tickets), the diagrams and a script that creates the pages in Confluence Cloud or Data Center and updates them later.
 
 ### Changed
 
-- Documentation, code comments and test titles are now in English, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md). The user interface stays German for now.
+- Documentation, code comments and test titles are now in English, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md).
+- The MCP server speaks English only: tool descriptions, replies and the skill. The skill is now called `architecture-documentation`, the prompts `create-architecture` and `update-architecture` with the argument `scope`; the label position of a firewall is given as `below`, `above`, `right` or `left`. The notes in a reply are now derived from the model: which components changed zone, which connections changed route or status.
+- In the English interface dates are written as `2026-12-19`; German keeps `19.12.2026`.
 - The license is now MIT instead of Apache 2.0, see [ADR 0014](docs/adr/0014-mit-license-and-open-core.md).
 - Calmer UI: no type below 12 px, section labels without all caps, uniform spacing and radii.
 - Sidebars show only the essentials. Rarely used items such as object group, appearance, scenarios and zone list are in collapsible sections.

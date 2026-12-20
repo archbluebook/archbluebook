@@ -15,30 +15,30 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>
       <span id="brand"></span>
     </div>
-    <button class="proj" id="proj" data-cmd="project" title="Projektangaben bearbeiten"></button>
-    <nav class="tabs" role="tablist" aria-label="Ansichten" id="tabs"></nav>
+    <button class="proj" id="proj" data-cmd="project" title="Projektangaben bearbeiten" data-i18n-title="app.projectEdit"></button>
+    <nav class="tabs" role="tablist" aria-label="Ansichten" data-i18n-aria="app.views" id="tabs"></nav>
     <div class="top-r">
       <span class="savest" id="savest" role="status"></span>
-      <button class="ibtn" id="b-undo" data-cmd="undo" aria-label="Rückgängig" title="Rückgängig"></button>
-      <button class="ibtn" id="b-redo" data-cmd="redo" aria-label="Wiederholen" title="Wiederholen"></button>
-      <button class="ibtn" id="b-save" data-cmd="save" aria-label="Speichern" title="Speichern"></button>
-      <button class="ibtn" id="b-menu" aria-haspopup="menu" aria-label="Datei, Export und Einstellungen" title="Datei, Export und Einstellungen"></button>
+      <button class="ibtn" id="b-undo" data-cmd="undo" aria-label="Rückgängig" title="Rückgängig" data-i18n-aria="app.undo" data-i18n-title="app.undo"></button>
+      <button class="ibtn" id="b-redo" data-cmd="redo" aria-label="Wiederholen" title="Wiederholen" data-i18n-aria="app.redo" data-i18n-title="app.redo"></button>
+      <button class="ibtn" id="b-save" data-cmd="save" aria-label="Speichern" title="Speichern" data-i18n-aria="app.save" data-i18n-title="app.save"></button>
+      <button class="ibtn" id="b-menu" aria-haspopup="menu" aria-label="Datei, Export und Einstellungen" title="Datei, Export und Einstellungen" data-i18n-aria="app.menuTitle" data-i18n-title="app.menuTitle"></button>
     </div>
   </header>
 
   <main style="min-height:0">
     <!-- Canvas -->
-    <section class="view" id="v-canvas" aria-label="Canvas">
+    <section class="view" id="v-canvas" aria-label="Canvas" data-i18n-aria="app.view.canvas">
       <div class="side left">
         <div class="sec">
-          <label class="eyebrow" for="sets">Bausteine</label>
+          <label class="eyebrow" for="sets" data-i18n="app.stencils">Bausteine</label>
           <select class="sel" id="sets"></select>
-          <input class="sel" id="st-q" type="search" placeholder="z. B. Event Hubs" aria-label="In allen Bausteinen suchen" autocomplete="off" spellcheck="false">
+          <input class="sel" id="st-q" type="search" placeholder="z. B. Event Hubs" aria-label="In allen Bausteinen suchen" data-i18n-ph="app.stencilSearchPh" data-i18n-aria="app.stencilSearch" autocomplete="off" spellcheck="false">
           <div class="stencils" id="stencils"></div>
         </div>
         <div class="sec">
           <details class="fold">
-            <summary>Ebenen</summary>
+            <summary data-i18n="app.layers">Ebenen</summary>
             <div class="fold-b" id="layers"></div>
           </details>
         </div>
@@ -57,16 +57,16 @@
             <g id="g-areas"></g><g id="g-edges"></g><g id="g-alabels"></g><g id="g-fws"></g><g id="g-nodes"></g><g id="g-top"></g>
           </g>
         </svg>
-        <div class="cv-empty" id="cv-empty" hidden><div><b>Leeres Projekt</b><span>Links unter „Bausteine“ den Satz „Struktur“ wählen und eine Zone auf die Zeichenfläche ziehen.</span></div></div>
+        <div class="cv-empty" id="cv-empty" hidden><div><b data-i18n="app.emptyTitle">Leeres Projekt</b><span data-i18n="app.emptyText">Links unter „Bausteine“ den Satz „Struktur“ wählen und eine Zone auf die Zeichenfläche ziehen.</span></div></div>
         <div class="float scen" id="scen"></div>
         <div class="float tools" id="tools"></div>
-        <div class="float mini"><svg id="mini" aria-label="Übersichtskarte"></svg></div>
+        <div class="float mini"><svg id="mini" aria-label="Übersichtskarte" data-i18n-aria="app.minimap"></svg></div>
       </div>
       <div class="side right"><div class="insp" id="insp"></div></div>
     </section>
 
     <!-- Interfaces -->
-    <section class="view" id="v-ifc" aria-label="Schnittstellen">
+    <section class="view" id="v-ifc" aria-label="Schnittstellen" data-i18n-aria="app.view.schnittstellen">
       <div class="ifmain">
         <div class="fwhead" id="if-head"></div>
         <div class="fwbar" id="if-bar"></div>
@@ -76,13 +76,13 @@
     </section>
 
     <!-- Deployment -->
-    <section class="view" id="v-deploy" aria-label="Deployment View">
+    <section class="view" id="v-deploy" aria-label="Deployment View" data-i18n-aria="app.view.deployment">
       <div class="sheetwrap"><div class="sheet" id="sheet"></div></div>
       <div class="side right"><div class="insp" id="deploy-side"></div></div>
     </section>
 
     <!-- Firewall -->
-    <section class="view" id="v-fw" aria-label="Firewall-Freigaben">
+    <section class="view" id="v-fw" aria-label="Firewall-Freigaben" data-i18n-aria="app.view.firewall">
       <div class="side left" id="fw-list"></div>
       <div class="fwmain">
         <div class="fwhead" id="fw-head"></div>
@@ -93,32 +93,32 @@
     </section>
 
     <!-- Components -->
-    <section class="view" id="v-docs" aria-label="Komponenten-Dokumentation">
+    <section class="view" id="v-docs" aria-label="Komponenten-Dokumentation" data-i18n-aria="app.docsSection">
       <div class="side left" id="doc-list"></div>
       <div class="doc" id="doc-body"></div>
     </section>
 
     <!-- 3D -->
-    <section class="view" id="v-3d" aria-label="3D-Ansicht">
+    <section class="view" id="v-3d" aria-label="3D-Ansicht" data-i18n-aria="app.view.ansicht-3d">
       <aside class="side left">
         <div class="ctl">
-          <div class="eyebrow">Blickrichtung</div>
-          <div class="v3" role="group" aria-label="Blickrichtung">
-            <button data-v3="front">Vorne</button><button data-v3="iso">Schräg</button><button data-v3="top">Oben</button>
-            <button data-v3="left">Links</button><button data-v3="back">Hinten</button><button data-v3="right">Rechts</button>
+          <div class="eyebrow" data-i18n="app.iso.direction">Blickrichtung</div>
+          <div class="v3" role="group" aria-label="Blickrichtung" data-i18n-aria="app.iso.direction">
+            <button data-v3="front" data-i18n="app.iso.front">Vorne</button><button data-v3="iso" data-i18n="app.iso.iso">Schräg</button><button data-v3="top" data-i18n="app.iso.top">Oben</button>
+            <button data-v3="left" data-i18n="app.iso.left">Links</button><button data-v3="back" data-i18n="app.iso.back">Hinten</button><button data-v3="right" data-i18n="app.iso.right">Rechts</button>
           </div>
-          <label for="iso-rot"><span>Drehung</span><input type="range" id="iso-rot" min="-180" max="180" value="32"><output id="iso-rot-o" for="iso-rot"></output></label>
-          <label for="iso-tilt"><span>Neigung</span><input type="range" id="iso-tilt" min="0" max="90" value="38"><output id="iso-tilt-o" for="iso-tilt"></output></label>
-          <label for="iso-spread" title="Hebt Plattform und Komponenten von den Netzwerkzonen ab"><span>Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
-          <label for="iso-flow"><input type="checkbox" id="iso-flow" checked> Datenflüsse animieren</label>
-          <label for="iso-lbl"><input type="checkbox" id="iso-lbl" checked> Beschriftung</label>
+          <label for="iso-rot"><span data-i18n="app.iso.rotation">Drehung</span><input type="range" id="iso-rot" min="-180" max="180" value="32"><output id="iso-rot-o" for="iso-rot"></output></label>
+          <label for="iso-tilt"><span data-i18n="app.iso.tilt">Neigung</span><input type="range" id="iso-tilt" min="0" max="90" value="38"><output id="iso-tilt-o" for="iso-tilt"></output></label>
+          <label for="iso-spread" title="Hebt Plattform und Komponenten von den Netzwerkzonen ab" data-i18n-title="app.iso.spreadTitle"><span data-i18n="app.iso.spread">Ebenen</span><input type="range" id="iso-spread" min="0" max="150" value="0"><output></output></label>
+          <label for="iso-flow" data-i18n="app.iso.flow"><input type="checkbox" id="iso-flow" checked> Datenflüsse animieren</label>
+          <label for="iso-lbl" data-i18n="app.iso.labels"><input type="checkbox" id="iso-lbl" checked> Beschriftung</label>
         </div>
         <div class="card3" id="card3"></div>
       </aside>
       <div class="stage">
-        <svg class="iso" id="iso" role="img" aria-label="3D-Ansicht der Architektur, frei drehbar, mit animierten Datenflüssen"></svg>
-        <div class="float tools3" role="group" aria-label="Zoom">
-          <button class="tl" data-z3="-" title="Verkleinern" aria-label="Verkleinern">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" title="Vergrößern" aria-label="Vergrößern">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen"></button><span class="sep"></span><button class="tl" data-cmd="help" title="Bedienung" aria-label="Bedienung">?</button>
+        <svg class="iso" id="iso" role="img" aria-label="3D-Ansicht der Architektur, frei drehbar, mit animierten Datenflüssen" data-i18n-aria="app.iso.figure"></svg>
+        <div class="float tools3" role="group" aria-label="Zoom" data-i18n-aria="app.iso.zoom">
+          <button class="tl" data-z3="-" title="Verkleinern" aria-label="Verkleinern" data-i18n-title="app.iso.zoomOut" data-i18n-aria="app.iso.zoomOut">−</button><span class="zoomv" id="iso-zoom">100 %</span><button class="tl" data-z3="+" title="Vergrößern" aria-label="Vergrößern" data-i18n-title="app.iso.zoomIn" data-i18n-aria="app.iso.zoomIn">+</button><button class="tl" data-z3="fit" title="Alles einpassen" aria-label="Alles einpassen" data-i18n-title="app.iso.fit" data-i18n-aria="app.iso.fit"></button><span class="sep"></span><button class="tl" data-cmd="help" title="Bedienung" aria-label="Bedienung" data-i18n-title="app.help.title" data-i18n-aria="app.help.title">?</button>
         </div>
       </div>
     </section>

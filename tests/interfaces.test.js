@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as act from '../src/core/actions.js';
 import { M, S, cn, nd } from '../src/core/state.js';
-import { CX, contextLayout, contractState, ifcTeam, interfacesOf, normalizeContract } from '../src/core/interfaces.js';
+import { CX, IFC_SECTIONS, IFC_ST, IFC_STATE, contextLayout, contractState, ifcField, ifcTeam, interfacesOf, normalizeContract } from '../src/core/interfaces.js';
+import { setLang } from '../src/core/i18n.js';
 import { FORMAT, normalize, parse, serialize } from '../src/core/project.js';
 import { sample } from './helpers.js';
 
@@ -142,5 +143,23 @@ describe('context diagram', () => {
     const E = contextLayout(M);
     expect(E.rows).toEqual([]);
     expect(E.w).toBe(CX.sysw + 2 * CX.pad);
+  });
+});
+
+describe('texts of the contract', () => {
+  it('follow the language while the stored keys stay', () => {
+    const [key, label, example, kind] = ifcField('users');
+    expect([key, label, example, kind]).toEqual(['users', 'Benutzer und Berechtigungen', 'svc-portal-sap | Rolle Z_SD_ORDER_CREATE', 'pairs']);
+    expect(IFC_SECTIONS[2]).toMatchObject({key: 'service', title: 'Leistung'});
+    expect(Object.entries(IFC_STATE)).toEqual([['draft', 'Entwurf'], ['agreed', 'Vereinbart'], ['ended', 'Beendet']]);
+    expect(IFC_ST.none).toMatchObject({l: 'Vertrag fehlt', c: 'miss'});
+    const keys = JSON.stringify(IFC_SECTIONS.map(s => [s.key, s.fields.map(f => [f[0], f[3]])]));
+    setLang('en');
+    expect(ifcField('users').slice(0, 2)).toEqual(['users', 'Users and permissions']);
+    expect(IFC_SECTIONS[2].title).toBe('Service level');
+    expect(Object.entries(IFC_STATE)).toEqual([['draft', 'Draft'], ['agreed', 'Agreed'], ['ended', 'Ended']]);
+    expect(IFC_ST.none).toMatchObject({l: 'Contract missing', c: 'miss'});
+    expect(ifcField('note')[2]).toBe('');
+    expect(JSON.stringify(IFC_SECTIONS.map(s => [s.key, s.fields.map(f => [f[0], f[3]])]))).toBe(keys);
   });
 });

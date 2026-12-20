@@ -28,7 +28,7 @@ The structure of the code and the rules for changes are in [AGENTS.md](AGENTS.md
 
 ## Language
 
-Documentation, code comments and commit messages are in English. The user interface is German for now, so UI texts in the code stay German. See [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md).
+Documentation, code comments and commit messages are in English. The user interface is German and English: every text needs an entry in both languages under `src/i18n/`, see the section "Language" in [AGENTS.md](AGENTS.md) and [ADR 0016](docs/adr/0016-bilingual-user-interface.md).
 
 ## Larger changes
 

@@ -16,9 +16,9 @@
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-2F5BEA" alt="Contributions welcome"></a>
 </p>
 
-![Canvas with the sample project Kundenportal](docs/screenshot-canvas.png)
+![Canvas with the sample project "Customer portal"](docs/screenshot-canvas.png)
 
-> **Note:** The user interface is German for now. Documentation and code comments are in English.
+The user interface is available in English and German. It follows the language of your system and can be switched in the menu under "Language …".
 
 ## Why
 
@@ -61,7 +61,7 @@ npm ci
 npm run dev
 ```
 
-The UI then runs at <http://localhost:5173> and opens the sample project "Kundenportal" (customer portal).
+The UI then runs at <http://localhost:5173> and opens the sample project "Customer portal" ("Kundenportal" in German).
 
 **Build the desktop app:**
 
@@ -75,11 +75,11 @@ The packages are not signed, so macOS and Windows warn on first launch. On macOS
 
 ## Usage in brief
 
-1. Drag a zone from "Struktur" (structure) on the left onto the drawing surface and size it with the handles.
+1. Drag a zone from "Structure" on the left onto the drawing surface and size it with the handles.
 2. Drop components from a palette into it. The zone follows from the position.
 3. Drag from the blue dot of a component to connect it to another one.
 4. Place a firewall between two zones. Connections between the zones then run through it and get a rule there.
-5. Maintain status and ticket per rule in the tab "Firewall-Freigaben" (firewall clearances).
+5. Maintain status and ticket per rule in the tab "Firewall clearances".
 
 | Key | Effect |
 | --- | --- |
@@ -94,7 +94,7 @@ On the Mac, `Cmd` takes the place of `Ctrl`. The structure of the project file i
 
 ## Working with AI tools
 
-The desktop app starts an MCP server that is reachable only on your own machine (`http://127.0.0.1:47821/mcp`) and requires an access token. "MCP-Verbindung …" (MCP connection) in the "Datei" (file) menu shows the ready-made setup to copy, for Claude Code, Codex and as JSON for other tools. The server can also be switched off there.
+The desktop app starts an MCP server that is reachable only on your own machine (`http://127.0.0.1:47821/mcp`) and requires an access token. "MCP connection …" in the "File" menu shows the ready-made setup to copy, for Claude Code, Codex and as JSON for other tools. The server can also be switched off there.
 
 After that, one sentence in the AI tool is enough while ArchBluebook is open:
 
@@ -102,7 +102,7 @@ After that, one sentence in the AI tool is enough while ArchBluebook is open:
 
 The tool reads infrastructure and code, creates zones, components, firewalls and connections, marks neighboring systems, fills in the interface contracts with what the sources support, looks at the canvas as an image and corrects it. Every change appears in the window immediately. One call is one undo step. The tool opens and saves files only after you have agreed in the app.
 
-How it proceeds is described in the skill [architekturdokumentation](skills/architekturdokumentation/SKILL.md) (German for now). The server ships it: Claude Code from version 2.1.331 shows it as `/archbluebook:architekturdokumentation`, other tools get it through the `guide` tool and the prompts `architektur-erstellen` and `architektur-aktualisieren`. The dialog also saves it as a file, for example to `~/.claude/skills/architekturdokumentation/SKILL.md`.
+How it proceeds is described in the skill [architecture-documentation](skills/architecture-documentation/SKILL.md). The server ships it: Claude Code from version 2.1.331 shows it as `/archbluebook:architecture-documentation`, other tools get it through the `guide` tool and the prompts `create-architecture` and `update-architecture`. The dialog also saves it as a file, for example to `~/.claude/skills/architecture-documentation/SKILL.md`. The server and the skill speak English whatever the language of the user interface; the AI tool still answers in your language and names things in the model in the language of your codebase.
 
 | Tool | Purpose |
 | --- | --- |
@@ -117,25 +117,25 @@ Why the server is built this way and what it protects is explained in [ADR 0012]
 
 ## Publishing to Confluence
 
-"Exportieren › Confluence-Paket" (export, Confluence package) writes a ZIP archive. It contains all pages in Confluence storage format, the diagrams and a script that creates a page tree from them:
+"Export › Confluence package" writes a ZIP archive. It contains all pages in Confluence storage format, the diagrams and a script that creates a page tree from them:
 
 ```
-Kundenportal, Produktion – Architektur        overview diagram, key figures
-├─ … – Deployment View                        the sheet as image and SVG
-├─ … – Netzwerkzonen                          zones, crossings, zone matrix
-├─ … – Komponenten                            index, with one page per component below
-├─ … – Verbindungen                           all connections with route and clearance, scenarios
-├─ … – Schnittstellen                         context diagram and index, with one page per interface and its contract below
-└─ … – Firewall-Freigaben                     overview, with one page per firewall and the tickets below
+Customer portal, Production – Architecture   overview diagram, key figures
+├─ … – Deployment view                        the sheet as image and SVG
+├─ … – Network zones                          zones, crossings, zone matrix
+├─ … – Components                             index, with one page per component below
+├─ … – Connections                            all connections with route and clearance, scenarios
+├─ … – Interfaces                             context diagram and index, with one page per interface and its contract below
+└─ … – Firewall clearances                    overview, with one page per firewall and the tickets below
 ```
 
 Unpack the archive and run this in the folder, with Node.js 18 or later:
 
 ```bash
-node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architektur"
+node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architecture"
 ```
 
-The script asks for the token. For Confluence Cloud, add `--user` with your email address. A new package is uploaded the same way: only what changed in the model is changed, and only pages that come from ArchBluebook. `--dry-run` shows beforehand what would happen. The details are in `LIESMICH.txt` (German readme) in the archive, the reasons in [ADR 0011](docs/adr/0011-confluence-export-as-a-package.md).
+The script asks for the token. For Confluence Cloud, add `--user` with your email address. A new package is uploaded the same way: only what changed in the model is changed, and only pages that come from ArchBluebook. `--dry-run` shows beforehand what would happen. The package is written in the language of the user interface, and the script speaks that language too (`--lang de|en` overrides it). Page titles are part of that: a page tree published in one language and uploaded again in the other gets new section pages next to the old ones, so stay with one language per tree. The details are in `README.txt` (`LIESMICH.txt` in a German package) in the archive, the reasons in [ADR 0011](docs/adr/0011-confluence-export-as-a-package.md).
 
 ## Development
 
@@ -148,7 +148,7 @@ The script asks for the token. For Confluence Cloud, add `--user` with your emai
 | `npm run smoke` | start the desktop app invisibly and check UI, file access and MCP server |
 | `npm run check` | tests and smoke test in sequence |
 | `npm run dist` | build packages for your operating system |
-| `npm run example` | write `examples/kundenportal.archbluebook` from the built-in sample |
+| `npm run example` | write `examples/customer-portal.archbluebook` and `examples/kundenportal.archbluebook` from the built-in samples |
 | `npm run icon` | generate `build/icon.png` from `public/logo.svg` |
 | `npm run release -- 0.2.0` | prepare a version: check, bump the number, create commit and tag |
 
@@ -158,7 +158,6 @@ The UI works without a framework; the domain logic in `src/core/` runs without a
 
 Version 0.1.0, an early release. What changes is recorded in the [changelog](CHANGELOG.md).
 
-- The user interface is German; there is no translation yet.
 - The Confluence export is tested against a mock Confluence, not yet against a real Cloud or Data Center instance. Use `--dry-run` and a test space before the first upload.
 - The deployment view is modeled on ArchiMate 3.2 but has not been checked against the standard. TOGAF itself does not prescribe a notation.
 - The ArchiMate export contains elements and relationships without diagrams and has not been verified against any other tool.

@@ -3,38 +3,32 @@
 // components and a neighboring system is an interface. Its contract is stored on the connection in conn.ifc.
 // Pure functions on the model, no DOM.
 
-// State of a contract, as stored in the file
-export const IFC_STATE = {draft: 'Entwurf', agreed: 'Vereinbart', ended: 'Beendet'};
-// Display text with color class. none: the interface has no contract yet.
-export const IFC_ST = {none: {l: 'Vertrag fehlt', c: 'miss'}, draft: {l: 'Entwurf', c: 'pend'}, agreed: {l: 'Vereinbart', c: 'ok'}, ended: {l: 'Beendet', c: 'exp'}};
+import { tr, hasKey, lazyMap, localize } from './i18n.js';
 
-// Structure of the contract: sections with fields [key, label, example, kind].
+// State of a contract: the key is what the file stores, the text follows the language (ifc.state.<key>)
+export const IFC_STATE = lazyMap('ifc.state', ['draft', 'agreed', 'ended']);
+// Display text (ifc.st.<key>) with color class. none: the interface has no contract yet.
+export const IFC_ST = localize({none: {c: 'miss'}, draft: {c: 'pend'}, agreed: {c: 'ok'}, ended: {c: 'exp'}}, 'l', 'ifc.st');
+
+// Structure of the contract: sections {key, title, fields} with fields [key, label, example, kind].
 // kind: empty for a single line, 'rows' for multiple lines, 'pairs' for a list of [name, value].
+// The keys are stored in the file. Title, label and example are looked up on every read, so they follow the language:
+// ifc.section.<key>, ifc.field.<key>, ifc.example.<key>. A field without an example in the dictionary has none.
+const field = ([key, kind]) => {
+  const f = kind ? [key, '', '', kind] : [key, '', ''];
+  Object.defineProperty(f, 1, {get: () => tr(`ifc.field.${key}`), enumerable: true});
+  Object.defineProperty(f, 2, {get: () => (hasKey(`ifc.example.${key}`) ? tr(`ifc.example.${key}`) : ''), enumerable: true});
+  return f;
+};
+const section = (key, fields) => ({key, get title() { return tr(`ifc.section.${key}`); }, fields: fields.map(field)});
 export const IFC_SECTIONS = [
-  {key: 'partner', title: 'Partner', fields: [
-    ['team', 'Team', 'z. B. SAP Basis'],
-    ['contact', 'Ansprechperson', 'Name, Rolle']]},
-  {key: 'support', title: 'Support', fields: [
-    ['hours', 'Supportzeiten', 'Mo–Fr 8–18 Uhr'],
-    ['channel', 'Supportkanal', 'ServiceNow, Gruppe SAP-BASIS'],
-    ['escalation', 'Eskalation', 'Rufbereitschaft über den Leitstand']]},
-  {key: 'service', title: 'Leistung', fields: [
-    ['sla', 'Verfügbarkeit', '99,5 % im Monat'],
-    ['latency', 'Antwortzeit', '95 % unter 800 ms'],
-    ['maint', 'Wartungsfenster', 'So 2–6 Uhr']]},
-  {key: 'load', title: 'Mengen', fields: [
-    ['rate', 'Requests', '12 000 am Tag, Spitze 40 je Sekunde'],
-    ['volume', 'Datenmenge', 'ca. 2 GB am Tag'],
-    ['limit', 'Begrenzung', 'Rate-Limit 100 je Sekunde']]},
-  {key: 'data', title: 'Daten', fields: [
-    ['data', 'Inhalt und Format', 'Aufträge als JSON, OData v4', 'rows'],
-    ['class', 'Schutzbedarf', 'vertraulich, personenbezogen']]},
-  {key: 'access', title: 'Zugriff', fields: [
-    ['auth', 'Authentifizierung', 'OAuth 2.0 Client Credentials'],
-    ['users', 'Benutzer und Berechtigungen', 'svc-portal-sap | Rolle Z_SD_ORDER_CREATE', 'pairs']]},
-  {key: 'docs', title: 'Dokumente', fields: [
-    ['links', 'Verweise', 'Vertrag | https://wiki.example/vertraege/…', 'pairs'],
-    ['note', 'Anmerkung', '', 'rows']]}
+  section('partner', [['team'], ['contact']]),
+  section('support', [['hours'], ['channel'], ['escalation']]),
+  section('service', [['sla'], ['latency'], ['maint']]),
+  section('load', [['rate'], ['volume'], ['limit']]),
+  section('data', [['data', 'rows'], ['class']]),
+  section('access', [['auth'], ['users', 'pairs']]),
+  section('docs', [['links', 'pairs'], ['note', 'rows']])
 ];
 const FIELDS = IFC_SECTIONS.flatMap(s => s.fields);
 export const ifcField = key => FIELDS.find(f => f[0] === key);

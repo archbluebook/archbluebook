@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { confluencePackage } from '../src/core/confluence.js';
 import { buildRules, computeRoutes } from '../src/core/routing.js';
-import { parseArgs, upload } from '../scripts/confluence-upload.mjs';
+import { parseArgs, pickLang, upload } from '../scripts/confluence-upload.mjs';
+import { setLang } from '../src/core/i18n.js';
 import { sample } from './helpers.js';
 
+// The packages here are built in German (tests/setup.js), so their manifest asks the script for German messages.
 // A mock Confluence with exactly the parts of the REST API the script uses.
 // It checks the script's assumptions against each other, not against a real Confluence.
 function fakeConfluence() {
@@ -72,8 +74,25 @@ describe('Confluence upload script', () => {
 
   it('reads the command line and the environment', () => {
     expect(parseArgs(['--url', 'https://a.example', '--space=ARCH', '--parent', 'Eine Seite', '--dry-run'], {CONFLUENCE_TOKEN: 't'})).toMatchObject({url: 'https://a.example', space: 'ARCH', parent: 'Eine Seite', dryRun: true, token: 't', adopt: false});
-    expect(() => parseArgs(['--adpot'])).toThrow(/Unbekannte Option/);
-    expect(() => parseArgs(['--url'])).toThrow(/fehlt der Wert/);
+    expect(() => parseArgs(['--lang', 'de', '--adpot'])).toThrow(/Unbekannte Option/);
+    expect(() => parseArgs(['--lang=de', '--url'])).toThrow(/fehlt der Wert/);
+    expect(() => parseArgs(['--url'], {}, 'de')).toThrow(/fehlt der Wert/);
+  });
+
+  it('takes the language from --lang, then from the package, and rejects unknown ones', () => {
+    expect(parseArgs(['--lang', 'en']).lang).toBe('en');
+    expect(parseArgs(['--lang=de']).lang).toBe('de');
+    expect(parseArgs([]).lang).toBe('');
+    expect(() => parseArgs(['--lang', 'en', '--adpot'])).toThrow(/Unknown option: --adpot\. --help lists the options\./);
+    expect(() => parseArgs(['--adpot', '--lang=en'])).toThrow(/Unknown option/);
+    expect(() => parseArgs(['--adpot'], {}, 'en')).toThrow(/Unknown option/);
+    expect(() => parseArgs(['--lang', 'en', '--url'])).toThrow(/The value after --url is missing/);
+    expect(() => parseArgs(['--lang', 'fr'], {}, 'en')).toThrow(/--lang accepts only de and en, not "fr"/);
+    expect(() => parseArgs(['--lang=fr'], {}, 'de')).toThrow(/--lang kennt nur de und en/);
+    expect(pickLang('en', 'de')).toBe('en');
+    expect(pickLang('', 'de')).toBe('de');
+    expect(pickLang('xx', undefined, 'en')).toBe('en');
+    expect(['de', 'en']).toContain(pickLang());
   });
 
   it('requires https, except on the local machine', async () => {
@@ -166,5 +185,53 @@ describe('Confluence upload script', () => {
     await expect(upload(opts({dir: first.dir, space: 'NIX'}))).rejects.toThrow(/Bereich „NIX“ gibt es/);
     await expect(upload(opts({dir: tmpdir()}))).rejects.toThrow(/manifest\.json/);
     await expect(upload({url, space: 'ARCH', dir: first.dir})).rejects.toThrow(/Token fehlt/);
+  });
+
+  it('speaks English for a package exported in English, and German again with --lang de', async () => {
+    setLang('en');
+    const en = unpack(sample(), 'EN');
+    expect(en.pack.manifest.lang).toBe('en');
+    expect(en.pack.manifest.pages[0].title).toBe('EN – Architecture');
+    const lines = [], log = l => lines.push(l);
+    const r = await upload(opts({dir: en.dir, dryRun: true}), {log});
+    expect(r.created).toHaveLength(en.pack.manifest.pages.length);
+    expect(lines[0]).toBe(`Confluence: ${url} (Data Center or Server), space ARCH, dry run without changes`);
+    expect(lines[1]).toBe('  new        EN – Architecture');
+    await expect(upload(opts({dir: en.dir, token: 'falsch'}))).rejects.toThrow(/401 Token or user is wrong/);
+    await expect(upload(opts({dir: en.dir, space: 'NIX'}))).rejects.toThrow(/The space "NIX" does not exist/);
+    await expect(upload(opts({dir: en.dir, parent: 'Gibt es nicht'}))).rejects.toThrow(/The parent page "Gibt es nicht" does not exist in the space ARCH/);
+    await expect(upload({url, space: 'ARCH', dir: en.dir})).rejects.toThrow(/The token is missing/);
+    await expect(upload({url: 'http://confluence.example.com', space: 'ARCH', token: 't', dir: en.dir})).rejects.toThrow(/must start with https:\/\//);
+    // --lang wins over the language of the package, in both directions
+    await expect(upload(opts({dir: en.dir, space: 'NIX', lang: 'de'}))).rejects.toThrow(/Bereich „NIX“ gibt es/);
+    await expect(upload(opts({dir: first.dir, space: 'NIX', lang: 'en'}))).rejects.toThrow(/The space "NIX" does not exist/);
+    const german = [];
+    await upload(opts({dir: en.dir, dryRun: true, lang: 'de'}), {log: l => german.push(l)});
+    expect(german[0]).toBe(`Confluence: ${url} (Data Center oder Server), Bereich ARCH, Probelauf ohne Änderungen`);
+    expect(german[1]).toBe('  neu        EN – Architecture');
+  });
+
+  it('an English export of a model that is already in Confluence in German: translated titles become new pages, the others move', async () => {
+    setLang('en');
+    const en = unpack(sample()), m = en.pack.manifest, page = t => [...fake.db.pages.values()].find(p => p.title === t), full = t => `Kundenportal, Produktion – ${t}`;
+    const sections = ['Architecture', 'Network zones', 'Components', 'Connections', 'Interfaces', 'Firewall clearances'].map(full), count = fake.db.pages.size;
+    const before = page(full('Architektur')).version, node = sample().nodes[0].name;
+    const r = await upload(opts({dir: en.dir}));
+    expect(r.created).toEqual(sections);
+    expect(r.unchanged).toEqual([]);
+    expect(r.updated).toHaveLength(m.pages.length - sections.length);
+    expect(fake.db.pages.size).toBe(count + sections.length);
+    // same title in both languages: updated in place and moved below the English parent, with the labels of both languages
+    expect(page(full(node)).parent).toBe(page(full('Components')).id);
+    expect(page(full(node)).labels).toEqual(expect.arrayContaining(['archbluebook-komponente', 'archbluebook-component']));
+    expect(page(full('Tickets')).parent).toBe(page(full('Firewall clearances')).id);
+    // a title that differs only in case is the same page for Confluence: renamed in place
+    expect(page(full('Deployment View'))).toBeUndefined();
+    expect(page(full('Deployment view')).parent).toBe(page(full('Architecture')).id);
+    // the German section pages stay as they were and are not reported
+    for (const t of ['Architektur', 'Netzwerkzonen', 'Komponenten', 'Verbindungen', 'Schnittstellen', 'Firewall-Freigaben']) expect(page(full(t)), t).toBeTruthy();
+    expect(page(full('Architektur')).version).toBe(before);
+    expect(r.stale).toEqual([]);
+    expect(r.warnings).toEqual([]);
   });
 });

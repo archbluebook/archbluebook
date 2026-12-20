@@ -1,0 +1,47 @@
+// Texts of the namespace "ifcview" (en).
+export default {
+  'ifcview.title': 'Interfaces',
+  'ifcview.neighborCount.one': '{n} neighboring system',
+  'ifcview.neighborCount.other': '{n} neighboring systems',
+  'ifcview.noContract': '{n} without contract',
+  'ifcview.inDraft': '{n} in draft',
+  'ifcview.tab.ctx': 'Context',
+  'ifcview.tab.list': 'Index',
+  'ifcview.exportTitle': 'Export index and contracts as Markdown',
+  'ifcview.empty.title': 'No interfaces yet',
+  'ifcview.empty.text': 'In the canvas, mark a component as a neighboring system and connect it to the system.',
+
+  'ifcview.neighbor': 'Neighboring system',
+  'ifcview.interface': 'Interface',
+  'ifcview.direction': 'Direction',
+  'ifcview.dir.in': 'inbound',
+  'ifcview.dir.out': 'outbound',
+  'ifcview.tech': 'Technology',
+  'ifcview.availability': 'Availability',
+  'ifcview.support': 'Support',
+  'ifcview.contract': 'Contract',
+
+  'ifcview.ctxAria': 'Context diagram {name}: the system and its interfaces to neighboring systems',
+  'ifcview.componentCount.one': '{n} component',
+  'ifcview.componentCount.other': '{n} components',
+  'ifcview.legendAgreed': 'Contract agreed',
+
+  'ifcview.eyebrow': 'Interface · {dir}',
+  'ifcview.sinceDate': 'since {date}',
+  'ifcview.ours': 'Own component',
+  'ifcview.clearance': 'Clearance',
+  'ifcview.purpose': 'Purpose',
+  'ifcview.purposePh': 'What is the interface for?',
+  'ifcview.since': 'Valid since',
+  'ifcview.datePh': 'DD.MM.YYYY',
+  'ifcview.done': 'Done',
+  'ifcview.edit': 'Edit',
+  'ifcview.contractCreate': 'Create contract',
+  'ifcview.contractRemove': 'Remove contract',
+  'ifcview.inCanvas': 'Show in canvas',
+
+  'ifcview.neighborEyebrow': 'Neighboring system · {type}',
+  'ifcview.owner': 'Owner',
+  'ifcview.ownerPh': 'Team or person',
+  'ifcview.documentation': 'Documentation'
+};

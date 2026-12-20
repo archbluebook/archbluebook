@@ -1,5 +1,7 @@
-// Small helpers without dependencies. DOM access only happens at call time,
+// Small helpers. DOM access only happens at call time,
 // so that the core modules can also be loaded under Node (tests).
+import { tr } from './i18n.js';
+
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -9,7 +11,11 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const f1 = v => Math.round(v * 10) / 10;
 export const snap = v => Math.round(v / 5) * 5;
 export const clone = o => JSON.parse(JSON.stringify(o));
-export const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const ymd = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return {y: d.getFullYear(), m: p(d.getMonth() + 1), d: p(d.getDate())}; };
+/** Today's date for display, in the form of the current language (core.date): dd.mm.yyyy in German, yyyy-mm-dd in English. */
+export const today = () => tr('core.date', ymd());
+/** Today's date as the project file stores it (tickets[id].date): dd.mm.yyyy in every language. */
+export const todayStored = () => { const t = ymd(); return `${t.d}.${t.m}.${t.y}`; };
 
 // Next free id with prefix, e.g. nextId('c', conns) -> "c25"
 export function nextId(prefix, list) {

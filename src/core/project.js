@@ -3,12 +3,15 @@
 import { TYPES, PROV, ROLES, AREA_KIND, FW_LBL, RULE_STATUS } from './catalog.js';
 import { BRAND } from './brand.js';
 import { normalizeContract } from './interfaces.js';
+import { NO_EXPIRY } from './routing.js';
+import { tr } from './i18n.js';
 
 export const FORMAT = BRAND.id;
 export const VERSION = 1;
 export const EXT = BRAND.ext;
 
-export function emptyProject(name = 'Neues Projekt') {
+/** An empty project. Without a name it gets the default name in the current language. */
+export function emptyProject(name = tr('core.name.project')) {
   return {
     format: FORMAT, version: VERSION,
     meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ', confluencePrefix: ''},
@@ -34,25 +37,27 @@ const side = s => (s && (s.ax === 'h' || s.ax === 'v') && Number.isFinite(+s.ben
 
 /**
  * Validates a loaded object and fills in missing fields.
- * Throws an error with an understandable message if the file is unusable.
+ * Throws an error with an understandable message if the file is unusable. Messages, warnings and the names filled in
+ * for entries without one are in the current language; ids and field values are read the same in every language.
  * @returns {{project: object, warnings: string[]}}
  */
 export function normalize(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`Die Datei enthält kein ${BRAND.name}-Projekt.`);
-  if (raw.format !== FORMAT) throw new Error(`Die Datei ist kein ${BRAND.name}-Projekt: Das Feld „format“ fehlt oder passt nicht.`);
-  if (!(raw.version >= 1)) throw new Error('Die Datei nennt keine gültige Formatversion.');
-  if (raw.version > VERSION) throw new Error(`Die Datei nutzt Format ${raw.version}, diese Version von ${BRAND.name} kennt nur Format ${VERSION}. Bitte ${BRAND.name} aktualisieren.`);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(tr('core.load.notProject', {brand: BRAND.name}));
+  if (raw.format !== FORMAT) throw new Error(tr('core.load.badFormat', {brand: BRAND.name}));
+  if (!(raw.version >= 1)) throw new Error(tr('core.load.noVersion'));
+  if (raw.version > VERSION) throw new Error(tr('core.load.newer', {v: raw.version, max: VERSION, brand: BRAND.name}));
   const warnings = [], p = emptyProject();
   const seen = new Set();
-  const uniq = (id, what) => { id = str(id); if (!id || seen.has(what + id)) { warnings.push(`${what} ohne eindeutige Kennung übersprungen.`); return null; } seen.add(what + id); return id; };
+  // what: kind of entry, also the key of its warning (core.load.noId.<what>)
+  const uniq = (id, what) => { id = str(id); if (!id || seen.has(what + ' ' + id)) { warnings.push(tr(`core.load.noId.${what}`)); return null; } seen.add(what + ' ' + id); return id; };
 
   p.meta = {...p.meta, ...(raw.meta && typeof raw.meta === 'object' ? Object.fromEntries(Object.entries(raw.meta).map(([k, v]) => [k, str(v)])) : {})};
-  for (const s of list(raw.segments)) { const id = uniq(s.id, 'Segment '); if (id) p.segments.push({id, name: str(s.name, id)}); }
-  for (const s of list(raw.junctions)) { const id = uniq(s.id, 'Knoten '); if (id) p.junctions.push({id, name: str(s.name, id)}); }
+  for (const s of list(raw.segments)) { const id = uniq(s.id, 'segment'); if (id) p.segments.push({id, name: str(s.name, id)}); }
+  for (const s of list(raw.junctions)) { const id = uniq(s.id, 'junction'); if (id) p.junctions.push({id, name: str(s.name, id)}); }
   const segs = new Set([...p.segments, ...p.junctions].map(s => s.id));
 
   for (const a of list(raw.areas)) {
-    const id = uniq(a.id, 'Fläche '); if (!id) continue;
+    const id = uniq(a.id, 'area'); if (!id) continue;
     const kind = AREA_KIND[a.kind] ? a.kind : 'zone';
     const o = {id, kind, label: str(a.label, id), sub: str(a.sub), x: num(a.x), y: num(a.y), w: Math.max(40, num(a.w, 300)), h: Math.max(40, num(a.h, 200))};
     if (kind === 'zone' || kind === 'subzone') {
@@ -65,7 +70,7 @@ export function normalize(raw) {
     p.areas.push(o);
   }
   for (const n of list(raw.nodes)) {
-    const id = uniq(n.id, 'Komponente '); if (!id) continue;
+    const id = uniq(n.id, 'node'); if (!id) continue;
     const d = n.doc || {};
     const type = TYPES[n.type] ? n.type : 'service';
     // ext is missing in older files: actors, external systems and SaaS services then count as neighboring systems
@@ -75,20 +80,20 @@ export function normalize(raw) {
   }
   const nodeIds = new Set(p.nodes.map(n => n.id));
   for (const f of list(raw.fws)) {
-    const id = uniq(f.id, 'Firewall '); if (!id) continue;
+    const id = uniq(f.id, 'fw'); if (!id) continue;
     const lbl = Array.isArray(f.lbl) && f.lbl.length === 3 ? [num(f.lbl[0]), num(f.lbl[1]), ['s', 'm', 'e'].includes(f.lbl[2]) ? f.lbl[2] : 'm'] : [...FW_LBL.unten];
     p.fws.push({id, name: str(f.name, id), vendor: str(f.vendor), kind: str(f.kind, 'Firewall'), mgmt: str(f.mgmt), a: str(f.a), b: str(f.b), x: num(f.x), y: num(f.y), lbl, shape: ['x', 'y', 'hub'].includes(f.shape) ? f.shape : 'hub'});
   }
   const fwIds = new Set(p.fws.map(f => f.id));
   for (const t of list(raw.transitions)) {
-    const id = uniq(t.id, 'Übergang '); if (!id) continue;
+    const id = uniq(t.id, 'transition'); if (!id) continue;
     const hops = list(t.hops).map(h => (Array.isArray(h) ? [num(h[0]), num(h[1])] : str(h))).filter(h => Array.isArray(h) || fwIds.has(h));
-    if (!segs.has(t.a) || !segs.has(t.b) || !hops.some(h => typeof h === 'string')) { warnings.push(`Übergang ${id} verweist auf ein unbekanntes Segment oder enthält keine Firewall und wurde übersprungen.`); continue; }
+    if (!segs.has(t.a) || !segs.has(t.b) || !hops.some(h => typeof h === 'string')) { warnings.push(tr('core.load.transitionSkipped', {id})); continue; }
     p.transitions.push({id, a: t.a, b: t.b, hops, sa: side(t.sa), sb: side(t.sb)});
   }
   for (const c of list(raw.conns)) {
-    const id = uniq(c.id, 'Verbindung '); if (!id) continue;
-    if (!nodeIds.has(c.from) || !nodeIds.has(c.to)) { warnings.push(`Verbindung ${id} verweist auf eine unbekannte Komponente und wurde übersprungen.`); continue; }
+    const id = uniq(c.id, 'conn'); if (!id) continue;
+    if (!nodeIds.has(c.from) || !nodeIds.has(c.to)) { warnings.push(tr('core.load.connSkipped', {id})); continue; }
     const o = {id, from: c.from, to: c.to, proto: str(c.proto, 'HTTPS'), port: str(c.port, '443'), ticket: c.ticket ? str(c.ticket) : null, status: RULE_STATUS.includes(c.status) ? c.status : (c.status ? 'missing' : undefined), purpose: str(c.purpose)};
     if (o.status === undefined) delete o.status;
     if (c.transport && c.transport !== 'tcp') o.transport = str(c.transport);
@@ -104,22 +109,22 @@ export function normalize(raw) {
   }
   const connIds = new Set(p.conns.map(c => c.id));
   for (const x of list(raw.extraRules)) {
-    const id = uniq(x.id, 'Regel '); if (!id) continue;
-    if (!fwIds.has(x.fw)) { warnings.push(`Zusatzregel ${id} gehört zu einer unbekannten Firewall und wurde übersprungen.`); continue; }
-    p.extraRules.push({id, fw: x.fw, name: str(x.name, 'regel_' + id), src: group(x.src, 'QUELLE'), dst: group(x.dst, 'ZIEL'), svc: str(x.svc, 'tcp/443'), proto: str(x.proto), action: str(x.action, 'allow'),
-      ticket: x.ticket ? str(x.ticket) : null, status: RULE_STATUS.includes(x.status) ? x.status : 'undoc', valid: str(x.valid, 'unbefristet'), conn: null, note: str(x.note)});
+    const id = uniq(x.id, 'rule'); if (!id) continue;
+    if (!fwIds.has(x.fw)) { warnings.push(tr('core.load.ruleSkipped', {id})); continue; }
+    p.extraRules.push({id, fw: x.fw, name: str(x.name, tr('core.name.ruleOf', {id})), src: group(x.src, tr('core.name.src')), dst: group(x.dst, tr('core.name.dst')), svc: str(x.svc, 'tcp/443'), proto: str(x.proto), action: str(x.action, 'allow'),
+      ticket: x.ticket ? str(x.ticket) : null, status: RULE_STATUS.includes(x.status) ? x.status : 'undoc', valid: str(x.valid, NO_EXPIRY), conn: null, note: str(x.note)});
   }
   if (raw.tickets && typeof raw.tickets === 'object') {
     for (const [id, t] of Object.entries(raw.tickets)) if (t && typeof t === 'object') p.tickets[id] = {title: str(t.title), by: str(t.by), date: str(t.date), ...(t.state ? {state: str(t.state)} : {}), ...(t.url ? {url: str(t.url)} : {})};
   }
-  for (const s of list(raw.scenarios)) { const id = uniq(s.id, 'Szenario '); if (id) p.scenarios.push({id, label: str(s.label, id), conns: list(s.conns).filter(c => connIds.has(c))}); }
+  for (const s of list(raw.scenarios)) { const id = uniq(s.id, 'scenario'); if (id) p.scenarios.push({id, label: str(s.label, id), conns: list(s.conns).filter(c => connIds.has(c))}); }
   return {project: p, warnings};
 }
 
 /** Reads the text of a project file. */
 export function parse(text) {
   let raw;
-  try { raw = JSON.parse(text); } catch (e) { throw new Error('Die Datei ist kein gültiges JSON: ' + e.message); }
+  try { raw = JSON.parse(text); } catch (e) { throw new Error(tr('core.load.badJson', {msg: e.message})); }
   return normalize(raw);
 }
 

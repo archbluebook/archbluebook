@@ -1,6 +1,6 @@
 # The project file
 
-A project is a JSON file with the extension `.archbluebook`, encoded in UTF-8. Every list is written with one entry per line, so that version control such as Git shows changes line by line. A complete example is in [examples/kundenportal.archbluebook](../examples/kundenportal.archbluebook).
+A project is a JSON file with the extension `.archbluebook`, encoded in UTF-8. Every list is written with one entry per line, so that version control such as Git shows changes line by line. A complete example is in [examples/customer-portal.archbluebook](../examples/customer-portal.archbluebook), the same project in German in [examples/kundenportal.archbluebook](../examples/kundenportal.archbluebook).
 
 The file contains only what a person entered. The routes of the connections, the firewall rules and their status are computed from it on load (see [ADR 0002](adr/0002-one-model-derived-views.md)). The same holds for the interfaces and the context diagram (see [ADR 0013](adr/0013-interfaces-as-connections-across-the-system-boundary.md)).
 

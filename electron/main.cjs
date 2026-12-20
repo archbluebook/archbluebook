@@ -10,6 +10,7 @@ const os = require('node:os');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
+const { LANGS, langOf, text } = require('./i18n.cjs');
 
 // Same values as in src/core/brand.js and package.json. tests/brand.test.js checks that they match.
 const NAME = 'ArchBluebook';
@@ -18,13 +19,18 @@ const EXT = 'archbluebook';
 const DIST = path.join(__dirname, '..', 'dist');
 const ORIGIN = 'app://bundle';
 const MAX_FILE = 64 * 1024 * 1024;
-const FILTERS = [{name: `${NAME}-Projekt`, extensions: [EXT, 'json']}];
 const args = process.argv.slice(app.isPackaged ? 1 : 2);
 const SMOKE = args.includes('--smoke');
 const DEV_URL = devUrl();
 const isMac = process.platform === 'darwin';
 
 let win = null;
+let lang = 'en';             // language of menu and dialogs: from the system at startup, then whatever the UI reports
+// Text from electron/i18n.cjs in the current language
+const t = (key, vars) => text(lang, key, {name: NAME, ...vars});
+// Replies of the MCP server are English whatever the language of the UI, see ADR 0016.
+const tEn = (key, vars) => text('en', key, {name: NAME, ...vars});
+const filters = () => [{name: t('filter'), extensions: [EXT, 'json']}];
 let dirty = false;           // the UI reports unsaved changes
 let closing = false;         // the UI has confirmed closing
 let quitAfterClose = false;  // quit was requested but is waiting for the confirmation prompt in the window
@@ -92,9 +98,9 @@ function createWindow() {
   wc.setWindowOpenHandler(({url}) => { openExternal(url); return {action: 'deny'}; });
   wc.on('will-navigate', (e, url) => { if (!ownPage(url)) { e.preventDefault(); openExternal(url); } });
   wc.on('console-message', e => { if (e.level === 'error') errors.push(String(e.message)); });
-  wc.on('did-fail-load', (_e, code, desc, url) => errors.push(`Laden fehlgeschlagen: ${desc} (${code}) ${url}`));
+  wc.on('did-fail-load', (_e, code, desc, url) => errors.push(`Loading failed: ${desc} (${code}) ${url}`));
   wc.on('preload-error', (_e, _p, err) => errors.push(`Preload: ${err && err.message}`));
-  wc.on('render-process-gone', (_e, d) => errors.push(`Oberfläche beendet: ${d.reason}`));
+  wc.on('render-process-gone', (_e, d) => errors.push(`UI process gone: ${d.reason}`));
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', e => {
     if (closing || !dirty || wc.isCrashed()) return;
@@ -114,8 +120,8 @@ function createWindow() {
 /* ---------- Files ---------- */
 async function readProject(file) {
   const st = await fs.stat(file);
-  if (!st.isFile()) throw new Error('Das ist keine Datei.');
-  if (st.size > MAX_FILE) throw new Error('Die Datei ist größer als 64 MB.');
+  if (!st.isFile()) throw new Error(t('notAFile'));
+  if (st.size > MAX_FILE) throw new Error(t('tooLarge'));
   const text = await fs.readFile(file, 'utf8');
   approved.add(file);
   app.addRecentDocument(file);
@@ -136,12 +142,12 @@ async function openPath(file) {
     if (win.isMinimized()) win.restore();
     win.show(); win.focus();
     send('open-data', data);
-  } catch (err) { dialog.showErrorBox('Die Datei ließ sich nicht öffnen', String((err && err.message) || err)); }
+  } catch (err) { dialog.showErrorBox(t('openFailed'), String((err && err.message) || err)); }
 }
 
 ipcMain.handle('file:open', async e => {
   if (!trusted(e)) return null;
-  const r = await dialog.showOpenDialog(win, {title: 'Projekt öffnen', properties: ['openFile'], filters: FILTERS});
+  const r = await dialog.showOpenDialog(win, {title: t('dlgOpen'), properties: ['openFile'], filters: filters()});
   if (r.canceled || !r.filePaths[0]) return null;
   return readProject(r.filePaths[0]);
 });
@@ -150,10 +156,10 @@ ipcMain.handle('file:save', async (e, a) => {
   let file = typeof a.path === 'string' && approved.has(a.path) ? a.path : null;
   if (!file) {
     // suggest: a location proposed by an MCP tool. It only prefills the dialog; the user confirms the location.
-    let name = typeof a.suggest === 'string' && path.isAbsolute(a.suggest) ? path.normalize(a.suggest) : path.basename(String(a.name || 'projekt'));
+    let name = typeof a.suggest === 'string' && path.isAbsolute(a.suggest) ? path.normalize(a.suggest) : path.basename(String(a.name || t('fileBase')));
     if (!/\.[a-z0-9]+$/i.test(name)) name += '.' + EXT;
     if (path.isAbsolute(name)) toFront();
-    const r = await dialog.showSaveDialog(win, {title: 'Projekt speichern', defaultPath: name, filters: FILTERS});
+    const r = await dialog.showSaveDialog(win, {title: t('dlgSave'), defaultPath: name, filters: filters()});
     if (r.canceled || !r.filePath) return null;
     file = r.filePath;
   }
@@ -167,8 +173,8 @@ ipcMain.handle('file:open-path', async (e, p) => {
   if (!trusted(e) || typeof p !== 'string' || !path.isAbsolute(p) || !fileArg([p])) return null;
   const file = path.normalize(p);
   toFront();
-  const r = await dialog.showMessageBox(win, {type: 'question', buttons: ['Öffnen', 'Ablehnen'], defaultId: 0, cancelId: 1,
-    message: 'Projektdatei öffnen?', detail: `Ein über MCP verbundenes Werkzeug möchte diese Datei öffnen:\n${file}`});
+  const r = await dialog.showMessageBox(win, {type: 'question', buttons: [t('mcpOpen'), t('mcpDecline')], defaultId: 0, cancelId: 1,
+    message: t('mcpOpenTitle'), detail: t('mcpOpenDetail', {file})});
   return r.response === 0 ? readProject(file) : null;
 });
 ipcMain.handle('file:export', async (e, a) => {
@@ -176,7 +182,7 @@ ipcMain.handle('file:export', async (e, a) => {
   const filters = (Array.isArray(a.filters) ? a.filters : [])
     .filter(f => f && typeof f.name === 'string' && Array.isArray(f.extensions))
     .map(f => ({name: f.name, extensions: f.extensions.map(String)}));
-  const r = await dialog.showSaveDialog(win, {title: 'Exportieren', defaultPath: path.basename(String(a.name || 'export')), filters});
+  const r = await dialog.showSaveDialog(win, {title: t('dlgExport'), defaultPath: path.basename(String(a.name || 'export')), filters});
   if (r.canceled || !r.filePath) return false;
   await writeSafe(r.filePath, typeof a.data === 'string' ? a.data : Buffer.from(a.data));
   return true;
@@ -185,6 +191,8 @@ ipcMain.on('app:state', (e, s) => {
   if (!trusted(e) || !s) return;
   dirty = !!s.dirty;
   if (typeof s.title === 'string') win.setTitle(s.title.slice(0, 200));
+  // The UI reports its language with the state: menu and dialogs follow it
+  if ((s.lang === 'de' || s.lang === 'en') && s.lang !== lang) { lang = s.lang; buildMenu(); }
   if (isMac) win.setDocumentEdited(dirty);
 });
 ipcMain.on('app:ready', e => {
@@ -209,7 +217,7 @@ const mcpFile = () => path.join(app.getPath('userData'), 'mcp.json');
 
 function mcpStore() {
   try { writeFileSync(mcpFile(), JSON.stringify({enabled: mcp.enabled, token: mcp.token}), {mode: 0o600}); }
-  catch (err) { errors.push(`MCP-Einstellungen nicht gespeichert: ${err.message}`); }
+  catch (err) { errors.push(`MCP settings not saved: ${err.message}`); }
 }
 function mcpLoad() {
   try {
@@ -240,7 +248,7 @@ function mcpStop() {
 // end pending calls when the window is gone
 function mcpAbort() {
   mcp.queue.length = 0;
-  for (const done of [...mcp.calls.values()]) done({status: 503, body: mcpError(-32603, 'Das Fenster von ArchBluebook wurde geschlossen.')});
+  for (const done of [...mcp.calls.values()]) done({status: 503, body: mcpError(-32603, tEn('mcpWindowClosed'))});
 }
 const mcpError = (code, message) => ({jsonrpc: '2.0', id: null, error: {code, message}});
 
@@ -262,7 +270,7 @@ function mcpBody(req) {
 function mcpForward(msg, headers) {
   return new Promise(resolve => {
     const id = ++mcp.seq;
-    const timer = setTimeout(() => done({status: 504, body: mcpError(-32603, 'ArchBluebook hat nicht rechtzeitig geantwortet.')}), MCP_WAIT);
+    const timer = setTimeout(() => done({status: 504, body: mcpError(-32603, tEn('mcpTimeout'))}), MCP_WAIT);
     const done = r => { clearTimeout(timer); mcp.calls.delete(id); resolve(r); };
     mcp.calls.set(id, done);
     if (!win) createWindow();
@@ -281,7 +289,7 @@ async function mcpRequest(req, res) {
     if (host !== `127.0.0.1:${mcp.port}` && host !== `localhost:${mcp.port}`) return reply(403, mcpError(-32600, 'Forbidden host'));
     if (req.headers.origin) return reply(403, mcpError(-32600, 'Forbidden origin'));
     if (new URL(req.url, 'http://127.0.0.1').pathname !== '/mcp') return reply(404, mcpError(-32600, 'Not found'));
-    if (!mcpAllowed(req)) return reply(401, mcpError(-32001, 'Unauthorized: Der Zugangsschlüssel fehlt oder stimmt nicht. Er steht in ArchBluebook unter „MCP-Verbindung“.'), {'WWW-Authenticate': 'Bearer'});
+    if (!mcpAllowed(req)) return reply(401, mcpError(-32001, tEn('mcpUnauthorized')), {'WWW-Authenticate': 'Bearer'});
     if (req.method !== 'POST') return reply(405, mcpError(-32600, 'Method not allowed'), {Allow: 'POST'});
     let msg;
     try { msg = JSON.parse(await mcpBody(req)); } catch { return reply(400, mcpError(-32700, 'Parse error')); }
@@ -321,41 +329,43 @@ function toFront() {
 
 /* ---------- Menu ---------- */
 function buildMenu() {
-  const item = (label, cmd, accelerator) => ({label, accelerator, click: () => send(cmd)});
+  const item = (key, cmd, accelerator) => ({label: t(key), accelerator, click: () => send(cmd)});
   const sep = {type: 'separator'};
   const template = [
     ...(isMac ? [{label: NAME, submenu: [
-      item(`Über ${NAME}`, 'about'), sep, {role: 'services', label: 'Dienste'}, sep,
-      {role: 'hide', label: `${NAME} ausblenden`}, {role: 'hideOthers', label: 'Andere ausblenden'}, {role: 'unhide', label: 'Alle einblenden'}, sep,
-      {role: 'quit', label: `${NAME} beenden`}]}] : []),
-    {label: 'Datei', submenu: [
-      item('Neues Projekt …', 'new', 'CmdOrCtrl+N'), item('Öffnen …', 'open', 'CmdOrCtrl+O'), item('Beispiel laden', 'sample'), sep,
-      item('Speichern', 'save', 'CmdOrCtrl+S'), item('Speichern unter …', 'save-as', 'Shift+CmdOrCtrl+S'), sep,
-      {label: 'Exportieren', submenu: [
-        item('Ansicht als SVG', 'export-svg'), item('Ansicht als PNG', 'export-png'), sep,
-        item('Firewall-Regeln als CSV', 'export-csv'), item('Dokumentation als Markdown', 'export-md'), item('Schnittstellen als Markdown', 'export-ifc'), item('Confluence-Paket …', 'export-confluence'), item('ArchiMate-Austauschdatei', 'export-archimate')]},
-      item('Drucken, PDF …', 'print', 'CmdOrCtrl+P'), sep,
-      item('Projektangaben …', 'project'), item('MCP-Verbindung …', 'mcp'),
-      ...(isMac ? [] : [sep, {role: 'quit', label: 'Beenden'}])]},
-    {label: 'Bearbeiten', submenu: [
-      item('Rückgängig', 'undo', 'CmdOrCtrl+Z'), item('Wiederholen', 'redo', isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y'),
-      ...(isMac ? [] : [{label: 'Wiederholen', accelerator: 'Ctrl+Shift+Z', visible: false, click: () => send('redo')}]), sep,
-      {role: 'cut', label: 'Ausschneiden'}, {role: 'copy', label: 'Kopieren'}, {role: 'paste', label: 'Einfügen'}, {role: 'selectAll', label: 'Alles auswählen'}]},
-    {label: 'Ansicht', submenu: [
-      item('Canvas', 'view:canvas', 'CmdOrCtrl+1'), item('Schnittstellen', 'view:schnittstellen', 'CmdOrCtrl+2'), item('Deployment View', 'view:deployment', 'CmdOrCtrl+3'),
-      item('Firewall-Freigaben', 'view:firewall', 'CmdOrCtrl+4'), item('Komponenten', 'view:komponenten', 'CmdOrCtrl+5'), item('3D-Ansicht', 'view:ansicht-3d', 'CmdOrCtrl+6'), sep,
-      item('Zeichnung einpassen', 'fit', 'CmdOrCtrl+0'), item('Hell oder dunkel', 'theme'), sep,
-      {role: 'togglefullscreen', label: 'Vollbild'},
-      ...(app.isPackaged ? [] : [sep, {role: 'reload', label: 'Neu laden'}, {role: 'toggleDevTools', label: 'Entwicklerwerkzeuge'}])]},
-    {role: 'windowMenu', label: 'Fenster'},
-    ...(isMac ? [] : [{label: 'Hilfe', submenu: [item(`Über ${NAME}`, 'about')]}])
+      item('about', 'about'), sep, {role: 'services', label: t('services')}, sep,
+      {role: 'hide', label: t('hide')}, {role: 'hideOthers', label: t('hideOthers')}, {role: 'unhide', label: t('unhide')}, sep,
+      {role: 'quit', label: t('quitApp')}]}] : []),
+    {label: t('file'), submenu: [
+      item('new', 'new', 'CmdOrCtrl+N'), item('open', 'open', 'CmdOrCtrl+O'), item('sample', 'sample'), sep,
+      item('save', 'save', 'CmdOrCtrl+S'), item('saveAs', 'save-as', 'Shift+CmdOrCtrl+S'), sep,
+      {label: t('export'), submenu: [
+        item('exportSvg', 'export-svg'), item('exportPng', 'export-png'), sep,
+        item('exportCsv', 'export-csv'), item('exportMd', 'export-md'), item('exportIfc', 'export-ifc'), item('exportConfluence', 'export-confluence'), item('exportArchimate', 'export-archimate')]},
+      item('print', 'print', 'CmdOrCtrl+P'), sep,
+      item('project', 'project'), item('mcp', 'mcp'),
+      ...(isMac ? [] : [sep, {role: 'quit', label: t('quit')}])]},
+    {label: t('edit'), submenu: [
+      item('undo', 'undo', 'CmdOrCtrl+Z'), item('redo', 'redo', isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y'),
+      ...(isMac ? [] : [{label: t('redo'), accelerator: 'Ctrl+Shift+Z', visible: false, click: () => send('redo')}]), sep,
+      {role: 'cut', label: t('cut')}, {role: 'copy', label: t('copy')}, {role: 'paste', label: t('paste')}, {role: 'selectAll', label: t('selectAll')}]},
+    {label: t('view'), submenu: [
+      item('viewCanvas', 'view:canvas', 'CmdOrCtrl+1'), item('viewInterfaces', 'view:schnittstellen', 'CmdOrCtrl+2'), item('viewDeployment', 'view:deployment', 'CmdOrCtrl+3'),
+      item('viewFirewall', 'view:firewall', 'CmdOrCtrl+4'), item('viewComponents', 'view:komponenten', 'CmdOrCtrl+5'), item('view3d', 'view:ansicht-3d', 'CmdOrCtrl+6'), sep,
+      item('fit', 'fit', 'CmdOrCtrl+0'), item('theme', 'theme'),
+      {label: t('lang'), submenu: Object.entries(LANGS).map(([code, label]) => ({label, type: 'radio', checked: code === lang, click: () => send('lang:' + code)}))}, sep,
+      {role: 'togglefullscreen', label: t('fullscreen')},
+      ...(app.isPackaged ? [] : [sep, {role: 'reload', label: t('reload')}, {role: 'toggleDevTools', label: t('devTools')}])]},
+    {role: 'windowMenu', label: t('window')},
+    ...(isMac ? [] : [{label: t('help'), submenu: [item('about', 'about')]}])
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 /* ---------- Smoke test: npm run smoke ---------- */
 // Starts the app invisibly and exits with 0 (good) or 1. Checked: UI and fonts loaded,
-// saving through the bridge, the MCP server, and the confirmation prompt when closing with unsaved changes.
+// saving through the bridge, the language switch, the MCP server, and the confirmation prompt when closing with unsaved changes.
+// Nothing here depends on the language the app starts in.
 async function smoke() {
   const js = code => win.webContents.executeJavaScript(code);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -373,6 +383,18 @@ async function smoke() {
     const shot = args.find(a => a.startsWith('--shot='));
     if (shot) await fs.writeFile(shot.slice(7), (await win.webContents.capturePage()).toPNG());
 
+    // Language switch: the command arrives like one from the menu, the UI redraws and reports its language back with the state.
+    // The tab titles must differ between English and German. Afterwards the app is back in the language it started in.
+    const tabsIn = async code => {
+      send('lang:' + code);
+      for (let i = 0; i < 50 && lang !== code; i++) await wait(100);
+      return lang === code ? js(`document.documentElement.lang + ':' + [...document.querySelectorAll('#tabs .tx-l')].map(t => t.textContent).join('|')`) : '';
+    };
+    const lang0 = lang, en = await tabsIn('en'), de = await tabsIn('de');
+    if (lang0 !== 'de') await tabsIn(lang0);
+    info.lang = lang0;
+    info.langSwitch = en.startsWith('en:') && de.startsWith('de:') && en.slice(3) !== de.slice(3);
+
     // MCP server: rejected without a token; with a token, add a component, undo it and fetch the image
     const post = async (body, token = mcp.token) => {
       const r = await fetch(`http://127.0.0.1:${mcp.port}/mcp`, {method: 'POST', body: JSON.stringify(body),
@@ -381,7 +403,7 @@ async function smoke() {
     };
     const tool = async (name, a = {}) => (await post({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name, arguments: a}})).json.result.content[0];
     const count = async () => JSON.parse((await tool('get_model')).text).nodes.length;
-    info.mcpDenied = (await post({jsonrpc: '2.0', id: 1, method: 'tools/list'}, 'falsch')).status === 401;
+    info.mcpDenied = (await post({jsonrpc: '2.0', id: 1, method: 'tools/list'}, 'wrong')).status === 401;
     info.mcpTools = (await post({jsonrpc: '2.0', id: 1, method: 'tools/list'})).json.result.tools.length;
     const n0 = await count();
     await tool('add_nodes', {nodes: [{name: 'Smoke', x: 0, y: 0}]});
@@ -393,7 +415,7 @@ async function smoke() {
     await wait(300);
     info.mcpClean = !dirty;
 
-    // Add a component from the palette, then close: the confirmation prompt must appear, „Verwerfen“ closes the window.
+    // Add a component from the palette, then close: the confirmation prompt must appear, "Discard" closes the window.
     await js(`(() => {
       const at = {bubbles: true, clientX: 5, clientY: 5};
       document.querySelector('#stencils [data-st]').dispatchEvent(new PointerEvent('pointerdown', at));
@@ -409,7 +431,7 @@ async function smoke() {
     for (let i = 0; i < 50 && win; i++) await wait(100);
     info.closed = !win;
 
-    const ok = info.brand === NAME && info.tabs === 6 && info.nodes > 0 && info.bridge === 'object' && info.saved
+    const ok = info.brand === NAME && info.tabs === 6 && info.nodes > 0 && info.bridge === 'object' && info.saved && info.langSwitch
       && info.mcpDenied && info.mcpTools >= 10 && info.mcpEdit && info.mcpImage && info.mcpClean && info.dirty && info.asked && info.closed && errors.length === 0;
     console.log(JSON.stringify({ok, ...info, errors}));
     app.exit(ok ? 0 : 1);
@@ -436,9 +458,10 @@ app.on('web-contents-created', (_e, contents) => { contents.on('will-attach-webv
 app.whenReady().then(() => {
   protocol.handle('app', serve);
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
+  lang = langOf(app.getLocale());
   buildMenu();
   mcpLoad();
   mcpStart();
   createWindow();
-  if (SMOKE) setTimeout(() => { console.error(JSON.stringify({ok: false, errors: ['Zeitüberschreitung: die Oberfläche hat sich nicht gemeldet.', ...errors]})); app.exit(1); }, 30000);
+  if (SMOKE) setTimeout(() => { console.error(JSON.stringify({ok: false, errors: ['Timeout: the UI did not report in.', ...errors]})); app.exit(1); }, 30000);
 });

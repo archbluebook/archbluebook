@@ -2,6 +2,7 @@
 import { emptyProject } from './project.js';
 import { W, H } from './catalog.js';
 import { computeRoutes, buildRules, statusOf, ticketInfoOf } from './routing.js';
+import { tr } from './i18n.js';
 
 export let M = emptyProject();
 export const setM = m => { M = m; };
@@ -24,7 +25,7 @@ export const fwBy = id => M.fws.find(f => f.id === id);
 export const cn = id => M.conns.find(c => c.id === id);
 export const areaBy = id => M.areas.find(a => a.id === id);
 export const segBy = id => M.segments.find(s => s.id === id) || M.junctions.find(s => s.id === id);
-export const segName = id => (segBy(id) || {}).name || 'ohne Zone';
+export const segName = id => (segBy(id) || {}).name || tr('core.noZone');
 export const isSel = (t, id) => !!S.sel && S.sel.t === t && S.sel.id === id;
 export const inRect = (a, x, y) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
 

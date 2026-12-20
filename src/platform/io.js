@@ -1,5 +1,6 @@
 // File access. In the desktop app via the bridge from electron/preload.cjs, in the browser via the browser's file dialogs.
 import { BRAND } from '../core/brand.js';
+import { tr } from '../core/i18n.js';
 
 const api = typeof window !== 'undefined' ? window.desktop || null : null;
 export const desktop = api;
@@ -7,7 +8,7 @@ export const isDesktop = !!api;
 export const isMac = api ? api.platform === 'darwin' : typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 const EXT = '.' + BRAND.ext;
-const TYPES = [{description: `${BRAND.name}-Projekt`, accept: {'application/json': [EXT, '.json']}}];
+const types = () => [{description: tr('app.projectFile', {name: BRAND.name}), accept: {'application/json': [EXT, '.json']}}];
 const aborted = e => e && e.name === 'AbortError';
 
 function download(name, data, mime) {
@@ -29,7 +30,7 @@ function pick() {
 export async function openFile() {
   if (api) return api.openFile();
   if (window.showOpenFilePicker) {
-    try { const [h] = await window.showOpenFilePicker({types: TYPES}); const f = await h.getFile(); return {text: await f.text(), name: f.name, handle: h}; }
+    try { const [h] = await window.showOpenFilePicker({types: types()}); const f = await h.getFile(); return {text: await f.text(), name: f.name, handle: h}; }
     catch (e) { if (aborted(e)) return null; throw e; }
   }
   return pick();
@@ -40,7 +41,7 @@ export async function saveFile({text, name, path, handle, saveAs, suggest}) {
   if (api) return api.saveFile({text, name, path: saveAs ? null : path, suggest});
   if (window.showSaveFilePicker) {
     try {
-      const h = (!saveAs && handle) || await window.showSaveFilePicker({suggestedName: name, types: TYPES});
+      const h = (!saveAs && handle) || await window.showSaveFilePicker({suggestedName: name, types: types()});
       const w = await h.createWritable(); await w.write(text); await w.close();
       return {name: h.name, handle: h};
     } catch (e) { if (aborted(e)) return null; throw e; }

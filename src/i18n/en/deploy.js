@@ -1,0 +1,25 @@
+// Texts of the namespace "deploy" (en).
+export default {
+  'deploy.tb.project': 'PROJECT',
+  'deploy.tb.view': 'VIEW',
+  'deploy.tb.viewValue': 'Deployment (Technology Layer)',
+  'deploy.tb.notation': 'NOTATION',
+  'deploy.tb.notationValue': 'based on ArchiMate 3.2',
+  'deploy.tb.model': 'MODEL',
+  'deploy.tb.date': 'AS OF',
+  'deploy.tb.sheet': 'SHEET',
+  'deploy.legend.title': 'LEGEND',
+  'deploy.legend.flow': 'Flow relationship',
+  'deploy.legend.grouping': 'Grouping: network zone',
+  'deploy.aria': 'Deployment view {name} in ArchiMate-like notation',
+  'deploy.sheet': 'Sheet',
+  'deploy.print': 'Print',
+  'deploy.elements': 'Elements',
+  'deploy.grouping': 'Grouping (zone, group)',
+  'deploy.about': 'About this sheet',
+  'deploy.aboutSheet': 'The sheet is generated from the model. The notation is based on ArchiMate 3.2 but has not been checked against the standard. In content it corresponds to the Networked Computing/Hardware Diagram from TOGAF Phase D.',
+  'deploy.aboutOpen': 'Not implemented yet: Environments and Locations, Network and Communications, Platform Decomposition.',
+  'deploy.exchange': 'ArchiMate exchange',
+  'deploy.exchangeHint': 'Experimental: elements and relationships without diagram layout, not yet checked against Archi.',
+  'deploy.exchangeFile': 'Exchange file'
+};

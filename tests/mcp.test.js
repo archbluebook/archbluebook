@@ -4,9 +4,11 @@ import * as act from '../src/core/actions.js';
 import { D, M, R, cn, connStatus, nd } from '../src/core/state.js';
 import { emptyProject, serialize } from '../src/core/project.js';
 import { createMcp, LEGACY, MODERN } from '../src/core/mcp.js';
+import { FW_LBL, ROLES, TYPES } from '../src/core/catalog.js';
+import { setLang } from '../src/core/i18n.js';
 import { sample } from './helpers.js';
 
-const skill = readFileSync(new URL('../skills/architekturdokumentation/SKILL.md', import.meta.url), 'utf8');
+const skill = readFileSync(new URL('../skills/architecture-documentation/SKILL.md', import.meta.url), 'utf8');
 const mcp = createMcp({version: '9.9.9', skill});
 let nr = 0;
 const rpc = async (method, params = {}, headers) => mcp.handle({jsonrpc: '2.0', id: ++nr, method, params}, headers);
@@ -69,17 +71,21 @@ describe('protocol', () => {
 
 describe('skill', () => {
   it('provides the skill as a tool, prompt, resource and through the skills extension', async () => {
-    expect(await call('guide')).toContain('# Architekturdokumentation mit ArchBluebook');
+    expect(await call('guide')).toContain('# Architecture documentation with ArchBluebook');
     const {prompts} = (await rpc('prompts/list')).body.result;
-    expect(prompts.map(p => p.name)).toEqual(['architektur-erstellen', 'architektur-aktualisieren']);
-    const msg = (await rpc('prompts/get', {name: 'architektur-erstellen', arguments: {umfang: 'services/'}})).body.result.messages[0].content.text;
-    expect(msg).toContain('Umfang: services/.');
-    expect(msg).toContain('## Neu erstellen');
+    expect(prompts.map(p => p.name)).toEqual(['create-architecture', 'update-architecture']);
+    expect(prompts.map(p => p.arguments.map(a => a.name))).toEqual([['scope'], ['scope']]);
+    const msg = (await rpc('prompts/get', {name: 'create-architecture', arguments: {scope: 'services/'}})).body.result.messages[0].content.text;
+    expect(msg).toContain('Scope: services/.');
+    expect(msg).toContain('## Creating from scratch');
+    expect((await rpc('prompts/get', {name: 'architektur-erstellen'})).body.error.code).toBe(-32602);
 
     const {skills} = (await rpc('skills/list', {_meta: META})).body.result, s = skills[0];
-    expect(s.uri).toBe('skill://architekturdokumentation/SKILL.md');
-    expect(s.frontmatter.name).toBe('architekturdokumentation');
-    expect(s.frontmatter.description).toMatch(/^Architekturdokumentation in ArchBluebook/);
+    expect(s.uri).toBe('skill://architecture-documentation/SKILL.md');
+    expect(s.frontmatter.name).toBe('architecture-documentation');
+    expect(s.frontmatter.description).toMatch(/^Create or update architecture documentation in ArchBluebook/);
+    // German trigger phrases stay, so that the skill still triggers for German-speaking users
+    expect(s.frontmatter.description).toContain('„Architekturdokumentation aktualisieren“');
     expect(s.resources).toHaveLength(1);
     expect(s.resources[0].digest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(s.resources[0].size).toBe(Buffer.byteLength(skill));
@@ -117,10 +123,10 @@ describe('building a model', () => {
     expect(areas.created.map(a => a.kind)).toEqual(['zone', 'zone', 'zone', 'cluster']);
     expect(nodes.created.map(n => n.zone)).toEqual([areas.created[0].id, areas.created[1].id, areas.created[2].id, areas.created[2].id]);
     expect(fws.created[0].between).toEqual(['Internet', 'DMZ']);
-    expect(fws.notes.join(' ')).toContain('fw-perimeter steht jetzt zwischen Internet und DMZ');
+    expect(fws.notes).toBeUndefined();          // nothing that existed before took another route
     expect(conns.created.map(c => c.firewalls)).toEqual([['fw-perimeter'], ['sg-shop'], undefined]);
     expect(conns.created.map(c => c.status)).toEqual(['missing', 'missing', 'intra']);
-    expect(conns.notes.join(' ')).toContain('Freigaben als Entwurf');
+    expect(conns.notes).toBeUndefined();
     expect(D.rules).toHaveLength(2);
     expect(M.nodes.find(n => n.name === 'WAF')).toMatchObject({desc: 'Filtert Angriffe.', grp: {m: [['10.10.0.5', 'waf-01'], ['10.10.0.6', '']]}});
     expect(M.nodes.find(n => n.name === 'Shop-API')).toMatchObject({owner: 'Team Shop', crit: 'hoch', tech: 'Spring Boot'});
@@ -178,11 +184,11 @@ describe('building a model', () => {
     await build();
     const before = serialize(M), steps = act.canUndo();
     const r = await call('add_nodes', {nodes: [{name: 'Gut', in: 'DMZ'}, {name: 'Schlecht', in: 'Gibt es nicht'}]});
-    expect(r.error).toContain('„Gibt es nicht“ gibt es nicht');
+    expect(r.error).toContain('Area "Gibt es nicht" does not exist');
     expect(serialize(M)).toBe(before);
     expect(act.canUndo()).toBe(steps);
-    expect((await call('add_nodes', {nodes: [{name: 'X', zone: 'DMZ'}]})).error).toContain('unbekanntes Feld „zone“');
-    expect((await call('add_connections', {connections: [{from: 'Kunde', to: 'WAF', status: 'fertig'}]})).error).toContain('kennt nur');
+    expect((await call('add_nodes', {nodes: [{name: 'X', zone: 'DMZ'}]})).error).toContain('unknown field "zone"');
+    expect((await call('add_connections', {connections: [{from: 'Kunde', to: 'WAF', status: 'fertig'}]})).error).toContain('"status" only accepts: ok, pending, missing, expired');
     expect(serialize(M)).toBe(before);
   });
 
@@ -191,10 +197,13 @@ describe('building a model', () => {
     await call('add_nodes', {nodes: [{name: 'Eins', in: 'A'}, {name: 'Zwei', in: 'B'}, {name: 'Lose', x: 5000, y: 5000}]});
     const r = await call('add_connections', {connections: [{from: 'Eins', to: 'Zwei'}]});
     expect(r.created[0].status).toBe('nopath');
-    expect(r.issues.join('\n')).toContain('gibt es keinen Übergang');
-    expect(r.issues.join('\n')).toContain('„Lose“ liegt außerhalb aller Flächen');
-    await call('add_firewalls', {firewalls: [{name: 'fw', between: ['A', 'B']}]});
+    expect(r.issues.join('\n')).toContain('Eins → Zwei: there is no crossing between "A" and "B"');
+    expect(r.issues.join('\n')).toContain('"Lose" lies outside all areas');
+    const fw = await call('add_firewalls', {firewalls: [{name: 'fw', between: ['A', 'B']}]});
     expect(connStatus(M.conns[0])).toBe('missing');
+    // the firewall changed the route of a connection that existed before: the reply says so
+    expect(fw.notes).toEqual([`Eins → Zwei (${M.conns[0].id}) now passes fw. Status: missing.`]);
+    expect(fw.issues.join('\n')).not.toContain('no crossing');
   });
 
   it('updates, moves and deletes', async () => {
@@ -244,8 +253,8 @@ describe('building a model', () => {
     expect(m.issues).toEqual([]);
     // A role fits exactly one kind, and a zone does not lie inside a zone
     expect((await call('add_areas', {areas: [{kind: 'cluster', role: 'az-rg', label: 'falsch'}]})).error).toMatch(/role/);
-    expect((await call('add_areas', {areas: [{kind: 'zone', label: 'innen', in: 'vnet-hub'}]})).error).toMatch(/Gruppe/);
-    expect((await call('add_firewalls', {firewalls: [{name: 'fw-x', between: ['rg-shop', 'vnet-hub']}]})).error).toMatch(/Gruppe/);
+    expect((await call('add_areas', {areas: [{kind: 'zone', label: 'innen', in: 'vnet-hub'}]})).error).toMatch(/a zone lies in a group at most/);
+    expect((await call('add_firewalls', {firewalls: [{name: 'fw-x', between: ['rg-shop', 'vnet-hub']}]})).error).toMatch(/"rg-shop" is a group/);
     expect((await call('update', {items: [{kind: 'area', id: 'rg-shop', set: {role: ''}}]})).error).toBeUndefined();
     expect(M.areas.find(a => a.label === 'rg-shop').role).toBeUndefined();
   });
@@ -259,7 +268,7 @@ describe('building a model', () => {
     expect(m.nodes.find(n => n.name === 'WAF').external).toBeUndefined();
     expect(m.connections.map(c => c.interface)).toEqual(['in', undefined, undefined]);
     // A contract belongs only on an interface.
-    expect((await set({sla: '99,9 %'})).error).toContain('keine Schnittstelle');
+    expect((await set({sla: '99,9 %'})).error).toContain('is not an interface');
     expect(cn(db).ifc).toBeFalsy();
     // In one call: turn the database into a neighboring system and write the contract.
     const users = [['svc-shop', 'lesen'], ['svc-shop', 'schreiben']], links = [['Vertrag', 'https://wiki.example/vertrag']];
@@ -275,9 +284,9 @@ describe('building a model', () => {
     expect(cn(db).ifc).toMatchObject({state: 'agreed', team: 'DBA-Team', hours: 'Mo–Fr 8–18 Uhr'});
     expect(cn(db).ifc.sla).toBeUndefined();
     // Unknown and unsuitable input changes nothing.
-    expect((await set({preis: '1'})).error).toContain('unbekanntes Feld „preis“');
+    expect((await set({preis: '1'})).error).toContain('unknown field "preis"');
     expect((await set({state: 'fertig'})).error).toContain('draft, agreed, ended');
-    expect((await set({hours: 'rund um die Uhr', users: 'svc'})).error).toContain('„users“');
+    expect((await set({hours: 'rund um die Uhr', users: 'svc'})).error).toContain('"users"');
     expect(cn(db).ifc.hours).toBe('Mo–Fr 8–18 Uhr');
     expect(await call('export', {format: 'interfaces'})).toContain('DBA-Team');
     // null removes the contract, the interface stays. One undo step brings it back.
@@ -286,7 +295,7 @@ describe('building a model', () => {
     expect((await call('get_model')).connections.find(c => c.id === db).interface).toBe('out');
     await call('undo');
     expect(cn(db).ifc).toMatchObject({team: 'DBA-Team', hours: 'Mo–Fr 8–18 Uhr'});
-    expect((await call('update', {items: [{kind: 'node', id: 'Shop-DB', set: {external: 'ja'}}]})).error).toContain('true oder false');
+    expect((await call('update', {items: [{kind: 'node', id: 'Shop-DB', set: {external: 'ja'}}]})).error).toContain('"external" is true or false');
   });
 
   it('places the firewall of a subnet on its side edge', async () => {
@@ -321,8 +330,8 @@ describe('building a model', () => {
     expect(await call('export', {format: 'interfaces'})).toContain('# Schnittstellen Kundenportal');
     expect(await call('export', {format: 'markdown'})).toContain('# Kundenportal');
     expect(JSON.parse(JSON.stringify(await call('export', {format: 'project'}))).format).toBe('archbluebook');
-    expect((await call('export', {format: 'svg'})).error).toContain('nur in der Desktop-App');
-    expect((await call('get_image')).error).toContain('nur in der Desktop-App');
+    expect((await call('export', {format: 'svg'})).error).toContain('only works in the desktop app');
+    expect((await call('get_image')).error).toContain('only works in the desktop app');
   });
 
   it('asks before a new project when there are unsaved changes', async () => {
@@ -337,5 +346,97 @@ describe('building a model', () => {
     expect(asked).toBe(2);
     expect(M.meta).toMatchObject({name: 'Neu', env: 'Test'});
     expect(M.areas).toHaveLength(0);
+  });
+});
+
+describe('replies', () => {
+  const zones = () => call('add_areas', {areas: [{label: 'A'}, {label: 'B'}, {label: 'C'}]});
+
+  it('name under notes what a call changed beyond the elements it named', async () => {
+    await zones();
+    await call('add_nodes', {nodes: [{name: 'Eins', in: 'A'}, {name: 'Zwei', in: 'B'}, {name: 'Drei', in: 'B'}]});
+    await call('add_firewalls', {firewalls: [{name: 'fw-ab', between: ['A', 'B']}, {name: 'fw-bc', between: ['B', 'C']}]});
+    const {created: [c1, c2]} = await call('add_connections', {connections: [{from: 'Eins', to: 'Zwei'}, {from: 'Zwei', to: 'Drei'}]});
+    // Setting the status of a connection is no side effect, the ticket that comes with it neither
+    const ok = await call('update', {items: [{kind: 'connection', id: c1.id, set: {status: 'ok', ticket: 'CHG0000001'}}]});
+    expect(ok.notes).toBeUndefined();
+    // Moving a component into another zone changes its zone and the routes of its connections
+    const moved = await call('update', {items: [{kind: 'node', id: 'Zwei', set: {in: 'C'}}]});
+    expect(moved.notes).toEqual(['"Zwei" is now in zone "C".', `Eins → Zwei (${c1.id}) now passes fw-ab, fw-bc. Status: missing.`, `Zwei → Drei (${c2.id}) now passes fw-bc. Status: missing.`]);
+    // Deleting a ticket puts the clearances that hang on it back to missing
+    await call('undo');
+    expect(connStatus(cn(c1.id))).toBe('ok');
+    const gone = await call('remove', {items: [{kind: 'ticket', id: 'CHG0000001'}]});
+    expect(gone.notes).toEqual([`Eins → Zwei (${c1.id}) now has status missing, before ok.`]);
+    // Without the firewall there is no route any more
+    const cut = await call('remove', {items: [{kind: 'firewall', id: 'fw-ab'}]});
+    expect(cut.notes).toEqual([`Eins → Zwei (${c1.id}) has no route any more. Status: nopath.`]);
+    expect(cut.issues.join('\n')).toContain('there is no crossing between "A" and "B"');
+  });
+
+  it('take the position of a firewall label in English', async () => {
+    await zones();
+    await call('add_firewalls', {firewalls: [{name: 'fw', between: ['A', 'B'], labelPos: 'above'}]});
+    expect(M.fws[0].lbl).toEqual(FW_LBL.oben);
+    for (const [pos, key] of [['below', 'unten'], ['right', 'rechts'], ['left', 'links']]) {
+      expect((await call('update', {items: [{kind: 'firewall', id: 'fw', set: {labelPos: pos}}]})).error).toBeUndefined();
+      expect(M.fws[0].lbl).toEqual(FW_LBL[key]);
+    }
+    expect((await call('update', {items: [{kind: 'firewall', id: 'fw', set: {labelPos: 'oben'}}]})).error).toContain('"labelPos" only accepts: below, above, right, left');
+  });
+
+  it('explain every type and role in English', async () => {
+    const {tools} = (await rpc('tools/list')).body.result, of = (tool, list) => tools.find(t => t.name === tool).inputSchema.properties[list].items.properties;
+    const type = of('add_nodes', 'nodes').type, role = of('add_areas', 'areas').role;
+    expect(type.enum).toEqual(Object.keys(TYPES));
+    expect(role.enum).toEqual(['', ...Object.keys(ROLES)]);
+    for (const id of type.enum) expect(type.description).toMatch(new RegExp(`(^|, )${id}( = [A-Z][^,]*)?(, |$)`));
+    for (const id of Object.keys(ROLES)) expect(role.description).toContain(`${id} = `);
+    expect(type.description).toContain('db = Database');
+    expect(role.description).toContain('az-rg = Resource Group');
+    expect(role.description).toContain('gcp-project = Project');
+    expect(of('add_connections', 'connections').contract.description).toContain('contact = Contact person');
+    expect(JSON.stringify(tools)).not.toMatch(/catalog\.|ifc\./);          // no dictionary key left unresolved
+  });
+
+  it('are the same whatever language the UI is set to', async () => {
+    const run = async lang => {
+      setLang(lang);
+      act.loadProject(emptyProject('Test'));
+      const server = createMcp({version: '9.9.9', skill});
+      const ask = async (method, params = {}) => (await server.handle({jsonrpc: '2.0', id: 1, method, params})).body;
+      const tool = (name, args = {}) => ask('tools/call', {name, arguments: args});
+      // Everything is named here: names the app makes up itself follow the UI language on purpose
+      return {
+        hello: await ask('initialize', {protocolVersion: LEGACY[0]}),
+        tools: await ask('tools/list'),
+        prompts: await ask('prompts/list'),
+        prompt: await ask('prompts/get', {name: 'update-architecture', arguments: {scope: 'services/'}}),
+        resources: await ask('resources/list'),
+        areas: await tool('add_areas', {areas: [{kind: 'group', role: 'gcp-project', label: 'prj'}, {label: 'A', prov: 'gcp', in: 'prj'}, {label: 'B', prov: 'onprem'}, {kind: 'subzone', role: 'gcp-subnet', label: 'sn', in: 'A'}]}),
+        nodes: await tool('add_nodes', {nodes: [{name: 'Eins', tech: 'Go', in: 'sn'}, {type: 'db', name: 'Zwei', tech: 'PostgreSQL', in: 'B'}, {type: 'actor', name: 'Lose', tech: 'Browser', x: 5000, y: 5000}]}),
+        conns: await tool('add_connections', {connections: [{from: 'Eins', to: 'Zwei', purpose: 'read'}, {from: 'Lose', to: 'Zwei', contract: {team: 'Ops'}}]}),
+        fws: await tool('add_firewalls', {firewalls: [{name: 'fw', kind: 'Firewall', between: ['A', 'B']}, {name: 'sg', kind: 'Security Group', between: ['sn', 'A']}]}),
+        model: await tool('get_model'),
+        unknown: await tool('add_nodes', {nodes: [{name: 'X', zone: 'A'}]}),
+        missing: await tool('update', {items: [{kind: 'node', id: 'Niemand', set: {crit: 'hoch'}}]}),
+        noWindow: await tool('get_image'),
+        removed: await tool('remove', {items: [{kind: 'firewall', id: 'fw'}]}),
+        undone: await tool('undo'),
+        method: await ask('nothing/here')
+      };
+    };
+    const de = await run('de'), en = await run('en');
+    for (const k of Object.keys(en)) expect(en[k], k).toEqual(de[k]);
+    // the run touched what it should: issues, notes and errors, and none of it is German
+    const got = r => JSON.parse(r.result.content[0].text);
+    expect(got(de.model).issues.join('\n')).toContain('"Lose" lies outside all areas');
+    expect(got(de.fws).notes).toEqual(['Eins → Zwei (c1) now passes sg, fw. Status: missing.']);
+    expect(got(de.removed).notes).toEqual(['Eins → Zwei (c1) has no route any more. Status: nopath.']);
+    expect([de.unknown, de.missing, de.noWindow].map(r => r.result.isError)).toEqual([true, true, true]);
+    // only the description of the skill carries German words: the phrases it triggers on
+    const {resources, ...rest} = de;
+    expect(JSON.stringify(rest)).not.toMatch(/[äöüß„“]/i);
+    expect(JSON.stringify(resources)).toContain('„Architekturdiagramm erstellen“');
   });
 });

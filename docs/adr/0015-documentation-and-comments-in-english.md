@@ -1,6 +1,6 @@
 # ADR 0015: Documentation and comments in English, UI German for now
 
-- Status: accepted
+- Status: accepted; the part about the user interface is superseded by [ADR 0016](0016-bilingual-user-interface.md)
 - Date: 2026-12-20
 
 ## Context

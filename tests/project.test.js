@@ -3,6 +3,7 @@ import { emptyProject, normalize, parse, serialize, FORMAT, VERSION } from '../s
 import { readFileSync } from 'node:fs';
 import { sample, sampleText } from './helpers.js';
 import { EXT } from '../src/core/project.js';
+import { setLang } from '../src/core/i18n.js';
 
 describe('project file', () => {
   it('reads the sample without warnings', () => {
@@ -59,5 +60,15 @@ describe('project file', () => {
     expect(project.conns.some(c => c.id === 'cx')).toBe(false);
     expect(project.transitions.some(t => t.id === 'tx')).toBe(false);
     expect(warnings).toHaveLength(2);
+  });
+
+  it('reports in the current language and reads the same model in every language', () => {
+    const de = serialize(normalize(JSON.parse(sampleText)).project);
+    expect(emptyProject().meta.name).toBe('Neues Projekt');
+    setLang('en');
+    expect(emptyProject().meta.name).toBe('New project');
+    expect(() => parse(JSON.stringify({format: FORMAT, version: VERSION + 1}))).toThrow(/Please update/);
+    expect(normalize({format: FORMAT, version: 1, nodes: [{}]}).warnings).toEqual(['Component without a unique id skipped.']);
+    expect(serialize(normalize(JSON.parse(sampleText)).project)).toBe(de);
   });
 });

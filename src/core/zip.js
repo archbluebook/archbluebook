@@ -1,5 +1,7 @@
 // ZIP archive without compression (method “stored”). Sufficient for export packages: the images inside are already compressed,
 // the rest is small. Runs without DOM and without third-party libraries.
+import { tr } from './i18n.js';
+
 const TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
@@ -26,8 +28,8 @@ export function zip(files, date = new Date()) {
   const seen = new Set();
   const entries = files.map(f => {
     const path = String(f.name).replace(/\\/g, '/').replace(/^\/+/, '');
-    if (!path || path.split('/').includes('..')) throw new Error(`Ungültiger Pfad im Archiv: ${f.name}`);
-    if (seen.has(path)) throw new Error(`Doppelter Pfad im Archiv: ${path}`);
+    if (!path || path.split('/').includes('..')) throw new Error(tr('core.zip.badPath', {path: f.name}));
+    if (seen.has(path)) throw new Error(tr('core.zip.dupPath', {path}));
     seen.add(path);
     const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
     return {name: enc.encode(path), data, crc: crc32(data)};

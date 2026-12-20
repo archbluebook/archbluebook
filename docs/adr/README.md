@@ -18,6 +18,7 @@ This is where it says why ArchBluebook is built the way it is. Every decision is
 | [0012](0012-mcp-server-in-the-desktop-app.md) | MCP server in the desktop app | accepted |
 | [0013](0013-interfaces-as-connections-across-the-system-boundary.md) | Interfaces as connections across the system boundary | accepted |
 | [0014](0014-mit-license-and-open-core.md) | MIT License, open core | accepted |
-| [0015](0015-documentation-and-comments-in-english.md) | Documentation and comments in English, UI German for now | accepted |
+| [0015](0015-documentation-and-comments-in-english.md) | Documentation and comments in English, UI German for now | accepted, UI part superseded by 0016 |
+| [0016](0016-bilingual-user-interface.md) | User interface in German and English | accepted |
 
 A new decision starts as a copy of [template.md](template.md) with the next number and gets a row in this table.

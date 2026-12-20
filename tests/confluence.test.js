@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { confluencePackage, confluencePages, defaultPrefix, pngSize, LABEL } from '../src/core/confluence.js';
 import { buildRules, computeRoutes } from '../src/core/routing.js';
 import { interfacesOf } from '../src/core/interfaces.js';
+import { setLang } from '../src/core/i18n.js';
 import { sample } from './helpers.js';
 
 const derive = m => { const R = computeRoutes(m); return [m, R, buildRules(m, R)]; };
@@ -135,6 +136,12 @@ describe('Confluence export: package', () => {
     images: {overview: png(3000, 1600), context: png(2296, 1100), deployment: png(1800, 900), deploymentSvg: '<svg/>'}});
   const file = name => pack.files.find(f => f.name === `kundenportal-confluence/${name}`);
 
+  it('names its language and carries the German instructions', () => {
+    expect(JSON.parse(file('manifest.json').data).lang).toBe('de');
+    expect(pack.readme).toBe('LIESMICH.txt');
+    expect(file('README.txt')).toBeUndefined();
+  });
+
   it('reads the image size from the PNG header', () => {
     expect(pngSize(png(640, 480))).toEqual({w: 640, h: 480});
     expect(pngSize(new Uint8Array(10))).toBe(null);
@@ -169,5 +176,58 @@ describe('Confluence export: package', () => {
     expect(p.files.some(f => f.name.includes('anhaenge/'))).toBe(false);
     expect(p.manifest.pages[0].attachments).toEqual([]);
     expect(p.files.find(f => f.name.endsWith('01-root.xml')).data).not.toContain('ac:image');
+  });
+});
+
+describe('Confluence export in English', () => {
+  const english = () => { setLang('en'); const pages = confluencePages(M, R, rules, {date}); return {pages, by: Object.fromEntries(pages.map(p => [p.key, p]))}; };
+
+  it('page titles, labels and headings follow the language, names from the model stay', () => {
+    const {pages, by} = english();
+    expect(pages[0].title).toBe('Kundenportal, Produktion – Architecture');
+    expect(['deployment', 'zones', 'nodes', 'conns', 'ifcs', 'fws', 'tickets'].map(k => by[k].title.split(' – ')[1])).toEqual(['Deployment view', 'Network zones', 'Components', 'Connections', 'Interfaces', 'Firewall clearances', 'Tickets']);
+    for (const n of M.nodes) expect(by['node:' + n.id].title).toBe(`Kundenportal, Produktion – ${n.name}`);
+    expect(by['node:' + M.nodes[0].id].labels).toEqual([LABEL, LABEL + '-component']);
+    expect(by['ifc:' + interfacesOf(M)[0].conn.id].labels).toEqual([LABEL, LABEL + '-interface']);
+    expect(by['fw:' + M.fws[0].id].labels).toEqual([LABEL, LABEL + '-firewall']);
+    expect(by.root.body).toContain('ArchBluebook generates these pages from the architecture model (model v1.4), as of 2026-12-19.');
+    for (const h of ['Key figures', 'Pages']) expect(by.root.body).toContain(`<h2>${h}</h2>`);
+    expect(by.root.body).toContain('<th>Firewall rules</th>');
+    expect(by.zones.body).toContain('<th>Zone</th><th>Kind</th><th>Provider</th><th>Network, location</th><th>Components</th>');
+    for (const p of pages) { expect(wellFormed(p.body), p.title).toBe(true); expect(p.body, p.title).not.toMatch(/Erzeugt mit|Änderungen gehören/); }
+    const titles = new Set(pages.map(p => p.title));
+    for (const p of pages) for (const m of p.body.matchAll(/ri:content-title="([^"]*)"/g)) expect(titles.has(m[1].replace(/&amp;/g, '&')), `${p.title} → ${m[1]}`).toBe(true);
+  });
+
+  it('stored German values are shown in English: criticality, validity, ticket state, status', () => {
+    const {by} = english();
+    const n = M.nodes.find(x => x.crit === 'hoch');
+    expect(by['node:' + n.id].body).toContain('<th>Criticality</th><td>high</td>');
+    expect(by.nodes.body).toContain('<td>high</td>');
+    expect(by.nodes.body).not.toMatch(/<td>(hoch|mittel|niedrig)<\/td>/);
+    const fw = by['fw:' + M.fws[0].id].body;
+    expect(fw).toContain('<td>no expiry</td>');
+    expect(fw).not.toContain('unbefristet');
+    expect(fw).toContain('<ac:parameter ac:name="title">Implemented</ac:parameter>');
+    expect(by.tickets.body).toContain('<th>Ticket</th><th>Title</th><th>State</th><th>Date</th><th>Requested by</th><th>Rules</th>');
+    expect(by.tickets.body).toMatch(/<td>(Implemented|In approval|Expired|No rule)<\/td>/);
+    expect(by.tickets.body).not.toMatch(/<td>(Umgesetzt|In Genehmigung|Abgelaufen|Ohne Regel)<\/td>/);
+    expect(by.fws.body).toContain('<th>Rules</th><th>Implemented</th><th>Requested</th><th>Ticket missing</th><th>Expired</th>');
+  });
+
+  it('the package names its language, with English instructions and file names', () => {
+    setLang('en');
+    const pack = confluencePackage(M, R, rules, {date, appVersion: '1.2.3', script: '// script', project: '{}', csv: 'a;b', images: {overview: new Uint8Array(3), context: new Uint8Array(3), deployment: new Uint8Array(3), deploymentSvg: '<svg/>'}});
+    const file = name => pack.files.find(f => f.name === `kundenportal-confluence/${name}`);
+    expect(pack.manifest.lang).toBe('en');
+    expect(JSON.parse(file('manifest.json').data).lang).toBe('en');
+    expect(pack.readme).toBe('README.txt');
+    expect(file('LIESMICH.txt')).toBeUndefined();
+    expect(file('README.txt').data).toContain('Kundenportal, Produktion – Architecture\nConfluence package, generated with ArchBluebook 1.2.3 on 2026-12-19.\n');
+    expect(file('README.txt').data).toContain('    Kundenportal, Produktion – Components');
+    expect(file('README.txt').data).toContain('Every generated page carries the label "archbluebook".');
+    for (const n of ['attachments/kundenportal-overview.png', 'attachments/kundenportal-context.png', 'attachments/kundenportal-deployment.png', 'attachments/kundenportal-firewall-rules.csv', 'attachments/kundenportal.archbluebook', 'pages/01-root.xml']) expect(file(n), n).toBeTruthy();
+    expect(pack.manifest.pages[0]).toMatchObject({file: 'pages/01-root.xml', attachments: ['attachments/kundenportal-overview.png', 'attachments/kundenportal.archbluebook']});
+    expect(pack.files.some(f => /seiten\/|anhaenge\//.test(f.name))).toBe(false);
   });
 });

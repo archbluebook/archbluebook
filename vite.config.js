@@ -11,5 +11,5 @@ export default defineConfig({
   // release/ and mockup/ are not part of the UI: changes there should not reload the page
   server: { port: 5173, strictPort: true, watch: { ignored: ['**/release/**', '**/mockup/**'] } },
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
-  test: { environment: 'node', include: ['tests/**/*.test.js'] }
+  test: { environment: 'node', include: ['tests/**/*.test.js'], setupFiles: ['tests/setup.js'] }
 });
