@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 
 ### Hinzugefügt
 
+- Für die Veröffentlichung: Verhaltenskodex, Vorlagen für Fehlerberichte, Ideen und Pull Requests, monatliche Aktualisierung der Abhängigkeiten, README mit Bildern aller Ansichten.
 - Gruppen als neue Fläche, die ordnet, ohne ein eigenes Netz zu sein. Damit lassen sich Cloud-Strukturen nachbauen und beliebig schachteln: Subscription, Resource Group, VNet, Subnetz, AKS-Cluster und Namespace in Azure, Account, Region, Availability Zone, VPC, Subnet, EKS und ECS in AWS, Ordner, Projekt, Region, VPC, Subnetz und GKE in Google Cloud. Die Rolle steht als Marke im Kopf der Fläche.
 - Rund 300 Bausteine in der Palette, nach Bereichen gegliedert: die üblichen Dienste von Azure, AWS und Google Cloud (etwa Event Hubs, Databricks, Key Vault, Lambda, BigQuery), Kubernetes und verbreitete Produkte wie Kafka, Snowflake oder Keycloak.
 - Suche über alle Bausteine der Palette.
@@ -33,6 +34,7 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 
 ### Geändert
 
+- Die Lizenz ist jetzt MIT statt Apache 2.0, siehe [ADR 0014](docs/adr/0014-mit-lizenz-und-offener-kern.md).
 - Ruhigere Oberfläche: keine Schrift unter 12 px, Abschnittsbeschriftungen ohne Versalien, einheitliche Abstände und Radien.
 - Seitenleisten zeigen nur das Wesentliche. Seltenes wie Objektgruppe, Darstellung, Szenarien und Zonenliste steht in einklappbaren Abschnitten.
 - Bedienhinweise stehen im Dialog „Bedienung“ hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in den Seitenleisten.

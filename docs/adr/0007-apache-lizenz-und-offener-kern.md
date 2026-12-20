@@ -1,6 +1,6 @@
 # ADR 0007: Apache-Lizenz 2.0, offener Kern
 
-- Status: angenommen
+- Status: abgelöst durch [ADR 0014](0014-mit-lizenz-und-offener-kern.md)
 - Datum: 2026-12-19
 
 ## Kontext

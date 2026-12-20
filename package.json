@@ -2,8 +2,26 @@
   "name": "archbluebook",
   "version": "0.1.0",
   "description": "Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "author": "ArchBluebook contributors",
+  "homepage": "https://github.com/archbluebook/archbluebook#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/archbluebook/archbluebook.git"
+  },
+  "bugs": {
+    "url": "https://github.com/archbluebook/archbluebook/issues"
+  },
+  "keywords": [
+    "architecture",
+    "documentation",
+    "diagram",
+    "firewall",
+    "network",
+    "archimate",
+    "mcp",
+    "electron"
+  ],
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

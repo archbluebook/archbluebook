@@ -1,6 +1,6 @@
 # Bestandteile Dritter
 
-ArchBluebook selbst steht unter der Apache-Lizenz 2.0. Die Pakete enthalten außerdem:
+ArchBluebook selbst steht unter der [MIT-Lizenz](LICENSE). Die Pakete enthalten außerdem:
 
 | Bestandteil | Wofür | Lizenz |
 | --- | --- | --- |

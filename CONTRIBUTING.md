@@ -1,6 +1,6 @@
 # Beitragen
 
-Danke für das Interesse an ArchBluebook. Fehlerberichte, Ideen und Pull Requests sind willkommen.
+Danke für das Interesse an ArchBluebook. Fehlerberichte, Ideen und Pull Requests sind willkommen. Für den Umgang miteinander gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
 
 ## Einrichten
 
@@ -32,10 +32,10 @@ Wer die Technik, das Dateiformat, das Sicherheitsmodell oder die Lizenz berührt
 
 ## Fehler melden
 
-Hilfreich sind: Betriebssystem, Version von ArchBluebook (Menü, „Über ArchBluebook“), die Schritte bis zum Fehler und, wenn möglich, eine Projektdatei, die ihn zeigt. Bitte vorher echte Adressen, Namen und Ticketnummern entfernen.
+Am einfachsten über die [Vorlage für Fehlerberichte](https://github.com/archbluebook/archbluebook/issues/new/choose). Hilfreich sind: Betriebssystem, Version von ArchBluebook (Menü, „Über ArchBluebook“), die Schritte bis zum Fehler und, wenn möglich, eine Projektdatei, die ihn zeigt. Bitte vorher echte Adressen, Namen und Ticketnummern entfernen.
 
 Sicherheitslücken bitte nicht als öffentliches Issue, siehe [SECURITY.md](SECURITY.md).
 
 ## Lizenz der Beiträge
 
-Beiträge stehen unter derselben Lizenz wie das Projekt, der [Apache-Lizenz 2.0](LICENSE). Eine gesonderte Vereinbarung (CLA) gibt es nicht. Mit einem Pull Request bestätigst du, dass du den Beitrag unter dieser Lizenz einreichen darfst.
+Beiträge stehen unter derselben Lizenz wie das Projekt, der [MIT-Lizenz](LICENSE). Eine gesonderte Vereinbarung (CLA) gibt es nicht. Mit einem Pull Request bestätigst du, dass du den Beitrag unter dieser Lizenz einreichen darfst.

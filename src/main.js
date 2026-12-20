@@ -260,7 +260,7 @@ const COMMANDS = {
   'export-confluence': exportConfluence,
   mcp: () => (io.isDesktop ? mcpDialog({desktop: io.desktop, saveSkill, toast}) : toast('Den MCP-Server gibt es nur in der Desktop-App.')),
   print, theme: toggleTheme, help, fit: () => { if (S.view === 'canvas') fit(); },
-  about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der Apache-Lizenz 2.0.`, ok: 'Schließen', cancel: false}),
+  about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der MIT-Lizenz.`, ok: 'Schließen', cancel: false}),
   // nur aus der Desktop-App
   'open-data': f => guard().then(ok => { if (ok) load(f.text, {name: f.name, path: f.path}); }),
   'request-close': async () => { if (await guard()) { if (act.doc.dirty) discardAutosave(); io.desktop.closeNow(); } else io.desktop.cancelClose(); }

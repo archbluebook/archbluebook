@@ -6,7 +6,7 @@ Anleitung für KI-Agenten und Menschen, die an ArchBluebook arbeiten. Sie beschr
 
 ArchBluebook dokumentiert die Architektur von Enterprise-Systemen über mehrere Netze hinweg. Ein Modell (Zonen, Bausteine, Firewalls, Verbindungen) speist sechs Ansichten: Canvas, Schnittstellen, Deployment View, Firewall-Freigaben, Komponenten, 3D-Ansicht. Die Oberfläche ist eine Web-Anwendung ohne Framework, die Desktop-App eine Electron-Hülle darum. Die Desktop-App bringt einen MCP-Server mit, über den KI-Werkzeuge das offene Projekt lesen und ändern.
 
-Das Projekt ist Open Source unter Apache-2.0 und verfolgt zunächst keinen kommerziellen Zweck.
+Das Projekt ist Open Source unter der MIT-Lizenz und verfolgt zunächst keinen kommerziellen Zweck.
 
 ## Befehle
 
@@ -52,6 +52,8 @@ scripts/               Entwicklungsstart, Symbol, Beispieldatei, Release, Hochla
 tests/                 vitest
 docs/adr/              Architekturentscheidungen
 docs/dateiformat.md    Aufbau der Projektdatei
+docs/screenshot-*.png  Bilder der Ansichten für das README
+.github/              Workflows (CI, Release, Pages), Vorlagen für Issues und Pull Requests, Dependabot
 mockup/                der ursprüngliche Prototyp als Gestaltungsreferenz, nicht Teil des Builds
 ```
 
