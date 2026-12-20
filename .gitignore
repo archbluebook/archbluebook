@@ -6,5 +6,5 @@ release/
 .vite/
 coverage/
 
-# lokale Einstellungen von Werkzeugen
+# local tool settings
 .claude/settings.local.json

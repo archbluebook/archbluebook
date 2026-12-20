@@ -1,48 +1,49 @@
 # Changelog
 
-Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
+All notable changes to ArchBluebook. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Hinzugefügt
+### Added
 
-- Für die Veröffentlichung: Verhaltenskodex, Vorlagen für Fehlerberichte, Ideen und Pull Requests, monatliche Aktualisierung der Abhängigkeiten, README mit Bildern aller Ansichten.
-- Gruppen als neue Fläche, die ordnet, ohne ein eigenes Netz zu sein. Damit lassen sich Cloud-Strukturen nachbauen und beliebig schachteln: Subscription, Resource Group, VNet, Subnetz, AKS-Cluster und Namespace in Azure, Account, Region, Availability Zone, VPC, Subnet, EKS und ECS in AWS, Ordner, Projekt, Region, VPC, Subnetz und GKE in Google Cloud. Die Rolle steht als Marke im Kopf der Fläche.
-- Rund 300 Bausteine in der Palette, nach Bereichen gegliedert: die üblichen Dienste von Azure, AWS und Google Cloud (etwa Event Hubs, Databricks, Key Vault, Lambda, BigQuery), Kubernetes und verbreitete Produkte wie Kafka, Snowflake oder Keycloak.
-- Suche über alle Bausteine der Palette.
-- 23 neue Bausteintypen mit eigenem Symbol, darunter Serverless-Funktion, Event-Streaming, Data Warehouse, Datenplattform, Cache, Secrets, DNS, CDN, VPN, KI-Dienst und CI/CD.
-- Zone „Intranet“.
-- Firewall-Schablonen der Clouds: Network Security Group, Azure Firewall, Security Group, Network ACL, VPC-Firewallregeln, NetworkPolicy.
-- Canvas mit Zonen, Teilnetzen, Clustern, Namespaces, Bausteinen, Firewalls und Verbindungen: anlegen, verschieben, Größe ändern, verbinden, löschen.
-- Firewall-Freigaben: aus Verbindungen und Übergängen abgeleitete Regeln mit Status und Ticket je Firewall, Objektgruppen, Zusatzregeln, Zonenmatrix, Ticketliste.
-- Deployment View als Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2.
-- Komponentenseiten mit Zweck, Betrieb, Schnittstellen, Entscheidungen und Links.
-- 3D-Ansicht mit freier Drehung und animierten Datenflüssen.
-- Projektdatei `.archbluebook` (JSON, ein Eintrag je Zeile), Öffnen, Speichern, automatische Zwischenspeicherung.
-- Rückgängig und Wiederholen für alle Änderungen am Modell.
-- Export als SVG, PNG, CSV, Markdown und ArchiMate-Austauschdatei (experimentell), Drucken.
-- Desktop-App für Windows, macOS und Linux mit nativem Menü und Dateizuordnung.
-- Ansicht „Schnittstellen“: Ein Kontextdiagramm zeigt das System mit seinen Nachbarsystemen, je Schnittstelle eine Kante mit Zweck und Technologie. Ein Verzeichnis listet alle Schnittstellen als Tabelle.
-- Schnittstellenvertrag je Kante: Partner, Support, Verfügbarkeit, Mengen, Daten, technische Benutzer mit Berechtigungen und Verweise. Der Stand (Vertrag fehlt, Entwurf, vereinbart, beendet) steht im Diagramm und im Verzeichnis.
-- Bausteine lassen sich im Canvas als Nachbarsystem kennzeichnen. Jede Verbindung zwischen dem System und einem Nachbarsystem gilt als Schnittstelle.
-- Export „Schnittstellen als Markdown“, das Kontextdiagramm als SVG und PNG. Beim Drucken der Ansicht folgen alle Verträge auf das Diagramm.
-- Das Confluence-Paket enthält die Seite „Schnittstellen“ mit Kontextdiagramm und Verzeichnis, darunter je Schnittstelle eine Seite mit dem Vertrag.
-- Der MCP-Server kennt die Schnittstellen: KI-Werkzeuge kennzeichnen Nachbarsysteme (`external`), schreiben Schnittstellenverträge (`contract`), sehen das Kontextdiagramm als Bild und exportieren die Verträge als Markdown.
-- MCP-Server in der Desktop-App: KI-Werkzeuge wie Claude Code oder Codex lesen und ändern das offene Projekt über 15 Werkzeuge, ordnen ohne Koordinaten selbst an, legen auch Gruppen mit Rolle an (Subscription, Resource Group, VPC) und sehen das Ergebnis als Bild. Adresse und Einrichtung stehen unter „MCP-Verbindung …“.
-- Skill „architekturdokumentation“, den der MCP-Server mitliefert: Architekturdokumentation aus einer Codebasis neu erstellen oder aktualisieren.
-- Export als Confluence-Paket: ein ZIP-Archiv mit dem Seitenbaum (Übersicht, Deployment View, Netzwerkzonen, je Komponente und je Firewall eine Seite, Verbindungen, Tickets), den Diagrammen und einem Skript, das die Seiten in Confluence Cloud oder Data Center anlegt und später aktualisiert.
+- For going public: code of conduct, templates for bug reports, ideas and pull requests, monthly dependency updates, README with images of all views.
+- Groups as a new area that organizes without being a network of its own. They make it possible to model cloud structures and nest them to any depth: subscription, resource group, VNet, subnet, AKS cluster and namespace in Azure, account, region, availability zone, VPC, subnet, EKS and ECS in AWS, folder, project, region, VPC, subnet and GKE in Google Cloud. The role is shown as a badge in the header of the area.
+- Around 300 components in the palette, organized by domain: the common services of Azure, AWS and Google Cloud (such as Event Hubs, Databricks, Key Vault, Lambda, BigQuery), Kubernetes and widespread products such as Kafka, Snowflake or Keycloak.
+- Search across all components of the palette.
+- 23 new component types with their own icon, among them serverless function, event streaming, data warehouse, data platform, cache, secrets, DNS, CDN, VPN, AI service and CI/CD.
+- Zone "Intranet".
+- Firewall stencils of the clouds: Network Security Group, Azure Firewall, Security Group, Network ACL, VPC firewall rules, NetworkPolicy.
+- Canvas with zones, subnets, clusters, namespaces, components, firewalls and connections: create, move, resize, connect, delete.
+- Firewall clearances: rules derived from connections and crossings with status and ticket per firewall, object groups, extra rules, zone matrix, ticket list.
+- Deployment view as a sheet with title block and legend, modeled on ArchiMate 3.2.
+- Component pages with purpose, operations, interfaces, decisions and links.
+- 3D view with free rotation and animated data flows.
+- Project file `.archbluebook` (JSON, one entry per line), open, save, autosave.
+- Undo and redo for all changes to the model.
+- Export as SVG, PNG, CSV, Markdown and ArchiMate exchange file (experimental), print.
+- Desktop app for Windows, macOS and Linux with native menu and file association.
+- View "Schnittstellen" (interfaces): a context diagram shows the system with its neighboring systems, one edge per interface with purpose and technology. An index lists all interfaces as a table.
+- Interface contract per edge: partner, support, availability, volumes, data, technical users with permissions and references. The state (contract missing, draft, agreed, ended) is shown in the diagram and in the index.
+- Components can be marked as a neighboring system in the canvas. Every connection between the system and a neighboring system counts as an interface.
+- Export "Schnittstellen als Markdown" (interfaces as Markdown), the context diagram as SVG and PNG. When the view is printed, all contracts follow the diagram.
+- The Confluence package contains the page "Schnittstellen" with context diagram and index, and below it one page per interface with its contract.
+- The MCP server knows the interfaces: AI tools mark neighboring systems (`external`), write interface contracts (`contract`), see the context diagram as an image and export the contracts as Markdown.
+- MCP server in the desktop app: AI tools such as Claude Code or Codex read and change the open project through 15 tools, lay things out themselves without coordinates, also create groups with a role (subscription, resource group, VPC) and see the result as an image. Address and setup are under "MCP-Verbindung …".
+- Skill "architekturdokumentation" that the MCP server ships: create architecture documentation from a codebase or bring it up to date.
+- Export as a Confluence package: a ZIP archive with the page tree (overview, deployment view, network zones, one page per component and per firewall, connections, tickets), the diagrams and a script that creates the pages in Confluence Cloud or Data Center and updates them later.
 
-### Geändert
+### Changed
 
-- Die Lizenz ist jetzt MIT statt Apache 2.0, siehe [ADR 0014](docs/adr/0014-mit-lizenz-und-offener-kern.md).
-- Ruhigere Oberfläche: keine Schrift unter 12 px, Abschnittsbeschriftungen ohne Versalien, einheitliche Abstände und Radien.
-- Seitenleisten zeigen nur das Wesentliche. Seltenes wie Objektgruppe, Darstellung, Szenarien und Zonenliste steht in einklappbaren Abschnitten.
-- Bedienhinweise stehen im Dialog „Bedienung“ hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in den Seitenleisten.
-- Palette als Liste mit Auswahlfeld für den Bausteinsatz, Werkzeugleiste als Symbolknöpfe, Farbschema im Menü.
-- Firewall-Freigaben: Die Detailspalte erscheint erst, wenn eine Regel oder ein Ticket gewählt ist.
-- Die Tabelle auf der Komponentenseite heißt „Verbindungen“ statt „Schnittstellen“. Schnittstellen sind jetzt nur noch die Verbindungen über die Systemgrenze.
-- Die Tastenkürzel der Ansichten haben sich um eins verschoben: „Schnittstellen“ liegt auf 2, die 3D-Ansicht auf 6.
-- Das Beispiel „Kundenportal“ kennzeichnet neun Nachbarsysteme und enthält sieben Schnittstellenverträge.
-- Die Legende im Canvas erscheint erst mit der ersten Verbindung oder Firewall, hält mehr Abstand zur Zeichnung und nennt nur, was in der Zeichnung vorkommt.
-- Flächen liegen nach Größe übereinander. Eine Fläche ist damit immer anklickbar, auch wenn die umschließende später angelegt wurde.
-- Neue Zonen sind größer (480 × 340).
+- Documentation, code comments and test titles are now in English, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md). The user interface stays German for now.
+- The license is now MIT instead of Apache 2.0, see [ADR 0014](docs/adr/0014-mit-license-and-open-core.md).
+- Calmer UI: no type below 12 px, section labels without all caps, uniform spacing and radii.
+- Sidebars show only the essentials. Rarely used items such as object group, appearance, scenarios and zone list are in collapsible sections.
+- Usage hints are in the dialog "Bedienung" (usage) behind the question mark in the toolbar instead of permanently in the sidebars.
+- Palette as a list with a select box for the stencil set, toolbar as icon buttons, color scheme in the menu.
+- Firewall clearances: the detail column only appears once a rule or a ticket is selected.
+- The table on the component page is called "Verbindungen" (connections) instead of "Schnittstellen" (interfaces). Interfaces are now only the connections across the system boundary.
+- The keyboard shortcuts of the views have shifted by one: "Schnittstellen" is on 2, the 3D view on 6.
+- The sample "Kundenportal" marks nine neighboring systems and contains seven interface contracts.
+- The legend in the canvas only appears with the first connection or firewall, keeps more distance from the drawing and names only what occurs in the drawing.
+- Areas are stacked by size. An area can therefore always be clicked, even if the enclosing one was created later.
+- New zones are larger (480 × 340).

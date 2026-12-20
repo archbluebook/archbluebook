@@ -1,15 +1,15 @@
-// Alle Änderungen am Modell laufen über dieses Modul: anlegen, löschen, Felder setzen, rückgängig, wiederholen.
-// Jede abgeschlossene Änderung endet mit commit(). Das legt einen Stand für "Rückgängig" ab und meldet 'change'.
+// All changes to the model go through this module: create, delete, set fields, undo, redo.
+// Every completed change ends with commit(). That stores a state for "Rückgängig" and emits 'change'.
 import { M, setM, S, R, D, nd, fwBy, cn, areaBy, segBy, segAt, segName, recompute, emit, fwsOf, inRect } from './state.js';
 import { TYPES, PROV, ROLES, FW_LBL } from './catalog.js';
 import { nextId, slug, snap, today, setPath } from './util.js';
 import { setContractField } from './interfaces.js';
 
-/* ---------- Dokumentzustand und Verlauf ---------- */
-// saved: der Stand, der zuletzt geladen oder gespeichert wurde. Daran misst sich, ob es ungespeicherte Änderungen gibt.
+/* ---------- Document state and history ---------- */
+// saved: the state that was last loaded or saved. It determines whether there are unsaved changes.
 export const doc = {dirty: false, path: null, name: null, handle: null, saved: null};
 const hist = {undo: [], redo: [], last: '', max: 100};
-let held = false;   // ein Stapel läuft: commit() rechnet nur neu, der Rückgängig-Schritt entsteht am Ende
+let held = false;   // a batch is running: commit() only recomputes, the undo step is created at the end
 let toastFn = () => {};
 export const onToast = fn => { toastFn = fn; };
 const toast = msg => toastFn(msg);
@@ -17,7 +17,7 @@ const toast = msg => toastFn(msg);
 export const canUndo = () => hist.undo.length > 0;
 export const canRedo = () => hist.redo.length > 0;
 
-/** Schließt eine Änderung ab. */
+/** Completes a change. */
 export function commit(quiet = false) {
   recompute();
   if (held) return;
@@ -43,8 +43,8 @@ export function undo() { if (!hist.undo.length) return false; hist.redo.push(his
 export function redo() { if (!hist.redo.length) return false; hist.undo.push(hist.last); restore(hist.redo.pop()); return true; }
 
 /**
- * Führt mehrere Aktionen als einen Rückgängig-Schritt aus. Meldungen werden gesammelt statt angezeigt, die Auswahl bleibt stehen.
- * Wirft fn einen Fehler, bleibt das Modell, wie es war.
+ * Runs several actions as one undo step. Messages are collected instead of shown, the selection stays as it is.
+ * If fn throws, the model stays as it was.
  * @returns {{result: any, notes: string[]}}
  */
 export function batch(fn) {
@@ -63,7 +63,7 @@ export function batch(fn) {
   }
 }
 
-// Auswahl und Merker auf gelöschte Elemente zurücksetzen
+// Reset the selection and markers that point to deleted elements
 function fixSelection() {
   const s = S.sel;
   if (s && !({node: nd, fw: fwBy, conn: cn, area: areaBy}[s.t] || (() => null))(s.id)) S.sel = null;
@@ -76,7 +76,7 @@ function fixSelection() {
   if (S.scen !== 'all' && S.scen !== 'open' && !M.scenarios.some(x => x.id === S.scen)) S.scen = 'all';
 }
 
-/** Ersetzt das geladene Projekt. */
+/** Replaces the loaded project. */
 export function loadProject(project, file = {}) {
   setM(project);
   Object.assign(S, {sel: null, fitted: false, scen: 'all', fwSel: 'all', fwTab: 'rules', fwFilter: 'all', fwQuery: '', ruleSel: null, ticketSel: null, docSel: null, docEdit: false});
@@ -96,14 +96,14 @@ export function markSaved(file = {}) {
   emit('saved');
 }
 
-/* ---------- Freigaben erhalten, wenn sich Wege ändern ---------- */
-// Stand je Verbindung und Firewall vor einer Änderung an Lage oder Topologie
+/* ---------- Keeping clearances when routes change ---------- */
+// State per connection and firewall before a change to position or topology
 function clearancesBefore() {
   const m = new Map();
   for (const r of D.rules) if (r.conn) { if (!m.has(r.conn)) m.set(r.conn, {}); m.get(r.conn)[r.fw] = {status: r.status, ticket: r.ticket}; }
   return m;
 }
-// Danach: Firewalls, die weiter auf dem Weg liegen, behalten ihre Freigabe. Neue Firewalls brauchen eine.
+// Afterwards: firewalls that are still on the route keep their clearance. New firewalls need one.
 function keepClearances(before) {
   recompute();
   let changed = 0;
@@ -121,7 +121,7 @@ function keepClearances(before) {
   if (changed) recompute();
   return changed;
 }
-// Bausteine ihrem Segment zuordnen. Die Zone ergibt sich aus der Lage.
+// Assign components to their segment. The zone follows from the position.
 function resegment() {
   let moved = 0;
   for (const n of M.nodes) { const s = segAt(n.x, n.y); if (s !== n.seg) { n.seg = s; moved++; } }
@@ -129,7 +129,7 @@ function resegment() {
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/* ---------- Anlegen ---------- */
+/* ---------- Create ---------- */
 function uniqueName(base, list, key = 'name') {
   if (!list.some(o => o[key] === base)) return base;
   let i = 2;
@@ -137,7 +137,7 @@ function uniqueName(base, list, key = 'name') {
   return `${base} ${i}`;
 }
 
-/** Legt einen Baustein an. it = [Typ, Name, Technologie] */
+/** Creates a component. it = [type, name, technology] */
 export function addNode(it, x, y) {
   const seg = segAt(x, y), id = nextId('n', M.nodes), name = uniqueName(it[1], M.nodes);
   M.nodes.push({id, name, tech: it[2] || TYPES[it[0]].label, type: it[0], ext: TYPES[it[0]].cat === 'ext', seg, x: snap(x), y: snap(y), owner: '', crit: 'mittel', desc: '',
@@ -161,9 +161,9 @@ export function duplicateNode(id) {
 const AREA_SIZE = {zone: [480, 340], subzone: [280, 170], group: [340, 230], cluster: [320, 200], ns: [180, 110]};
 const AREA_NAME = {subzone: 'Teilnetz', group: 'Gruppe', cluster: 'Cluster', ns: 'ns: neu'};
 /**
- * Legt eine Fläche an: Zone, Teilnetz, Gruppe, Cluster oder Namespace. x, y ist die Mitte.
- * role: wahlweise eine Rolle aus ROLES, etwa 'az-rg' für eine Resource Group. Sie bestimmt Namen, Größe und Marke im Kopf.
- * opt: {w, h, label, sub, inline} für Flächen mit festen Maßen und fertiger Beschriftung
+ * Creates an area: zone, subnet, group, cluster or namespace. x, y is the center.
+ * role: optionally a role from ROLES, e.g. 'az-rg' for a resource group. It determines name, size and the badge in the header.
+ * opt: {w, h, label, sub, inline} for areas with fixed dimensions and a ready-made label
  */
 export function addArea(kind, prov, x, y, role, opt = {}) {
   const ro = ROLES[role] && ROLES[role].kind === kind ? ROLES[role] : null, size = (ro && ro.size) || AREA_SIZE[kind];
@@ -178,7 +178,7 @@ export function addArea(kind, prov, x, y, role, opt = {}) {
     M.segments.push({id: a.seg, name: a.label});
     if (opt.inline) a.inline = true;
   } else a.label = opt.label || uniqueName(ro ? ro.name : AREA_NAME[kind], M.areas, 'label');
-  // Reihenfolge in der Datei: Zone, Teilnetz und Gruppe, Cluster, Namespace. Gezeichnet wird nach Größe, siehe stacked().
+  // Order in the file: zone, subnet and group, cluster, namespace. Drawing order is by size, see stacked().
   const rank = {zone: 0, subzone: 1, group: 1, cluster: 2, ns: 3};
   let i = M.areas.length;
   while (i > 0 && rank[M.areas[i - 1].kind] > rank[kind]) i--;
@@ -190,13 +190,13 @@ export function addArea(kind, prov, x, y, role, opt = {}) {
   return id;
 }
 
-// Abstand eines Punkts zu einer Fläche, 0 wenn er darin liegt
+// Distance from a point to an area, 0 if it lies inside
 const distTo = (a, x, y) => Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h));
 
 /**
- * Legt eine Firewall an. Liegt sie zwischen zwei Zonen oder auf dem Rand eines Teilnetzes, entsteht der Übergang gleich mit.
- * preset: wahlweise {name, kind, vendor}, etwa für eine Network Security Group.
- * between: [Segment, Segment] legt das Paar fest, statt die zwei nächsten Zonen zu nehmen. Gibt es den Übergang schon, kommt die Firewall in Reihe dazu.
+ * Creates a firewall. If it lies between two zones or on the edge of a subnet, the crossing is created along with it.
+ * preset: optionally {name, kind, vendor}, e.g. for a Network Security Group.
+ * between: [segment, segment] sets the pair instead of taking the two nearest zones. If the crossing already exists, the firewall is added in series.
  */
 export function addFw(x, y, preset = {}, between = null) {
   const id = nextId('fw', M.fws), before = clearancesBefore();
@@ -204,7 +204,7 @@ export function addFw(x, y, preset = {}, between = null) {
   let pair = null;
   if (between) { if (segBy(between[0]) && segBy(between[1]) && between[0] !== between[1]) pair = [between[0], between[1]]; }
   else {
-    // die zwei nächsten Segmente in Reichweite
+    // the two nearest segments within reach
     const near = [];
     for (const a of [...M.areas].filter(o => o.seg).sort((p, q) => distTo(p, f.x, f.y) - distTo(q, f.x, f.y) || p.w * p.h - q.w * q.h)) {
       if (distTo(a, f.x, f.y) > 140 || near.some(o => o.seg === a.seg)) continue;
@@ -232,7 +232,7 @@ export function addFw(x, y, preset = {}, between = null) {
   return id;
 }
 
-/** Legt eine Verbindung an oder wählt die vorhandene. */
+/** Creates a connection or selects the existing one. */
 export function addConn(from, to) {
   const ex = M.conns.find(c => c.from === from && c.to === to);
   if (ex) { S.sel = {t: 'conn', id: ex.id}; emit('select'); return ex.id; }
@@ -254,7 +254,7 @@ export function swapConn(id) {
   commit();
 }
 
-/** Übergang zwischen zwei Segmenten über eine oder zwei Firewalls */
+/** Crossing between two segments via one or two firewalls */
 export function addTransition(a, b, fws) {
   fws = fws.filter(f => fwBy(f));
   if (!segBy(a) || !segBy(b) || a === b || !fws.length) { toast('Ein Übergang braucht zwei verschiedene Zonen und mindestens eine Firewall.'); return; }
@@ -278,7 +278,7 @@ export function addJunction(name) {
   return id;
 }
 
-/* ---------- Löschen ---------- */
+/* ---------- Delete ---------- */
 const dropConn = id => { M.conns = M.conns.filter(c => c.id !== id); for (const s of M.scenarios) s.conns = s.conns.filter(c => c !== id); };
 
 export function removeSel() {
@@ -312,7 +312,7 @@ export function removeSel() {
   commit();
 }
 
-/** Löscht ein Element ohne Umweg über die Auswahl. kind: node, fw, conn, area */
+/** Deletes an element without going through the selection. kind: node, fw, conn, area */
 export function removeItem(kind, id) {
   if (!({node: nd, fw: fwBy, conn: cn, area: areaBy}[kind] || (() => null))(id)) return false;
   const sel = S.sel;
@@ -322,8 +322,8 @@ export function removeItem(kind, id) {
   return true;
 }
 
-/* ---------- Verschieben ---------- */
-/** Verschiebt eine Firewall. Angrenzende Wegpunkte und Knicke ihrer Übergänge wandern mit. */
+/* ---------- Move ---------- */
+/** Moves a firewall. Adjacent waypoints and bends of its crossings move along. */
 export function moveFw(f, nx, ny) {
   const dx = nx - f.x, dy = ny - f.y;
   if (!dx && !dy) return;
@@ -337,7 +337,7 @@ export function moveFw(f, nx, ny) {
   f.x = nx; f.y = ny;
 }
 
-/** Was mit einer Fläche zusammen wandert: Flächen und Bausteine darin, Firewalls darin oder auf dem Rand */
+/** What moves together with an area: areas and components inside it, firewalls inside it or on its edge */
 export function areaContent(a) {
   const inside = (x, y, pad = 0) => x >= a.x - pad && x <= a.x + a.w + pad && y >= a.y - pad && y <= a.y + a.h + pad;
   return {
@@ -347,7 +347,7 @@ export function areaContent(a) {
   };
 }
 
-/** Setzt einen Baustein, eine Firewall (Mitte) oder eine Fläche (links oben) an eine Stelle. Eine Fläche nimmt ihren Inhalt mit. */
+/** Places a component, a firewall (center) or an area (top left) at a position. An area takes its content along. */
 export function moveItem(kind, id, x, y) {
   const o = ({node: nd, fw: fwBy, area: areaBy}[kind] || (() => null))(id);
   if (!o) return false;
@@ -363,7 +363,7 @@ export function moveItem(kind, id, x, y) {
   return true;
 }
 
-/** Nach dem Loslassen: Zonen neu zuordnen, Freigaben nachziehen, Änderung abschließen. before = clearancesBefore() vom Beginn */
+/** After the drop: reassign zones, carry the clearances over, complete the change. before = clearancesBefore() from the start */
 export const dragStart = () => clearancesBefore();
 export function dragEnd(before, what) {
   const moved = resegment(), changed = keepClearances(before);
@@ -373,25 +373,25 @@ export function dragEnd(before, what) {
   toast(`${text || ''} ${changed ? `${plural(changed, 'Verbindung führt', 'Verbindungen führen')} über andere Firewalls und ${changed === 1 ? 'braucht eine neue Freigabe' : 'brauchen neue Freigaben'}.` : 'Wege neu berechnet.'}`.trim());
 }
 
-/* ---------- Felder setzen ---------- */
+/* ---------- Set fields ---------- */
 const OBJ = {
   node: nd, fw: fwBy, area: areaBy, conn: cn, seg: segBy, meta: () => M.meta,
   xrule: id => M.extraRules.find(x => x.id === id), ticket: id => M.tickets[id], scen: id => M.scenarios.find(x => x.id === id)
 };
 
-/** Setzt ein Feld eines Modellobjekts. kind: node, fw, area, conn, seg, meta, xrule, ticket, scen */
+/** Sets a field of a model object. kind: node, fw, area, conn, seg, meta, xrule, ticket, scen */
 export function setField(kind, id, path, value) {
   const o = OBJ[kind] && OBJ[kind](id);
   if (!o) return;
   if (kind === 'ticket' && path === 'id') return renameTicket(id, String(value).trim());
-  if ((path === 'name' || path === 'label') && kind !== 'meta' && !String(value).trim()) { emit('change'); return; }   // leere Namen verwerfen
+  if ((path === 'name' || path === 'label') && kind !== 'meta' && !String(value).trim()) { emit('change'); return; }   // discard empty names
   if (kind === 'fw' && path === 'lblpos') { if (FW_LBL[value]) o.lbl = [...FW_LBL[value]]; return commit(); }
   if (kind === 'node' && path === 'type' && !TYPES[value]) return;
   if (kind === 'node' && path === 'ext') { o.ext = !!value; return commit(); }
   if (kind === 'conn' && path.startsWith('ifc.')) { if (setContractField(o, path.slice(4), value)) commit(); return; }
   if (kind === 'conn' && /^per\.[^.]+\.(status|ticket)$/.test(path)) {
     const [, f, k] = path.split('.');
-    if (value === '') {   // wie die Verbindung
+    if (value === '') {   // same as the connection
       if (o.per && o.per[f]) { delete o.per[f][k]; if (!Object.keys(o.per[f]).length) delete o.per[f]; if (!Object.keys(o.per).length) delete o.per; }
       return commit();
     }
@@ -399,7 +399,7 @@ export function setField(kind, id, path, value) {
   } else if ((kind === 'conn' || kind === 'xrule') && path === 'ticket') value = value ? ensureTicket(value, kind === 'conn' ? o : null) : null;
   if (kind === 'area' && path === 'label') { const s = segBy(o.seg); if (s && s.name === o.label) s.name = value; }
   if (kind === 'area' && path === 'prov' && !PROV[value]) return;
-  if (kind === 'area' && path === 'role') {   // leer heißt: ohne Rolle
+  if (kind === 'area' && path === 'role') {   // empty means: no role
     if (value && !(ROLES[value] && ROLES[value].kind === o.kind)) return;
     if (value) o.role = value; else delete o.role;
     return commit();
@@ -421,8 +421,8 @@ function ensureTicket(id, c) {
   return id || null;
 }
 
-/* ---------- Schnittstellenverträge ---------- */
-/** Legt für eine Verbindung einen leeren Vertrag als Entwurf an. */
+/* ---------- Interface contracts ---------- */
+/** Creates an empty contract as a draft for a connection. */
 export function addContract(connId) {
   const c = cn(connId); if (!c) return;
   if (!c.ifc) c.ifc = {state: 'draft'};
@@ -442,14 +442,14 @@ function nextTicketId() {
   return p + String((nums.length ? Math.max(...nums) : 1000) + 1).padStart(7, '0');
 }
 
-/** Legt ein Ticket für alle noch offenen Freigaben einer Verbindung an. */
-/** Projektangaben in einem Schritt ändern. values: {name, env, modelVersion, ticketSystem, ticketUrl, ticketPrefix} */
+/** Change the project details in one step. values: {name, env, modelVersion, ticketSystem, ticketUrl, ticketPrefix} */
 export function setMeta(values) {
   for (const [k, v] of Object.entries(values)) if (k in M.meta) M.meta[k] = String(v).trim();
   if (!M.meta.name) M.meta.name = 'Projekt';
   commit();
 }
 
+/** Creates a ticket for all still-open clearances of a connection. */
 export function makeTicket(connId) {
   const c = cn(connId); if (!c) return;
   const a = nd(c.from), b = nd(c.to), id = nextTicketId(), open = D.rules.filter(r => r.conn === c.id && (r.status === 'missing' || r.status === 'undoc'));
@@ -488,7 +488,7 @@ export function removeTicket(id) {
   toast(`${id} gelöscht. Verknüpfte Regeln stehen wieder auf „Ticket fehlt“.`);
 }
 
-/* ---------- Zusatzregeln und Szenarien ---------- */
+/* ---------- Extra rules and scenarios ---------- */
 export function addExtraRule(fw) {
   if (!fwBy(fw)) return;
   const id = nextId('x', M.extraRules);

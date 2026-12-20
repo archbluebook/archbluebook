@@ -1,5 +1,5 @@
-// Bildexport: die aktuelle Ansicht als eigenständiges SVG oder als PNG.
-// Canvas und 3D-Ansicht hängen an den Stilen der Seite. Für die Datei werden die berechneten Stile in die Elemente geschrieben.
+// Image export: the current view as a standalone SVG or as PNG.
+// Canvas and 3D view depend on the styles of the page. For the file the computed styles are written into the elements.
 import { $, clamp } from '../core/util.js';
 import { S, bounds } from '../core/state.js';
 import { deploySvg } from './deploy.js';
@@ -19,7 +19,7 @@ const TEXT = ['font-family', 'font-size', 'font-weight', 'font-style', 'letter-s
 const SKIP = {'fill-opacity': '1', 'stroke-opacity': '1', opacity: '1', 'stroke-dasharray': 'none', 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'paint-order': 'normal', 'font-style': 'normal', 'letter-spacing': 'normal', 'text-anchor': 'start', 'stroke-width': '1px'};
 const UI_ONLY = '.rz,.ar-grip,.nd-handle,.ed-hit,.cx-hit,#cv-bg,.rubber';
 
-// color-mix() liefert im Browser color(srgb …). Andere Programme verstehen das oft nicht.
+// color-mix() yields color(srgb …) in the browser. Other programs often do not understand that.
 const fixColor = v => v.replace(/color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+%-]+))?\)/g, (_, r, g, b, a) => {
   const c = x => Math.round(clamp(+x, 0, 1) * 255);
   return a == null ? `rgb(${c(r)},${c(g)},${c(b)})` : `rgba(${c(r)},${c(g)},${c(b)},${a.endsWith('%') ? parseFloat(a) / 100 : +a})`;
@@ -54,7 +54,7 @@ function finish(dst, x, y, w, h, bg, title) {
   return new XMLSerializer().serializeToString(dst);
 }
 
-/** Das Canvas als SVG-Text, auch wenn gerade eine andere Ansicht offen ist. Gezeichnet wird, was im Canvas steht. */
+/** The canvas as SVG text, even while another view is open. It draws what is in the canvas. */
 export function canvasSvg(title) {
   const src = $('#cv'), dst = inlined(src), b = bounds(24);
   dst.querySelector('#world').removeAttribute('transform');
@@ -62,9 +62,9 @@ export function canvasSvg(title) {
   return finish(dst, b.x, b.y, b.w, b.h + Math.max(0, legendSpace() - 24), fixColor(getComputedStyle(src).backgroundColor), title);
 }
 
-/** Das Kontextdiagramm als SVG-Text, auch wenn gerade eine andere Ansicht offen ist. Liefert null, solange es keine Schnittstelle gibt. */
+/** The context diagram as SVG text, even while another view is open. Returns null as long as there is no interface. */
 export function contextSvg(title) {
-  // Das Bild zeigt das Diagramm ohne Auswahl: kurz so zeichnen, danach wieder wie vorher
+  // The image shows the diagram without a selection: render it that way briefly, then as before again
   const keep = {...S.ifc};
   try {
     Object.assign(S.ifc, {sel: null, tab: 'ctx', edit: false}); renderIfc();
@@ -75,7 +75,7 @@ export function contextSvg(title) {
   } finally { Object.assign(S.ifc, keep); renderIfc(); }
 }
 
-/** Die aktuelle Ansicht als SVG-Text. Liefert null, wenn die Ansicht kein Bild hat. */
+/** The current view as SVG text. Returns null if the view has no image. */
 export function viewSvg(title) {
   if (S.view === 'deployment') return deploySvg();
   if (S.view === 'canvas') return canvasSvg(title);
@@ -97,11 +97,11 @@ async function fonts() {
       return `@font-face{font-family:"${fam}";font-weight:${wt};font-style:normal;src:url(${data}) format("woff2")}`;
     }));
     fontCss = faces.join('');
-  } catch (e) { fontCss = ''; }   // ohne eingebettete Schrift nimmt das Bild die Systemschrift
+  } catch (e) { fontCss = ''; }   // without an embedded font the image falls back to the system font
   return fontCss;
 }
 
-/** Wandelt SVG-Text in ein PNG. Die Schriften werden dafür in das SVG eingebettet. */
+/** Converts SVG text into a PNG. The fonts are embedded into the SVG for that. */
 export async function svgToPng(svg, scale = 2) {
   const css = await fonts();
   if (css) svg = svg.replace(/(<svg[^>]*>)/, `$1<style>${css}</style>`);

@@ -1,5 +1,5 @@
-// Projektdatei: ein JSON-Dokument mit dem ganzen Architekturmodell.
-// Hier stehen das leere Projekt, die Prüfung beim Laden und das Schreiben.
+// Project file: a JSON document with the whole architecture model.
+// This module holds the empty project, the validation on load and the writing.
 import { TYPES, PROV, ROLES, AREA_KIND, FW_LBL, RULE_STATUS } from './catalog.js';
 import { BRAND } from './brand.js';
 import { normalizeContract } from './interfaces.js';
@@ -12,16 +12,16 @@ export function emptyProject(name = 'Neues Projekt') {
   return {
     format: FORMAT, version: VERSION,
     meta: {name, env: '', modelVersion: '0.1', ticketSystem: '', ticketUrl: '', ticketPrefix: 'REQ', confluencePrefix: ''},
-    segments: [],     // Netzsegmente: {id, name}. Jede Zone und jedes Teilnetz gehört zu einem Segment.
-    junctions: [],    // gedachte Knoten ohne Komponenten, z. B. ein Transit-Hub: {id, name}
-    areas: [],        // Flächen: Zone, Teilnetz, Gruppe, Cluster, Namespace
-    nodes: [],        // Komponenten. ext: Nachbarsystem außerhalb des eigenen Systems
-    fws: [],          // Firewalls und Security Groups
-    transitions: [],  // Übergänge zwischen Segmenten: {id, a, b, hops, sa, sb}
-    conns: [],        // Verbindungen zwischen Komponenten. ifc: Schnittstellenvertrag, wenn ein Ende ein Nachbarsystem ist
-    extraRules: [],   // Regeln, die auf einer Firewall liegen, aber zu keiner Verbindung gehören
+    segments: [],     // Network segments: {id, name}. Every zone and every subnet belongs to a segment.
+    junctions: [],    // virtual nodes without components, e.g. a transit hub: {id, name}
+    areas: [],        // Areas: zone, subnet, group, cluster, namespace
+    nodes: [],        // Components. ext: neighboring system outside our own system
+    fws: [],          // Firewalls and security groups
+    transitions: [],  // Crossings between segments: {id, a, b, hops, sa, sb}
+    conns: [],        // Connections between components. ifc: interface contract if one end is a neighboring system
+    extraRules: [],   // Rules that sit on a firewall but belong to no connection
     tickets: {},      // Tickets: {id: {title, by, date, state, url}}
-    scenarios: []     // benannte Abläufe: {id, label, conns}
+    scenarios: []     // named flows: {id, label, conns}
   };
 }
 
@@ -33,8 +33,8 @@ const group = (g, fallback) => ({name: str(g && g.name, fallback), m: pairs(g &&
 const side = s => (s && (s.ax === 'h' || s.ax === 'v') && Number.isFinite(+s.bend) ? {ax: s.ax, bend: +s.bend} : null);
 
 /**
- * Prüft ein geladenes Objekt und füllt fehlende Felder.
- * Wirft bei einer unbrauchbaren Datei einen Fehler mit verständlichem Text.
+ * Validates a loaded object and fills in missing fields.
+ * Throws an error with an understandable message if the file is unusable.
  * @returns {{project: object, warnings: string[]}}
  */
 export function normalize(raw) {
@@ -68,7 +68,7 @@ export function normalize(raw) {
     const id = uniq(n.id, 'Komponente '); if (!id) continue;
     const d = n.doc || {};
     const type = TYPES[n.type] ? n.type : 'service';
-    // ext fehlt in älteren Dateien: Akteure, externe Systeme und SaaS-Dienste gelten dann als Nachbarsysteme
+    // ext is missing in older files: actors, external systems and SaaS services then count as neighboring systems
     p.nodes.push({id, name: str(n.name, id), tech: str(n.tech), type, ext: n.ext == null ? TYPES[type].cat === 'ext' : !!n.ext, seg: segs.has(n.seg) ? n.seg : null, x: num(n.x), y: num(n.y),
       owner: str(n.owner), crit: str(n.crit, 'mittel'), desc: str(n.desc), grp: group(n.grp, 'G_' + id.toUpperCase()),
       doc: {more: list(d.more).map(x => str(x)), adr: list(d.adr).map(x => str(x)), links: pairs(d.links)}});
@@ -116,7 +116,7 @@ export function normalize(raw) {
   return {project: p, warnings};
 }
 
-/** Liest den Text einer Projektdatei. */
+/** Reads the text of a project file. */
 export function parse(text) {
   let raw;
   try { raw = JSON.parse(text); } catch (e) { throw new Error('Die Datei ist kein gültiges JSON: ' + e.message); }
@@ -124,8 +124,8 @@ export function parse(text) {
 }
 
 /**
- * Schreibt das Projekt als JSON, ein Eintrag je Zeile.
- * So bleiben Änderungen in einer Versionsverwaltung wie Git gut lesbar.
+ * Writes the project as JSON, one entry per line.
+ * This keeps changes easy to read in a version control system such as Git.
  */
 export function serialize(M) {
   const line = v => JSON.stringify(v);

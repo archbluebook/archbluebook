@@ -1,11 +1,11 @@
-// Dialog „MCP-Verbindung“: die Angaben, mit denen sich Claude Code, Codex und andere KI-Werkzeuge mit dem MCP-Server
-// der Desktop-App verbinden, dazu Ein- und Ausschalten, neuer Zugangsschlüssel und der Skill als Datei.
+// Dialog „MCP-Verbindung“: the details that Claude Code, Codex and other AI tools use to connect to the MCP server
+// of the desktop app, plus switching on and off, a new access token and the skill as a file.
 import { BRAND } from '../core/brand.js';
 import { esc } from '../core/util.js';
 
 const ENV = `${BRAND.id.toUpperCase()}_MCP_TOKEN`;
 
-/** Einrichtung je Werkzeug als Text zum Kopieren. info: {url, token}, win: läuft unter Windows */
+/** Setup per tool as text to copy. info: {url, token}, win: running on Windows */
 export function mcpSetup(info, win = false) {
   return {
     claude: `claude mcp add --transport http --scope user ${BRAND.id} ${info.url} --header "Authorization: Bearer ${info.token}"`,
@@ -15,7 +15,7 @@ export function mcpSetup(info, win = false) {
 }
 
 /**
- * Öffnet den Dialog.
+ * Opens the dialog.
  * @param {{desktop: object, saveSkill: () => void, toast: (msg: string) => void}} o
  */
 export async function mcpDialog({desktop, saveSkill, toast}) {

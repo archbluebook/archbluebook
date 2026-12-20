@@ -1,7 +1,7 @@
 {
   "name": "archbluebook",
   "version": "0.1.0",
-  "description": "Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.",
+  "description": "Architecture documentation for hybrid enterprise systems: network zones, components, firewall clearances and deployment view from one model.",
   "license": "MIT",
   "author": "ArchBluebook contributors",
   "homepage": "https://github.com/archbluebook/archbluebook#readme",

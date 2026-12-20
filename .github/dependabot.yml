@@ -1,4 +1,4 @@
-# Hält Abhängigkeiten und die Aktionen der Workflows aktuell: einmal im Monat, kleine Sprünge gebündelt.
+# Keeps dependencies and the workflow actions up to date: once a month, small bumps grouped.
 version: 2
 updates:
   - package-ecosystem: npm

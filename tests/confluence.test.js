@@ -8,7 +8,7 @@ const derive = m => { const R = computeRoutes(m); return [m, R, buildRules(m, R)
 const [M, R, rules] = derive(sample());
 const date = new Date(2026, 11, 19, 12, 0, 0);
 
-// Prüft, dass ein Seitentext wohlgeformt ist: Marken schließen in der richtigen Reihenfolge, kein loses & oder <.
+// Checks that a page body is well-formed: tags close in the right order, no stray & or <.
 function wellFormed(body) {
   const stack = [], text = body.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
   const rest = text.replace(/<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>/g, (_, close, name, _attrs, self) => {
@@ -22,11 +22,11 @@ function wellFormed(body) {
   return true;
 }
 
-describe('Confluence-Export: Seitenbaum', () => {
+describe('Confluence export: page tree', () => {
   const pages = confluencePages(M, R, rules, {date});
   const by = Object.fromEntries(pages.map(p => [p.key, p]));
 
-  it('Wurzel, Abschnitte, je Komponente und je Firewall eine Seite', () => {
+  it('root, sections, one page per component and per firewall', () => {
     expect(pages[0]).toMatchObject({key: 'root', parent: null, title: 'Kundenportal, Produktion – Architektur'});
     for (const k of ['deployment', 'zones', 'nodes', 'conns', 'fws']) expect(by[k].parent).toBe('root');
     for (const n of M.nodes) expect(by['node:' + n.id]).toMatchObject({parent: 'nodes', title: `Kundenportal, Produktion – ${n.name}`});
@@ -35,18 +35,18 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(pages).toHaveLength(8 + M.nodes.length + M.fws.length + interfacesOf(M).length);
   });
 
-  it('Eltern stehen vor ihren Kindern, Titel sind eindeutig', () => {
+  it('parents come before their children, titles are unique', () => {
     const seen = new Set();
     for (const p of pages) { if (p.parent) expect(seen.has(p.parent)).toBe(true); seen.add(p.key); }
     expect(new Set(pages.map(p => p.title.toLowerCase())).size).toBe(pages.length);
   });
 
-  it('jede Seite ist wohlgeformt und trägt das Stichwort', () => {
+  it('every page is well-formed and carries the label', () => {
     for (const p of pages) { expect(wellFormed(p.body), p.title).toBe(true); expect(p.labels).toContain(LABEL); }
     expect(by['node:' + M.nodes[0].id].labels).toContain(LABEL + '-komponente');
   });
 
-  it('Komponentenseite: Beschreibung, Verbindungen mit Verweis auf Gegenstelle und Firewall, Status als Makro', () => {
+  it('component page: description, connections linking to peer and firewall, status as a macro', () => {
     const c = M.conns.find(x => (R.get(x.id) || {fws: []}).fws.length), n = M.nodes.find(x => x.id === c.from), o = M.nodes.find(x => x.id === c.to);
     const body = by['node:' + n.id].body;
     expect(body).toContain('ac:name="details"');
@@ -56,7 +56,7 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(body).toContain(n.grp.name);
   });
 
-  it('Schnittstellen: Verzeichnis mit Kontextdiagramm, je Schnittstelle eine Seite mit dem Vertrag', () => {
+  it('interfaces: index with context diagram, one page per interface with the contract', () => {
     const ifs = interfacesOf(M), sap = ifs.find(i => i.other.name === 'SAP S/4HANA'), open = ifs.find(i => !i.conn.ifc);
     expect(by.ifcs).toMatchObject({parent: 'root', title: 'Kundenportal, Produktion – Schnittstellen'});
     for (const i of ifs) {
@@ -65,7 +65,7 @@ describe('Confluence-Export: Seitenbaum', () => {
       expect(by.ifcs.body).toContain(`<ri:page ri:content-title="${by['ifc:' + i.conn.id].title}"/>`);
     }
     expect(by.root.body).toContain(`<ri:page ri:content-title="${by.ifcs.title}"/>`);
-    // der Vertrag: Angaben aus dem Modell oben, danach die Abschnitte, Benutzer als Tabelle
+    // the contract: details from the model at the top, then the sections, users as a table
     const body = by['ifc:' + sap.conn.id].body;
     expect(by['ifc:' + sap.conn.id].title).toBe('Kundenportal, Produktion – SAP S/4HANA: Aufträge in SAP anlegen');
     expect(body).toContain('ac:name="details"');
@@ -75,12 +75,12 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(body).toContain('<th>Supportkanal</th><td>ServiceNow, Gruppe SAP-BASIS</td>');
     expect(body).toContain('<td><code>SVC_PORTAL_ERP</code></td>');
     expect(body).toContain('<ac:parameter ac:name="title">Vereinbart</ac:parameter>');
-    // ohne Vertrag bleibt die Seite, der Stand ist rot
+    // without a contract the page stays, the state is red
     expect(by['ifc:' + open.conn.id].body).toContain('noch keinen Vertrag');
     expect(by['ifc:' + open.conn.id].body).toContain('<ac:parameter ac:name="colour">Red</ac:parameter><ac:parameter ac:name="title">Vertrag fehlt</ac:parameter>');
   });
 
-  it('ohne Nachbarsystem gibt es keine Seite „Schnittstellen“', () => {
+  it('without a neighboring system there is no „Schnittstellen“ page', () => {
     const m = sample();
     for (const n of m.nodes) n.ext = false;
     const ps = confluencePages(...derive(m), {date});
@@ -88,17 +88,17 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(ps[0].body).not.toContain('<th>Schnittstellen</th>');
   });
 
-  it('Firewall-Seite führt jede Regel der Firewall', () => {
+  it('firewall page lists every rule of the firewall', () => {
     const f = M.fws[0], body = by['fw:' + f.id].body;
     for (const r of rules.filter(x => x.fw === f.id)) expect(body).toContain(`<code>${r.name}</code>`);
   });
 
-  it('verweist nur auf Seiten, die es im Paket gibt', () => {
+  it('links only to pages that exist in the package', () => {
     const titles = new Set(pages.map(p => p.title));
     for (const p of pages) for (const m of p.body.matchAll(/ri:content-title="([^"]*)"/g)) expect(titles.has(m[1].replace(/&amp;/g, '&')), `${p.title} → ${m[1]}`).toBe(true);
   });
 
-  it('maskiert Text aus dem Modell, auch in Verweisen', () => {
+  it('escapes text from the model, also in links', () => {
     const m = sample();
     m.nodes[0].name = 'A & B <b>"C"</b> ]]>';
     m.nodes[0].desc = '<script>alert(1)</script>\u0001';
@@ -110,7 +110,7 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(ps.find(p => p.key === 'nodes').body).toContain('ri:content-title="Kundenportal, Produktion – A &amp; B &lt;b&gt;&quot;C&quot;&lt;/b&gt; ]]&gt;"');
   });
 
-  it('gleiche Namen bekommen unterscheidbare Titel', () => {
+  it('identical names get distinguishable titles', () => {
     const m = sample();
     m.nodes[1].name = m.nodes[0].name; m.nodes[2].name = 'Komponenten';
     const ps = confluencePages(...derive(m), {date});
@@ -118,7 +118,7 @@ describe('Confluence-Export: Seitenbaum', () => {
     expect(ps.find(p => p.key === 'nodes').title).toBe('Kundenportal, Produktion – Komponenten');
   });
 
-  it('eigener Vorsatz und leeres Projekt', () => {
+  it('custom prefix and empty project', () => {
     expect(confluencePages(M, R, rules, {prefix: ' KP '})[0].title).toBe('KP – Architektur');
     const e = {...sample(), nodes: [], conns: [], fws: [], areas: [], segments: [], junctions: [], transitions: [], extraRules: [], tickets: {}, scenarios: []};
     const ps = confluencePages(...derive(e), {date});
@@ -128,26 +128,26 @@ describe('Confluence-Export: Seitenbaum', () => {
   });
 });
 
-describe('Confluence-Export: Paket', () => {
-  // kleinstes PNG: nur der Kopf zählt für die Größe
+describe('Confluence export: package', () => {
+  // smallest PNG: only the header matters for the size
   const png = (w, h) => { const d = new Uint8Array(33); d.set([0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]); new DataView(d.buffer).setUint32(16, w); new DataView(d.buffer).setUint32(20, h); return d; };
   const pack = confluencePackage(M, R, rules, {date, appVersion: '1.2.3', script: '// skript', project: '{}', csv: 'a;b',
     images: {overview: png(3000, 1600), context: png(2296, 1100), deployment: png(1800, 900), deploymentSvg: '<svg/>'}});
   const file = name => pack.files.find(f => f.name === `kundenportal-confluence/${name}`);
 
-  it('liest die Bildgröße aus dem PNG-Kopf', () => {
+  it('reads the image size from the PNG header', () => {
     expect(pngSize(png(640, 480))).toEqual({w: 640, h: 480});
     expect(pngSize(new Uint8Array(10))).toBe(null);
   });
 
-  it('enthält Anleitung, Inhaltsverzeichnis, Skript, Seiten und Anhänge in einem Ordner', () => {
+  it('contains instructions, manifest, script, pages and attachments in one folder', () => {
     expect(pack.folder).toBe('kundenportal-confluence');
     for (const n of ['LIESMICH.txt', 'manifest.json', 'confluence-upload.mjs', 'anhaenge/kundenportal-uebersicht.png', 'anhaenge/kundenportal-deployment.png', 'anhaenge/kundenportal-deployment.svg', 'anhaenge/kundenportal.archbluebook', 'anhaenge/kundenportal-firewall-regeln.csv']) expect(file(n), n).toBeTruthy();
     expect(pack.files.every(f => f.name.startsWith('kundenportal-confluence/'))).toBe(true);
     expect(file('LIESMICH.txt').data).toContain('    Kundenportal, Produktion – Komponenten');
   });
 
-  it('das Inhaltsverzeichnis nennt zu jeder Seite Datei, Elternseite und Anhänge, die es im Paket gibt', () => {
+  it('the manifest names file, parent page and attachments for every page, all present in the package', () => {
     const m = JSON.parse(file('manifest.json').data);
     expect(m).toMatchObject({format: 'archbluebook-confluence', version: 1, generator: 'ArchBluebook 1.2.3', label: LABEL});
     expect(m.pages[0].attachments).toEqual(['anhaenge/kundenportal-uebersicht.png', 'anhaenge/kundenportal.archbluebook']);
@@ -155,7 +155,7 @@ describe('Confluence-Export: Paket', () => {
     expect(new Set(m.pages.map(p => p.file)).size).toBe(m.pages.length);
   });
 
-  it('Bilder stehen mit begrenzter Breite auf der Seite', () => {
+  it('images appear on the page with limited width', () => {
     const m = JSON.parse(file('manifest.json').data);
     expect(file(m.pages[0].file).data).toContain('<ac:image ac:width="1200"><ri:attachment ri:filename="kundenportal-uebersicht.png"/></ac:image>');
     expect(file(m.pages.find(p => p.key === 'deployment').file).data).toContain('<ac:image ac:width="900"><ri:attachment ri:filename="kundenportal-deployment.png"/></ac:image>');
@@ -164,7 +164,7 @@ describe('Confluence-Export: Paket', () => {
     expect(file(ifcs.file).data).toContain('<ac:image ac:width="1148"><ri:attachment ri:filename="kundenportal-kontext.png"/></ac:image>');
   });
 
-  it('ohne Bilder und Skript bleibt das Paket gültig', () => {
+  it('the package stays valid without images and script', () => {
     const p = confluencePackage(M, R, rules, {date});
     expect(p.files.some(f => f.name.includes('anhaenge/'))).toBe(false);
     expect(p.manifest.pages[0].attachments).toEqual([]);

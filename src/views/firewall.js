@@ -1,4 +1,4 @@
-// Firewall-Freigaben: Regelwerk je Firewall, Objektgruppen, Tickets und Zonenmatrix.
+// Firewall clearances: rule set per firewall, object groups, tickets and zone matrix.
 import { $, esc, cut } from '../core/util.js';
 import { ico } from '../core/icons.js';
 import { ST, RANK, RULE_STATUS, pill } from '../core/catalog.js';
@@ -15,7 +15,7 @@ function ruleDetail(r) {
   const f = fwBy(r.fw), c = r.conn ? cn(r.conn) : null, t = r.ticket ? ticketInfo(r.ticket) : null;
   const head = `<div><div class="eyebrow">${r.conn ? 'Regel' : 'Zusatzregel'} ${r.id} · ${esc(f.name)}</div><h2 class="mono">${esc(r.name).replace(/_/g, '_<wbr>')}</h2><div class="pillrow">${pill(r.status)}</div></div>`;
   const tcard = t ? sect('Ticket', `<div class="tcard"><span class="chip" style="align-self:flex-start">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="hint">${[t.state, t.date, t.by].filter(Boolean).map(esc).join(' · ')}</span><button class="btn" data-go="ticket:${esc(t.id)}">${ico('ticket')} Ticket bearbeiten</button></div>`) : '';
-  if (!c) {   // Zusatzregel: steht nur auf der Firewall, alles frei bearbeitbar
+  if (!c) {   // Extra rule: exists only on the firewall, everything freely editable
     const x = r.extra;
     return `${ticketList()}${head}
       ${fld('Regelname', 'xrule', x, 'name', r.name, {mono: true})}
@@ -28,7 +28,7 @@ function ruleDetail(r) {
       ${tcard}
       <div class="btns"><button class="btn danger" data-act="xrule-del:${x}">${ico('trash')} Regel löschen</button></div>`;
   }
-  // abgeleitete Regel: Quelle, Ziel und Dienst kommen aus der Verbindung. Bearbeitbar ist die Freigabe.
+  // derived rule: source, destination and service come from the connection. What can be edited is the clearance.
   const multi = fwsOf(c).length > 1, ps = multi ? `per.${r.fw}.status` : 'status', pt = multi ? `per.${r.fw}.ticket` : 'ticket';
   return `${ticketList()}${head}
     <dl class="kv"><dt>Aktion</dt><dd>${esc(r.action)}</dd><dt>Dienst</dt><dd class="mono">${esc(r.svc)} · ${esc(r.proto)}</dd><dt>Gültig</dt><dd>${esc(r.valid)}</dd>${r.note ? `<dt>Zweck</dt><dd>${esc(r.note)}</dd>` : ''}</dl>
@@ -91,7 +91,7 @@ export function renderFw() {
     body.innerHTML = zs.length ? `<table class="matrix"><thead><tr><th>von \\ nach</th>${zs.map(z => `<th>${esc(cut(z.name.replace('Open Telekom Cloud', 'OTC').replace('Google Cloud', 'GCP'), 16))}</th>`).join('')}</tr></thead><tbody>${zs.map(a => `<tr><th>${esc(a.name)}</th>${zs.map(b => cell(a.id, b.id)).join('')}</tr>`).join('')}</tbody></table><p class="hint" style="margin:0 16px 16px">Verbindungen je Zonenübergang. Die Farbe zeigt den schlechtesten Status im Feld.</p>` : '<p class="hint" style="margin:16px">Noch keine Zonen.</p>';
   }
   const d = $('#fw-detail'), r = D.rules.find(x => x.id === S.ruleSel);
-  // Die Detailspalte erscheint erst mit einer Auswahl. Ohne Auswahl gehört die Breite der Tabelle.
+  // The detail column only appears with a selection. Without a selection the width belongs to the table.
   const html = S.fwTab === 'tickets' ? (S.ticketSel && M.tickets[S.ticketSel] ? ticketDetail(S.ticketSel) : '') : S.fwTab === 'rules' && r ? ruleDetail(r) : '';
   d.innerHTML = html;
   $('#v-fw').classList.toggle('nosel', !html);
@@ -104,7 +104,7 @@ export function initFw() {
     if ((b = q('[data-fwsel]'))) { S.fwSel = b.dataset.fwsel; S.ruleSel = null; renderFw(); }
     else if ((b = q('[data-fwtab]'))) { S.fwTab = b.dataset.fwtab; renderFw(); }
     else if ((b = q('[data-fwflt]'))) { S.fwFilter = b.dataset.fwflt; renderFw(); }
-    else if ((b = q('tr[data-rule]'))) { S.ruleSel = S.ruleSel === b.dataset.rule ? null : b.dataset.rule; S.fwTab = 'rules'; renderFw(); }   // erneuter Klick schließt die Details
+    else if ((b = q('tr[data-rule]'))) { S.ruleSel = S.ruleSel === b.dataset.rule ? null : b.dataset.rule; S.fwTab = 'rules'; renderFw(); }   // clicking again closes the details
     else if ((b = q('tr[data-ticket]'))) { S.ticketSel = S.ticketSel === b.dataset.ticket ? null : b.dataset.ticket; renderFw(); }
   });
   document.addEventListener('input', e => {

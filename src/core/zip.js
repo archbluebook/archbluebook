@@ -1,12 +1,12 @@
-// ZIP-Archiv ohne Kompression (Methode „stored“). Reicht für Exportpakete: Die Bilder darin sind schon gepackt,
-// der Rest ist klein. Läuft ohne DOM und ohne fremde Bibliothek.
+// ZIP archive without compression (method “stored”). Sufficient for export packages: the images inside are already compressed,
+// the rest is small. Runs without DOM and without third-party libraries.
 const TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
   return t;
 })();
 
-/** Prüfsumme CRC-32 über ein Uint8Array. */
+/** CRC-32 checksum over a Uint8Array. */
 export function crc32(buf) {
   let c = 0xFFFFFFFF;
   for (let i = 0; i < buf.length; i++) c = TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
@@ -14,9 +14,9 @@ export function crc32(buf) {
 }
 
 /**
- * Baut ein ZIP-Archiv.
- * @param {{name: string, data: string | Uint8Array}[]} files Pfade mit „/“ als Trenner, Text wird als UTF-8 geschrieben
- * @param {Date} [date] Zeitstempel aller Einträge
+ * Builds a ZIP archive.
+ * @param {{name: string, data: string | Uint8Array}[]} files paths with “/” as separator, text is written as UTF-8
+ * @param {Date} [date] timestamp of all entries
  * @returns {Uint8Array}
  */
 export function zip(files, date = new Date()) {
@@ -37,7 +37,7 @@ export function zip(files, date = new Date()) {
   let p = 0;
   const u16 = n => { v.setUint16(p, n, true); p += 2; }, u32 = n => { v.setUint32(p, n >>> 0, true); p += 4; };
   const put = b => { out.set(b, p); p += b.length; };
-  // gemeinsamer Teil von Dateikopf und Verzeichniseintrag: Version, Flags (Bit 11: Namen in UTF-8), Methode 0, Zeit, CRC, Größen
+  // common part of file header and directory entry: version, flags (bit 11: names in UTF-8), method 0, time, CRC, sizes
   const common = e => { u16(20); u16(0x0800); u16(0); u16(time); u16(day); u32(e.crc); u32(e.data.length); u32(e.data.length); u16(e.name.length); u16(0); };
   for (const e of entries) { e.at = p; u32(0x04034B50); common(e); put(e.name); put(e.data); }
   const dir = p;

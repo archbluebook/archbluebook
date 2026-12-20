@@ -1,22 +1,23 @@
-# Architekturentscheidungen
+# Architecture decisions
 
-Hier steht, warum ArchBluebook so gebaut ist. Jede Entscheidung ist eine kurze Datei: Kontext, Entscheidung, Folgen, verworfene Alternativen. Eine Entscheidung wird nicht umgeschrieben, sondern durch eine neue abgelöst.
+This is where it says why ArchBluebook is built the way it is. Every decision is a short file: context, decision, consequences, rejected alternatives. A decision is not rewritten but superseded by a new one.
 
-| Nr. | Entscheidung | Status |
+| No. | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-entscheidungen-als-adr-festhalten.md) | Entscheidungen als ADR festhalten | angenommen |
-| [0002](0002-ein-modell-abgeleitete-sichten.md) | Ein Modell, abgeleitete Sichten | angenommen |
-| [0003](0003-projektdatei-als-json.md) | Projektdatei als JSON, ein Eintrag je Zeile | angenommen |
-| [0004](0004-oberflaeche-ohne-framework.md) | Oberfläche ohne Framework, gebaut mit Vite | angenommen |
-| [0005](0005-electron-als-desktop-huelle.md) | Electron als Desktop-Hülle | angenommen |
-| [0006](0006-sicherheitsmodell-der-desktop-app.md) | Sicherheitsmodell der Desktop-App | angenommen |
-| [0007](0007-apache-lizenz-und-offener-kern.md) | Apache-Lizenz 2.0, offener Kern | abgelöst durch 0014 |
-| [0008](0008-name-archbluebook.md) | Der Name ArchBluebook | angenommen |
-| [0009](0009-oberflaeche-zunaechst-deutsch.md) | Oberfläche zunächst deutsch | angenommen |
-| [0010](0010-rueckgaengig-ueber-schnappschuesse.md) | Rückgängig über Schnappschüsse | angenommen |
-| [0011](0011-confluence-export-als-paket.md) | Confluence-Export als Paket mit Hochladeskript | angenommen |
-| [0012](0012-mcp-server-in-der-desktop-app.md) | MCP-Server in der Desktop-App | angenommen |
-| [0013](0013-schnittstellen-als-verbindungen-ueber-die-systemgrenze.md) | Schnittstellen als Verbindungen über die Systemgrenze | angenommen |
-| [0014](0014-mit-lizenz-und-offener-kern.md) | MIT-Lizenz, offener Kern | angenommen |
+| [0001](0001-record-decisions-as-adrs.md) | Record decisions as ADRs | accepted |
+| [0002](0002-one-model-derived-views.md) | One model, derived views | accepted |
+| [0003](0003-project-file-as-json.md) | Project file as JSON, one entry per line | accepted |
+| [0004](0004-ui-without-a-framework.md) | UI without a framework, built with Vite | accepted |
+| [0005](0005-electron-as-desktop-shell.md) | Electron as desktop shell | accepted |
+| [0006](0006-security-model-of-the-desktop-app.md) | Security model of the desktop app | accepted |
+| [0007](0007-apache-license-and-open-core.md) | Apache License 2.0, open core | superseded by 0014 |
+| [0008](0008-the-name-archbluebook.md) | The name ArchBluebook | accepted |
+| [0009](0009-ui-german-at-first.md) | UI German at first | superseded by 0015 |
+| [0010](0010-undo-via-snapshots.md) | Undo via snapshots | accepted |
+| [0011](0011-confluence-export-as-a-package.md) | Confluence export as a package with an upload script | accepted |
+| [0012](0012-mcp-server-in-the-desktop-app.md) | MCP server in the desktop app | accepted |
+| [0013](0013-interfaces-as-connections-across-the-system-boundary.md) | Interfaces as connections across the system boundary | accepted |
+| [0014](0014-mit-license-and-open-core.md) | MIT License, open core | accepted |
+| [0015](0015-documentation-and-comments-in-english.md) | Documentation and comments in English, UI German for now | accepted |
 
-Eine neue Entscheidung beginnt als Kopie von [vorlage.md](vorlage.md) mit der nächsten Nummer und bekommt eine Zeile in dieser Tabelle.
+A new decision starts as a copy of [template.md](template.md) with the next number and gets a row in this table.

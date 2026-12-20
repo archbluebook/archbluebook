@@ -1,5 +1,5 @@
-// Erzeugt build/icon.png (1024 x 1024) aus dem Logo in public/logo.svg. electron-builder leitet daraus
-// die Symbole für macOS, Windows und Linux ab. Aufruf: npm run icon
+// Generates build/icon.png (1024 x 1024) from the logo in public/logo.svg. electron-builder derives
+// the icons for macOS, Windows and Linux from it. Usage: npm run icon
 'use strict';
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');

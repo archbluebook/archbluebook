@@ -1,7 +1,7 @@
-# Stellt die Web-Fassung (den Inhalt von dist/) auf GitHub Pages bereit. Läuft nur, wenn man es von Hand startet:
-# Actions → „Web-Fassung auf GitHub Pages“ → Run workflow. Vorher in den Repository-Einstellungen unter Pages
-# als Quelle „GitHub Actions“ wählen.
-name: Web-Fassung auf GitHub Pages
+# Deploys the web version (the contents of dist/) to GitHub Pages. Runs only when started by hand:
+# Actions → "Web version on GitHub Pages" → Run workflow. First, in the repository settings under Pages,
+# choose "GitHub Actions" as the source.
+name: Web version on GitHub Pages
 
 on:
   workflow_dispatch:

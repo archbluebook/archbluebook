@@ -1,5 +1,5 @@
-// Schreibt das eingebaute Beispiel als Projektdatei nach examples/. Aufruf: npm run example
-// Nach Änderungen an src/data/sample.json neu ausführen, tests/project.test.js prüft, dass beide übereinstimmen.
+// Writes the built-in example as a project file to examples/. Usage: npm run example
+// Re-run after changes to src/data/sample.json; tests/project.test.js checks that both match.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { normalize, serialize, EXT } from '../src/core/project.js';
 

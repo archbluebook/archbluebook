@@ -7,13 +7,13 @@ import { crc32, zip } from '../src/core/zip.js';
 
 const bytes = s => new TextEncoder().encode(s);
 
-describe('ZIP-Archiv', () => {
-  it('CRC-32 stimmt mit dem bekannten Prüfwert überein', () => {
+describe('ZIP archive', () => {
+  it('CRC-32 matches the known check value', () => {
     expect(crc32(bytes('123456789'))).toBe(0xCBF43926);
     expect(crc32(new Uint8Array(0))).toBe(0);
   });
 
-  it('schreibt Dateikopf, Inhalt, Verzeichnis und Schluss', () => {
+  it('writes file header, content, central directory and end record', () => {
     const z = zip([{name: 'ordner/a.txt', data: 'Grüße'}, {name: 'b.bin', data: new Uint8Array([1, 2, 3])}], new Date(2026, 11, 19, 10, 30, 0));
     const v = new DataView(z.buffer);
     expect(v.getUint32(0, true)).toBe(0x04034B50);
@@ -27,12 +27,12 @@ describe('ZIP-Archiv', () => {
     expect(new TextDecoder().decode(z.subarray(30, 30 + 12))).toBe('ordner/a.txt');
   });
 
-  it('lehnt doppelte Pfade und Pfade nach außen ab', () => {
+  it('rejects duplicate paths and paths leading outside', () => {
     expect(() => zip([{name: 'a', data: ''}, {name: 'a', data: ''}])).toThrow(/Doppelter/);
     expect(() => zip([{name: '../a', data: ''}])).toThrow(/Ungültiger/);
   });
 
-  it('lässt sich mit unzip entpacken, wenn es das Programm gibt', () => {
+  it('can be unpacked with unzip if the program is available', () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), 'abb-zip-')), 't.zip');
     writeFileSync(file, zip([{name: 'x/a.txt', data: 'Grüße'}, {name: 'y.txt', data: ''}]));
     let out;

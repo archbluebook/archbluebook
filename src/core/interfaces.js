@@ -1,15 +1,15 @@
-// Schnittstellen: Verbindungen über die Systemgrenze und ihre Verträge.
-// Ein Baustein mit ext gehört nicht zum eigenen System, er ist ein Nachbarsystem. Jede Verbindung zwischen einem eigenen
-// Baustein und einem Nachbarsystem ist eine Schnittstelle. Der Vertrag dazu steht an der Verbindung in conn.ifc.
-// Reine Funktionen auf dem Modell, ohne DOM.
+// Interfaces: connections across the system boundary and their contracts.
+// A component with ext does not belong to our own system; it is a neighboring system. Every connection between one of our own
+// components and a neighboring system is an interface. Its contract is stored on the connection in conn.ifc.
+// Pure functions on the model, no DOM.
 
-// Stand eines Vertrags, so wie er in der Datei steht
+// State of a contract, as stored in the file
 export const IFC_STATE = {draft: 'Entwurf', agreed: 'Vereinbart', ended: 'Beendet'};
-// Anzeige samt Farbklasse. none: Für die Schnittstelle gibt es noch keinen Vertrag.
+// Display text with color class. none: the interface has no contract yet.
 export const IFC_ST = {none: {l: 'Vertrag fehlt', c: 'miss'}, draft: {l: 'Entwurf', c: 'pend'}, agreed: {l: 'Vereinbart', c: 'ok'}, ended: {l: 'Beendet', c: 'exp'}};
 
-// Aufbau des Vertrags: Abschnitte mit Feldern [Schlüssel, Beschriftung, Beispiel, Art].
-// Art: leer für eine Zeile, 'rows' für mehrere Zeilen, 'pairs' für eine Liste aus [Name, Angabe].
+// Structure of the contract: sections with fields [key, label, example, kind].
+// kind: empty for a single line, 'rows' for multiple lines, 'pairs' for a list of [name, value].
 export const IFC_SECTIONS = [
   {key: 'partner', title: 'Partner', fields: [
     ['team', 'Team', 'z. B. SAP Basis'],
@@ -42,7 +42,7 @@ export const ifcField = key => FIELDS.find(f => f[0] === key);
 const str = v => (v == null ? '' : String(v)).trim();
 const pairs = v => (Array.isArray(v) ? v : []).filter(Array.isArray).map(m => [str(m[0]), str(m[1])]).filter(m => m[0] || m[1]);
 
-/** Prüft einen Vertrag aus der Datei. In der Datei steht nur, was ausgefüllt ist. Liefert null, wenn es keinen gibt. */
+/** Validates a contract from the file. The file only contains what is filled in. Returns null if there is none. */
 export function normalizeContract(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = {state: IFC_STATE[raw.state] ? raw.state : 'draft'};
@@ -55,7 +55,7 @@ export function normalizeContract(raw) {
   return o;
 }
 
-/** Setzt ein Feld des Vertrags. Leere Angaben verschwinden wieder aus der Datei. Liefert false bei einem unbekannten Feld. */
+/** Sets a field of the contract. Empty values disappear from the file again. Returns false for an unknown field. */
 export function setContractField(c, key, value) {
   const f = ifcField(key);
   if (!f && key !== 'state' && key !== 'since') return false;
@@ -68,12 +68,12 @@ export function setContractField(c, key, value) {
 
 export const isExt = n => !!(n && n.ext);
 export const contractState = c => (c.ifc ? (IFC_STATE[c.ifc.state] ? c.ifc.state : 'draft') : 'none');
-/** Zahl der ausgefüllten Felder eines Abschnitts */
+/** Number of filled-in fields of a section */
 export const filledIn = (c, section) => section.fields.filter(f => c.ifc && c.ifc[f[0]] && c.ifc[f[0]].length).length;
 
 /**
- * Alle Schnittstellen: Verbindungen, bei denen genau ein Ende ein Nachbarsystem ist.
- * dir: 'in', wenn das Nachbarsystem uns aufruft, sonst 'out'. ours: der eigene Baustein, other: das Nachbarsystem.
+ * All interfaces: connections where exactly one end is a neighboring system.
+ * dir: 'in' if the neighboring system calls us, otherwise 'out'. ours: our own component, other: the neighboring system.
  */
 export function interfacesOf(M) {
   const by = new Map(M.nodes.map(n => [n.id, n])), out = [];
@@ -86,18 +86,18 @@ export function interfacesOf(M) {
   return out;
 }
 export const interfaceOf = (M, connId) => interfacesOf(M).find(f => f.conn.id === connId) || null;
-/** Überschrift einer Schnittstelle: ihr Zweck, sonst die beiden Enden */
+/** Heading of an interface: its purpose, otherwise the two ends */
 export const ifcTitle = f => f.conn.purpose || (f.dir === 'in' ? `${f.other.name} → ${f.ours.name}` : `${f.ours.name} → ${f.other.name}`);
-/** Team beim Partner: aus dem Vertrag, sonst der Verantwortliche des Nachbarsystems */
+/** Team at the partner: from the contract, otherwise the owner of the neighboring system */
 export const ifcTeam = f => (f.conn.ifc && f.conn.ifc.team) || f.other.owner || '';
 
-// Maße des Kontextdiagramms: Kasten eines Nachbarsystems, Zeilenabstand, Abstand zwischen zwei Nachbarn, Länge einer Kante, System in der Mitte
+// Dimensions of the context diagram: box of a neighboring system, row spacing, gap between two neighbors, length of an edge, system in the middle
 export const CX = {bw: 180, bh: 48, row: 58, gap: 14, edge: 236, sysw: 260, pad: 28, head: 62, foot: 22, legend: 40};
 
 /**
- * Lage aller Teile des Kontextdiagramms. Das System steht in der Mitte, links die Nachbarn, die es aufrufen,
- * rechts die, die es selbst aufruft. Jede Schnittstelle ist eine waagerechte Kante in ihrer eigenen Zeile.
- * Die Lage wird aus dem Modell berechnet und nicht gespeichert.
+ * Position of all parts of the context diagram. The system sits in the middle, on the left the neighbors that call it,
+ * on the right those it calls itself. Every interface is a horizontal edge in its own row.
+ * The layout is computed from the model and not stored.
  */
 export function contextLayout(M) {
   const ifs = interfacesOf(M), pos = new Map(M.nodes.map((n, i) => [n.id, i]));
@@ -108,7 +108,7 @@ export function contextLayout(M) {
     g.ifs.sort((a, b) => pos.get(a.ours.id) - pos.get(b.ours.id));
     sides[g.ifs.filter(f => f.dir === 'in').length * 2 >= g.ifs.length ? 'l' : 'r'].push(g);
   }
-  // Nachbarn, die am selben eigenen Baustein hängen, stehen untereinander
+  // Neighbours attached to the same component of ours are stacked vertically
   for (const s of [sides.l, sides.r]) s.sort((a, b) => pos.get(a.ifs[0].ours.id) - pos.get(b.ifs[0].ours.id) || pos.get(a.node.id) - pos.get(b.node.id));
   const gh = g => (g.ifs.length - 1) * CX.row + CX.bh, step = CX.row - CX.bh + CX.gap;
   const height = s => s.reduce((h, g) => h + gh(g), 0) + Math.max(0, s.length - 1) * step;
@@ -123,7 +123,7 @@ export function contextLayout(M) {
       g.ifs.forEach((f, i) => {
         const ry = y + CX.bh / 2 + i * CX.row, last = ports[ports.length - 1];
         rows.push({...f, side, y: ry, x1: side === 'l' ? bx + CX.bw : sys.x + sys.w, x2: side === 'l' ? sys.x : bx});
-        // Aufeinanderfolgende Zeilen desselben eigenen Bausteins teilen sich einen Anschluss
+        // Consecutive rows of the same component of ours share one port
         if (last && last.side === side && last.node === f.ours) last.y1 = ry;
         else ports.push({node: f.ours, side, y0: ry, y1: ry});
       });

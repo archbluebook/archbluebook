@@ -1,6 +1,6 @@
-/* Ergänzungen zum Grundlayout: Formulare, Menüs, Dialoge, Bearbeitungsgriffe und Druck. */
+/* Additions to the base layout: forms, menus, dialogs, edit handles and print. */
 
-/* ---------- Formularfelder ---------- */
+/* ---------- Form fields ---------- */
 select,textarea{font:inherit;color:inherit}
 .fld select,.fld textarea{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--radius-md);padding:6px 8px;min-width:0;width:100%}
 .fld textarea{resize:vertical;line-height:1.45;min-height:34px;display:block}
@@ -8,7 +8,7 @@ select,textarea{font:inherit;color:inherit}
 .fld input:focus-visible,.fld select:focus-visible,.fld textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
 .fld2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
 .fld+.fld,.fld+.fld2,.fld2+.fld,.fld2+.fld2{margin-top:var(--space-2)}
-.fld2>.fld+.fld{margin-top:0}   /* nebeneinander: beide Beschriftungen auf einer Linie */
+.fld2>.fld+.fld{margin-top:0}   /* side by side: both labels on one line */
 .insp>.fld+.fld,.insp>.fld+.fld2,.insp>.fld2+.fld,.insp>.fld2+.fld2{margin-top:-12px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 .btns .btn{flex:1 1 auto}
@@ -31,7 +31,7 @@ select,textarea{font:inherit;color:inherit}
 .grow{flex:1}
 .lnk a{color:var(--accent)}
 
-/* ---------- Kopfzeile ---------- */
+/* ---------- Header ---------- */
 button.proj{border:0;border-left:1px solid var(--line);background:none;border-radius:0;padding:4px 0 4px 14px;text-align:left;max-width:24vw;overflow:hidden;text-overflow:ellipsis}
 button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px}
 .savest{font-size:12px;color:var(--ink-3)}
@@ -39,7 +39,7 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 .top-r{gap:6px}
 .top-r .savest{margin-right:4px}
 
-/* ---------- Canvas: bearbeiten ---------- */
+/* ---------- Canvas: editing ---------- */
 .ar-grip{fill:transparent;cursor:move}
 .tool-hand .ar-grip,.tool-connect .ar-grip{cursor:inherit}
 .hide-zones .ar-zone>.ar-grip,.hide-zones .ar-subzone>.ar-grip{display:none}
@@ -58,7 +58,7 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
 .cv-empty div{max-width:40ch;display:flex;flex-direction:column;gap:6px;color:var(--ink-2);line-height:1.5}
 .cv-empty b{font:600 20px var(--f-disp);color:var(--ink)}
 
-/* ---------- Dialog und Menü ---------- */
+/* ---------- Dialog and menu ---------- */
 .dlg{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink);padding:0;box-shadow:var(--shadow);width:min(470px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
 .dlg::backdrop{background:rgba(10,15,21,.45)}
 .dlg form{padding:20px;display:flex;flex-direction:column;gap:11px}
@@ -89,7 +89,7 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
   button.proj{display:none}
 }
 
-/* ---------- Druck: Deployment-Blatt, Regelwerk und Komponentenseiten ---------- */
+/* ---------- Print: deployment sheet, rule set and component pages ---------- */
 @media print{
   @page{margin:10mm}
   @page blatt{size:A4 landscape;margin:10mm}
@@ -100,11 +100,11 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
   #v-deploy.on,#v-fw.on,#v-docs.on,#v-ifc.on{display:block!important;height:auto}
   .sheetwrap{padding:0;overflow:visible;background:none}
   .sheet{border:0;box-shadow:none;max-width:none;min-width:0}
-  /* Blatt und Regelwerk im Querformat: das Blatt passt auf eine Seite, die Regeltabelle behält alle Spalten */
+  /* Sheet and rule set in landscape: the sheet fits on one page, the rule table keeps all columns */
   #v-deploy,#v-fw,#v-ifc{page:blatt}
   .sheet svg{width:100%;height:auto;max-height:186mm}
   .fwmain,.ifmain,.ifbody,.doc,.tblwrap{display:block;overflow:visible;height:auto}
-  /* Schnittstellen: Diagramm oder Verzeichnis, danach alle Verträge */
+  /* Interfaces: diagram or directory, followed by all contracts */
   .cxwrap{background:none;padding:0;min-height:0;overflow:visible}
   .cx{min-width:0!important}
   .if-print{display:block;break-before:page;columns:2;column-gap:12mm}
@@ -114,11 +114,11 @@ button.proj:hover b{text-decoration:underline;text-decoration-color:var(--ink-3)
   .docin{display:block;padding:0;max-width:none}
 }
 
-/* Schmale Zeichenfläche: Werkzeugleiste ohne Text, Übersichtskarte weicht */
+/* Narrow canvas: toolbar without text, overview map gives way */
 #stage{container-type:inline-size}
 @container (max-width: 560px){
   .mini{display:none}
 }
 
-/* Beschriftungen fangen keine Klicks ab: darunter liegen Griff und Fläche */
+/* Labels do not intercept clicks: grip and area lie underneath */
 #g-alabels,.legend,.el{pointer-events:none}

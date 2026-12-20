@@ -1,7 +1,7 @@
-// Bereitet eine Version vor: prüft den Stand, hebt die Versionsnummer, datiert das Changelog, legt Commit und Tag an.
-// Aufruf:  npm run release -- <patch|minor|major|x.y.z> [--dry-run]
-// Veröffentlicht wird erst mit `git push --follow-tags`: Der Tag startet .github/workflows/release.yml,
-// das die Pakete für Windows, macOS und Linux baut und an einen Release-Entwurf hängt.
+// Prepares a release: checks the working tree, bumps the version number, dates the changelog, creates commit and tag.
+// Usage:  npm run release -- <patch|minor|major|x.y.z> [--dry-run]
+// Nothing is published until `git push --follow-tags`: the tag triggers .github/workflows/release.yml,
+// which builds the packages for Windows, macOS and Linux and attaches them to a draft release.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -19,12 +19,12 @@ const next = {patch: `${ma}.${mi}.${pa + 1}`, minor: `${ma}.${mi + 1}.0`, major:
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(next)) fail(`„${want}“ ist keine gültige Versionsnummer.`);
 const tag = `v${next}`;
 
-// 1. Stand prüfen
+// 1. Check the working tree
 try { sh('git', ['rev-parse', '--is-inside-work-tree'], true); } catch { fail('Das Verzeichnis ist kein Git-Repository.'); }
 if (sh('git', ['status', '--porcelain'], true).trim()) fail('Es gibt nicht eingecheckte Änderungen. Bitte erst committen oder verwerfen.');
 if (sh('git', ['tag', '--list', tag], true).trim()) fail(`Den Tag ${tag} gibt es schon.`);
 
-// 2. Changelog: „Unreleased“ muss Einträge haben und wird zur neuen Version
+// 2. Changelog: "Unreleased" must have entries and becomes the new version
 const logUrl = new URL('CHANGELOG.md', root), log = readFileSync(logUrl, 'utf8');
 const m = log.match(/## \[Unreleased\]\n([\s\S]*?)(?=\n## \[|$)/);
 if (!m || !m[1].trim()) fail('Unter „## [Unreleased]“ in CHANGELOG.md steht nichts. Bitte die Änderungen dieser Version eintragen.');
@@ -33,12 +33,12 @@ const newLog = log.replace('## [Unreleased]\n', `## [Unreleased]\n\n## [${next}]
 
 console.log(`Version ${pkg.version} → ${next}${dry ? ' (Probelauf, es wird nichts geschrieben)' : ''}`);
 
-// 3. Prüfen, bevor etwas geschrieben wird
+// 3. Verify before anything is written
 sh('npm', ['test']);
 sh('npm', ['run', 'build']);
 if (dry) { console.log(`Probelauf in Ordnung. Ohne --dry-run entstünden der Commit „release: ${tag}“ und der Tag ${tag}.`); process.exit(0); }
 
-// 4. Schreiben, committen, taggen
+// 4. Write, commit, tag
 sh('npm', ['version', next, '--no-git-tag-version', '--allow-same-version']);
 writeFileSync(logUrl, newLog);
 sh('git', ['add', 'package.json', 'package-lock.json', 'CHANGELOG.md']);

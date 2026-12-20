@@ -1,4 +1,4 @@
-// Dateizugriff. In der Desktop-App über die Brücke aus electron/preload.cjs, im Browser über die Dateidialoge des Browsers.
+// File access. In the desktop app via the bridge from electron/preload.cjs, in the browser via the browser's file dialogs.
 import { BRAND } from '../core/brand.js';
 
 const api = typeof window !== 'undefined' ? window.desktop || null : null;
@@ -25,7 +25,7 @@ function pick() {
   });
 }
 
-/** Öffnet eine Projektdatei. Liefert {text, name, path?, handle?} oder null bei Abbruch. */
+/** Opens a project file. Returns {text, name, path?, handle?} or null if canceled. */
 export async function openFile() {
   if (api) return api.openFile();
   if (window.showOpenFilePicker) {
@@ -35,7 +35,7 @@ export async function openFile() {
   return pick();
 }
 
-/** Speichert die Projektdatei. Liefert {name, path?, handle?} oder null bei Abbruch. */
+/** Saves the project file. Returns {name, path?, handle?} or null if canceled. */
 export async function saveFile({text, name, path, handle, saveAs, suggest}) {
   if (api) return api.saveFile({text, name, path: saveAs ? null : path, suggest});
   if (window.showSaveFilePicker) {
@@ -49,7 +49,7 @@ export async function saveFile({text, name, path, handle, saveAs, suggest}) {
   return {name};
 }
 
-/** Schreibt eine Exportdatei. data: Text oder Uint8Array. */
+/** Writes an export file. data: text or Uint8Array. */
 export async function exportFile({name, data, mime, label, ext}) {
   if (api) return api.exportFile({name, data, filters: [{name: label, extensions: [ext]}]});
   download(name, data, mime);

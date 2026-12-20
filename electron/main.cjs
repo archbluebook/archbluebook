@@ -1,6 +1,6 @@
-// Desktop-Hülle (Electron-Hauptprozess): Fenster, natives Menü, Dateidialoge, MCP-Server.
-// Die Oberfläche läuft abgeschottet (contextIsolation, sandbox) und erreicht das Dateisystem nur über die
-// wenigen Kanäle unten. Schreiben darf sie nur in Pfade, die der Mensch in einem Dialog gewählt hat.
+// Desktop shell (Electron main process): window, native menu, file dialogs, MCP server.
+// The UI runs isolated (contextIsolation, sandbox) and reaches the file system only through the
+// few channels below. It may only write to paths the user has chosen in a dialog.
 'use strict';
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, net, session, nativeTheme } = require('electron');
 const path = require('node:path');
@@ -11,7 +11,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 
-// Gleiche Angaben wie in src/core/brand.js und package.json. tests/brand.test.js prüft, dass sie übereinstimmen.
+// Same values as in src/core/brand.js and package.json. tests/brand.test.js checks that they match.
 const NAME = 'ArchBluebook';
 const EXT = 'archbluebook';
 
@@ -25,16 +25,16 @@ const DEV_URL = devUrl();
 const isMac = process.platform === 'darwin';
 
 let win = null;
-let dirty = false;           // die Oberfläche meldet ungespeicherte Änderungen
-let closing = false;         // die Oberfläche hat das Schließen bestätigt
-let quitAfterClose = false;  // Beenden wurde verlangt, wartet aber auf die Rückfrage im Fenster
-let ready = false;           // die Oberfläche hat ihre Befehle angemeldet
+let dirty = false;           // the UI reports unsaved changes
+let closing = false;         // the UI has confirmed closing
+let quitAfterClose = false;  // quit was requested but is waiting for the confirmation prompt in the window
+let ready = false;           // the UI has registered its commands
 let pendingFile = fileArg(args);
 const pendingCmds = [];
-const approved = new Set();  // Pfade, die in einem Dialog gewählt oder vom Betriebssystem übergeben wurden
+const approved = new Set();  // paths chosen in a dialog or passed in by the operating system
 const errors = [];
 
-// Nur im Entwicklungsmodus und nur vom eigenen Rechner: Oberfläche vom Vite-Server statt aus dist/ laden
+// Only in development mode and only from the local machine: load the UI from the Vite server instead of dist/
 function devUrl() {
   if (app.isPackaged || !process.env.DEV_SERVER_URL) return '';
   try {
@@ -51,7 +51,7 @@ else if (!app.requestSingleInstanceLock()) app.quit();
 
 protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: true, secure: true, supportFetchAPI: true}}]);
 
-// app://bundle/… liefert ausschließlich Dateien aus dist/
+// app://bundle/… serves files from dist/ only
 function serve(request) {
   const url = new URL(request.url);
   if (url.host !== 'bundle') return new Response('Not found', {status: 404});
@@ -67,7 +67,7 @@ function openExternal(url) {
   try {
     const u = new URL(url);
     if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.toString());
-  } catch { /* keine gültige Adresse */ }
+  } catch { /* not a valid URL */ }
 }
 const ownPage = url => url.startsWith(ORIGIN + '/') || (!!DEV_URL && url.startsWith(DEV_URL + '/'));
 const trusted = e => !!win && e.sender === win.webContents && !!e.senderFrame && ownPage(e.senderFrame.url);
@@ -111,7 +111,7 @@ function createWindow() {
   win.loadURL(DEV_URL ? DEV_URL + '/' : ORIGIN + '/index.html');
 }
 
-/* ---------- Dateien ---------- */
+/* ---------- Files ---------- */
 async function readProject(file) {
   const st = await fs.stat(file);
   if (!st.isFile()) throw new Error('Das ist keine Datei.');
@@ -121,7 +121,7 @@ async function readProject(file) {
   app.addRecentDocument(file);
   return {text, name: path.basename(file), path: file};
 }
-// Erst daneben schreiben, dann umbenennen: ein Absturz mitten im Schreiben lässt die alte Datei unversehrt.
+// Write next to the file first, then rename: a crash in the middle of writing leaves the old file intact.
 async function writeSafe(file, data) {
   const tmp = `${file}.${process.pid}.tmp`;
   try { await fs.writeFile(tmp, data); await fs.rename(tmp, file); }
@@ -149,7 +149,7 @@ ipcMain.handle('file:save', async (e, a) => {
   if (!trusted(e) || !a || typeof a.text !== 'string') return null;
   let file = typeof a.path === 'string' && approved.has(a.path) ? a.path : null;
   if (!file) {
-    // suggest: ein Ort, den ein MCP-Werkzeug vorschlägt. Er füllt nur den Dialog vor, den Ort bestätigt der Mensch.
+    // suggest: a location proposed by an MCP tool. It only prefills the dialog; the user confirms the location.
     let name = typeof a.suggest === 'string' && path.isAbsolute(a.suggest) ? path.normalize(a.suggest) : path.basename(String(a.name || 'projekt'));
     if (!/\.[a-z0-9]+$/i.test(name)) name += '.' + EXT;
     if (path.isAbsolute(name)) toFront();
@@ -162,7 +162,7 @@ ipcMain.handle('file:save', async (e, a) => {
   app.addRecentDocument(file);
   return {name: path.basename(file), path: file};
 });
-// Eine Datei öffnen, deren Pfad ein MCP-Werkzeug nennt: nur nach Zustimmung im Dialog, der den Pfad zeigt.
+// Open a file whose path an MCP tool names: only after consent in the dialog, which shows the path.
 ipcMain.handle('file:open-path', async (e, p) => {
   if (!trusted(e) || typeof p !== 'string' || !path.isAbsolute(p) || !fileArg([p])) return null;
   const file = path.normalize(p);
@@ -198,12 +198,12 @@ ipcMain.on('app:ready', e => {
 ipcMain.on('app:close-now', e => { if (trusted(e)) { closing = true; win.close(); } });
 ipcMain.on('app:close-cancelled', e => { if (trusted(e)) quitAfterClose = false; });
 
-/* ---------- MCP-Server ---------- */
-// Ein KI-Werkzeug auf demselben Rechner bearbeitet darüber das offene Projekt (ADR 0012). Der Server lauscht nur auf 127.0.0.1,
-// verlangt einen Zugangsschlüssel und reicht jede Nachricht an die Oberfläche weiter: Dort liegen die Werkzeuge (src/core/mcp.js).
-const MCP_PORT = 47821;              // fest, damit die Einrichtung im KI-Werkzeug einen Neustart übersteht
+/* ---------- MCP server ---------- */
+// An AI tool on the same machine edits the open project through it (ADR 0012). The server listens on 127.0.0.1 only,
+// requires an access token and forwards every message to the UI: that is where the tools live (src/core/mcp.js).
+const MCP_PORT = 47821;              // fixed, so the setup in the AI tool survives a restart
 const MCP_MAX = 4 * 1024 * 1024;
-const MCP_WAIT = 10 * 60 * 1000;     // so lange darf eine Rückfrage an den Menschen offen bleiben
+const MCP_WAIT = 10 * 60 * 1000;     // how long a confirmation prompt to the user may stay open
 const mcp = {enabled: true, token: '', server: null, port: 0, error: '', seq: 0, calls: new Map(), queue: []};
 const mcpFile = () => path.join(app.getPath('userData'), 'mcp.json');
 
@@ -216,7 +216,7 @@ function mcpLoad() {
     const s = JSON.parse(readFileSync(mcpFile(), 'utf8'));
     mcp.enabled = s.enabled !== false;
     if (typeof s.token === 'string' && s.token.length >= 32) mcp.token = s.token;
-  } catch { /* erster Start */ }
+  } catch { /* first start */ }
   if (!mcp.token) { mcp.token = crypto.randomBytes(32).toString('base64url'); mcpStore(); }
 }
 const mcpInfo = () => ({enabled: mcp.enabled, running: !!mcp.server, url: mcp.server ? `http://127.0.0.1:${mcp.port}/mcp` : '', token: mcp.token, error: mcp.error});
@@ -237,7 +237,7 @@ function mcpStop() {
   mcp.server.close(); mcp.server.closeAllConnections();
   mcp.server = null; mcp.port = 0;
 }
-// offene Aufrufe beenden, wenn das Fenster weg ist
+// end pending calls when the window is gone
 function mcpAbort() {
   mcp.queue.length = 0;
   for (const done of [...mcp.calls.values()]) done({status: 503, body: mcpError(-32603, 'Das Fenster von ArchBluebook wurde geschlossen.')});
@@ -258,7 +258,7 @@ function mcpBody(req) {
     req.on('error', rej);
   });
 }
-// Eine Nachricht an die Oberfläche geben und auf ihre Antwort {status, body} warten
+// Pass a message to the UI and wait for its reply {status, body}
 function mcpForward(msg, headers) {
   return new Promise(resolve => {
     const id = ++mcp.seq;
@@ -276,7 +276,7 @@ async function mcpRequest(req, res) {
     res.end(text);
   };
   try {
-    // Nur Aufrufe an die eigene Adresse und nie aus einer Webseite: Ein Browser schickt Origin mit, ein KI-Werkzeug nicht.
+    // Only calls to our own address and never from a web page: a browser sends Origin, an AI tool does not.
     const host = req.headers.host || '';
     if (host !== `127.0.0.1:${mcp.port}` && host !== `localhost:${mcp.port}`) return reply(403, mcpError(-32600, 'Forbidden host'));
     if (req.headers.origin) return reply(403, mcpError(-32600, 'Forbidden origin'));
@@ -286,7 +286,7 @@ async function mcpRequest(req, res) {
     let msg;
     try { msg = JSON.parse(await mcpBody(req)); } catch { return reply(400, mcpError(-32700, 'Parse error')); }
     const one = v => (Array.isArray(v) ? v[0] : v), headers = {version: one(req.headers['mcp-protocol-version']), method: one(req.headers['mcp-method']), name: one(req.headers['mcp-name'])};
-    if (Array.isArray(msg)) {   // ältere Fassungen des Protokolls erlauben mehrere Nachrichten in einem Aufruf
+    if (Array.isArray(msg)) {   // older versions of the protocol allow several messages in one call
       if (!msg.length || msg.length > 50) return reply(400, mcpError(-32600, 'Invalid batch'));
       const out = [];
       for (const m of msg) { const r = await mcpForward(m, {}); if (r.body) out.push(r.body); }
@@ -319,7 +319,7 @@ function toFront() {
   win.show(); win.focus();
 }
 
-/* ---------- Menü ---------- */
+/* ---------- Menu ---------- */
 function buildMenu() {
   const item = (label, cmd, accelerator) => ({label, accelerator, click: () => send(cmd)});
   const sep = {type: 'separator'};
@@ -353,9 +353,9 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-/* ---------- Selbsttest: npm run smoke ---------- */
-// Startet die App unsichtbar und beendet sich mit 0 (gut) oder 1. Geprüft werden: Oberfläche und Schriften geladen,
-// Speichern über die Brücke, der MCP-Server, und die Rückfrage beim Schließen mit ungespeicherten Änderungen.
+/* ---------- Smoke test: npm run smoke ---------- */
+// Starts the app invisibly and exits with 0 (good) or 1. Checked: UI and fonts loaded,
+// saving through the bridge, the MCP server, and the confirmation prompt when closing with unsaved changes.
 async function smoke() {
   const js = code => win.webContents.executeJavaScript(code);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -373,7 +373,7 @@ async function smoke() {
     const shot = args.find(a => a.startsWith('--shot='));
     if (shot) await fs.writeFile(shot.slice(7), (await win.webContents.capturePage()).toPNG());
 
-    // MCP-Server: ohne Schlüssel abgewiesen, mit Schlüssel eine Komponente anlegen, zurücknehmen und das Bild holen
+    // MCP server: rejected without a token; with a token, add a component, undo it and fetch the image
     const post = async (body, token = mcp.token) => {
       const r = await fetch(`http://127.0.0.1:${mcp.port}/mcp`, {method: 'POST', body: JSON.stringify(body),
         headers: {'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}`}});
@@ -393,7 +393,7 @@ async function smoke() {
     await wait(300);
     info.mcpClean = !dirty;
 
-    // Einen Baustein aus der Palette anlegen, dann schließen: Die Rückfrage muss kommen, „Verwerfen“ schließt das Fenster.
+    // Add a component from the palette, then close: the confirmation prompt must appear, „Verwerfen“ closes the window.
     await js(`(() => {
       const at = {bubbles: true, clientX: 5, clientY: 5};
       document.querySelector('#stencils [data-st]').dispatchEvent(new PointerEvent('pointerdown', at));
@@ -405,7 +405,7 @@ async function smoke() {
     await wait(700);
     info.asked = !!win && await js(`!!document.querySelector('dialog[open]')`);
     if (info.asked) { await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.value === 'alt').click()`); }
-    // Auf langsamen Rechnern (CI unter Linux mit xvfb) braucht das Schließen länger als eine feste Wartezeit
+    // On slow machines (CI on Linux with xvfb) closing takes longer than a fixed wait
     for (let i = 0; i < 50 && win; i++) await wait(100);
     info.closed = !win;
 
@@ -419,7 +419,7 @@ async function smoke() {
   }
 }
 
-/* ---------- Start ---------- */
+/* ---------- Startup ---------- */
 app.on('second-instance', (_e, argv) => {
   const f = fileArg(argv.slice(1));
   if (f) openPath(f);

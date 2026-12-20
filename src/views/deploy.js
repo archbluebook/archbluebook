@@ -1,19 +1,19 @@
-// Deployment-Sicht: ein Zeichnungsblatt in ArchiMate-naher Notation, erzeugt aus dem Modell.
+// Deployment view: a drawing sheet in ArchiMate-like notation, generated from the model.
 import { $, esc, cut, today } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
 import { TYPES, AMC, GLY, W, H, roleOf } from '../core/catalog.js';
 import { M, R, bounds, stacked } from '../core/state.js';
 import { fold, sect } from './ui.js';
 
-// Die Stile stehen im SVG selbst, damit das Blatt als Datei genauso aussieht wie am Bildschirm.
+// The styles live in the SVG itself so that the sheet looks the same as a file as it does on screen.
 const SANS = '"IBM Plex Sans",system-ui,sans-serif', COND = '"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif', MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
 const STYLE = `.sh-g{font:700 12px ${COND};letter-spacing:.07em;fill:#1b1f27}.sh-s{font:9.5px ${MONO};fill:#4b5563}.sh-l text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}.sh-e{fill:none;stroke:#1f2937;stroke-width:1.1;stroke-dasharray:6 3}.sh-st{font:italic 9px ${SANS};fill:#374151}.sh-n{font:600 11.5px ${SANS};fill:#111827}.sh-gl{fill:none;stroke:#111827;stroke-width:.9}.sh-ic{fill:none;stroke:#111827;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}.sh-fl{font:500 9.5px ${MONO};fill:#111827}.tb-l{font:600 8px ${COND};letter-spacing:.12em;fill:#6b7280}.tb-v{font:600 12px ${COND};fill:#111827}`;
 
-/** Das Blatt als eigenständiges SVG. */
+/** The sheet as a standalone SVG. */
 export function deploySvg() {
   let box = '', lab = '', edges = '', nodes = '';
   for (const a of stacked()) {
-    if (a.kind === 'group') {   // Gruppe ohne eigenes Netz: Grouping ohne Füllung, die Rolle als Stereotyp
+    if (a.kind === 'group') {   // Group without its own network: grouping without fill, the role as stereotype
       const ro = roleOf(a);
       box += `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="none" stroke="#6B7280" stroke-dasharray="3 3"/>`;
       lab += `<text class="sh-n" x="${a.x + 8}" y="${a.y + 17}">${ro ? `<tspan class="sh-st">«${esc(ro.label)}» </tspan>` : ''}${esc(a.label)}</text>`;
@@ -35,7 +35,7 @@ export function deploySvg() {
     const [el, layer, g] = TYPES[n.type].am;
     nodes += `<g transform="translate(${n.x - W / 2},${n.y - H / 2})"><rect width="${W}" height="${H}" rx="${g === 'tsvc' ? 13 : 0}" fill="${AMC[layer]}" stroke="#111827" stroke-width=".9"/><text class="sh-st" x="${W / 2 - 6}" y="15" text-anchor="middle">«${el}»</text><text class="sh-n" x="${W / 2}" y="32" text-anchor="middle">${esc(cut(n.name, 22))}</text><g class="sh-gl" transform="translate(${W - 18},5)">${GLY[g]}</g></g>`;
   }
-  // Blattrahmen um das Modell, unten Platz für Legende und Schriftfeld
+  // Sheet frame around the model, room at the bottom for legend and title block
   const b = bounds(), fw = Math.max(b.w + 32, 1010), F = {x: b.x - 16 - (fw - b.w - 32) / 2, y: b.y - 16, w: fw, h: b.h + 120};
   const bx = F.x + F.w - 556, by = F.y + F.h - 80, ly = F.y + F.h - 72;
   const cell = (x, y, w, l, v) => `<rect x="${x}" y="${y}" width="${w}" height="34" fill="#fff" stroke="#111827" stroke-width=".9"/><text class="tb-l" x="${x + 7}" y="${y + 12}">${l}</text><text class="tb-v" x="${x + 7}" y="${y + 27}">${esc(cut(v, Math.floor(w / 7.2)))}</text>`;

@@ -1,5 +1,5 @@
-// 3D-Ansicht: dieselben Daten als frei drehbare Parallelprojektion, gezeichnet als SVG.
-// Drehung um die Hochachse: 0° = von vorne, 90° = von rechts. Neigung: 0° = Seitenansicht, 90° = Draufsicht.
+// 3D view: the same data as a freely rotatable parallel projection, drawn as SVG.
+// Rotation about the vertical axis: 0° = from the front, 90° = from the right. Tilt: 0° = side view, 90° = top view.
 import { $, $$, esc, clamp, f1 } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
 import { TYPES } from '../core/catalog.js';
@@ -7,9 +7,9 @@ import { M, S, R, D, nd, fwBy, connStatus, fwsOf, segName, bounds, stacked } fro
 import { roundPath } from '../core/routing.js';
 
 export const ISO_VIEWS = {front: [0, 35], iso: [32, 38], top: [0, 90], left: [-90, 35], back: [180, 35], right: [90, 35]};
-const IBW = 34, IBD = 22;   // halbe Grundfläche eines Blocks
+const IBW = 34, IBD = 22;   // half the footprint of a block
 const wrapDeg = a => ((a + 180) % 360 + 360) % 360 - 180;
-// Die 2D-Route endet an der Kartenkante. Im 3D-Bild läuft die Leitung bis unter den Block weiter, damit sie sichtbar angeschlossen ist.
+// The 2D route ends at the card edge. In the 3D image the line continues to underneath the block so that it is visibly connected.
 const isoSide = (p, n) => Math.abs(p[0] - n.x) > IBW + 4;
 const isoEnd = (p, n) => (isoSide(p, n) ? [n.x, p[1]] : [p[0], n.y]);
 const isoPort = (p, n) => (isoSide(p, n) ? [n.x + Math.sign(p[0] - n.x) * IBW, p[1]] : [p[0], n.y + (p[1] >= n.y ? 1 : -1) * IBD]);
@@ -29,19 +29,19 @@ export function renderIso() {
   const P = (x, y, z) => { const p = pt(x, y, z); return f1(p[0]) + ',' + f1(p[1]); };
   const mat = z => `matrix(${(ct * k).toFixed(4)} ${(st * sp * k).toFixed(4)} ${(-st * k).toFixed(4)} ${(ct * sp * k).toFixed(4)} ${(ox - (CX * ct - CY * st) * k).toFixed(2)} ${(oy - ((CX * st + CY * ct) * sp + z * cp) * k).toFixed(2)})`;
   const depth = (x, y) => x * st + y * ct;
-  // Sichtbar sind die beiden Seitenflächen, die zum Betrachter zeigen. Das Licht kommt im Bild von links.
+  // Visible are the two side faces that face the viewer. In the image the light comes from the left.
   const fx = st >= 0, fy = ct >= 0, shade = v => Math.round(clamp(86 - 16 * v, 60, 100));
   const shx = shade(fx ? ct : -ct), shy = shade(fy ? -st : st);
   const box = (a, b, c, d, z0, z1, cls, attr) => { const X = fx ? c : a, Y = fy ? d : b;
     return `<g class="bx ${cls}" ${attr}><polygon class="f-s" style="--sh:${shy}%" points="${P(a, Y, z0)} ${P(c, Y, z0)} ${P(c, Y, z1)} ${P(a, Y, z1)}"/><polygon class="f-s" style="--sh:${shx}%" points="${P(X, b, z0)} ${P(X, d, z0)} ${P(X, d, z1)} ${P(X, b, z1)}"/><polygon class="f-t" points="${P(a, b, z1)} ${P(c, b, z1)} ${P(c, d, z1)} ${P(a, d, z1)}"/></g>`; };
-  // Text auf dem Boden dreht in 90°-Schritten mit, damit er aus jeder Blickrichtung lesbar bleibt
+  // Text on the ground rotates along in 90° steps so that it stays readable from every viewing direction
   const ta = -Math.round(o.th / 90) * 90, tr = ta * Math.PI / 180, ux = Math.round(Math.cos(tr)), uy = Math.round(Math.sin(tr)), vx = -uy, vy = ux;
   const fade = f1(clamp((sp - .12) / .22, 0, 1));
-  // Bodentext sucht sich in seiner Fläche eine freie Ecke: erst vorne, wo kein Block davor steht, sonst hinten
+  // Ground text picks a free corner within its area: first at the front, where no block stands in front of it, otherwise at the back
   const U = (x, y) => x * ux + y * uy, V = (x, y) => x * vx + y * vy;
   const uv = r => { const a = U(r[0], r[1]), b = U(r[2], r[3]), c = V(r[0], r[1]), d = V(r[2], r[3]); return [Math.min(a, b), Math.min(c, d), Math.max(a, b), Math.max(c, d)]; };
   const plates = stacked().filter(a => a.kind === 'cluster' || a.kind === 'subzone' || a.kind === 'group');
-  // Hindernisse mit Sichtschatten: was aus der Blickrichtung hinter einem Block liegt, ist im Bild verdeckt
+  // Obstacles with a view shadow: whatever lies behind a block from the viewing direction is hidden in the image
   const cot = cp / Math.max(sp, .25);
   const shadow = (r, hgt) => { const q = uv(r), L = Math.min(hgt * cot, 150), du = U(-st * L, -ct * L), dv = V(-st * L, -ct * L); return [Math.min(q[0], q[0] + du) - 3, Math.min(q[1], q[1] + dv) - 1, Math.max(q[2], q[2] + du) + 3, Math.max(q[3], q[3] + dv) + 1]; };
   const fwDim = f => (f.shape === 'x' ? [8, 30, 44] : f.shape === 'y' ? [30, 8, 44] : [20, 20, 58]);
@@ -49,7 +49,7 @@ export function renderIso() {
   const plateBoxes = plates.map(a => uv([a.x, a.y, a.x + a.w, a.y + a.h]));
   const ftxt = (a, cls, pu, pv, size, cw, str, obst) => {
     const z = uv([a.x, a.y, a.x + a.w, a.y + a.h]), want = Math.min(str.length * cw, z[2] - z[0] - 2 * pu);
-    // freie Länge ab der Ecke, bis im Textband das erste Hindernis kommt
+    // free length from the corner until the first obstacle appears in the text band
     const room = (u, end, v0, v1) => { let m = want; for (const r of obst) { if (v0 >= r[3] || v1 <= r[1]) continue; if (end ? r[0] < u : r[2] > u) m = Math.min(m, end ? u - r[2] : r[0] - u); } return Math.max(0, m); };
     const cand = [[z[0] + pu, z[3] - pv, 0], [z[2] - pu, z[3] - pv, 1], [z[0] + pu, z[1] + pv + size * .74, 0], [z[2] - pu, z[1] + pv + size * .74, 1]].map(c => [...c, room(c[0], c[2], c[1] - size, c[1] + 2)]);
     const c = cand.find(q => q[3] >= want * .68) || cand[2], len = Math.max(c[3], want * .68), fs = f1(size * len / Math.max(1, str.length * cw));
@@ -96,12 +96,12 @@ export function renderIso() {
     labs.push({d: depth(f.x, f.y), p: pt(f.x, f.y, z1), off: up(w, d2), t: f.name, fw: 1, cls: ' f' + (pick ? ' on' : '')});
   }
   items.sort((a, b) => a.d - b.d);
-  // Beschriftungen: vorne zuerst setzen, verdeckte nach oben ausweichen lassen
+  // Labels: place the front ones first, let hidden ones move upwards
   let lh = '';
   if (o.labels) {
     const placed = [];
     isoCtx = isoCtx || document.createElement('canvas').getContext('2d');
-    labs.sort((a, b) => a.fw - b.fw || b.d - a.d);   // Komponenten vor Firewalls, vorne vor hinten
+    labs.sort((a, b) => a.fw - b.fw || b.d - a.d);   // components before firewalls, front before back
     for (const l of labs) {
       isoCtx.font = l.fw ? '500 10px "IBM Plex Mono", monospace' : '600 11px "IBM Plex Sans", sans-serif';
       const w = isoCtx.measureText(l.t).width / 2 + 2, x = l.p[0];
@@ -127,7 +127,7 @@ function isoSync() {
   $$('[data-v3]').forEach(b => { const v = ISO_VIEWS[b.dataset.v3]; b.setAttribute('aria-pressed', Math.abs(wrapDeg(o.th - v[0])) < .6 && Math.abs(o.ph - v[1]) < .6); });
 }
 const isoSchedule = () => { if (!isoRaf) isoRaf = requestAnimationFrame(() => { isoRaf = 0; renderIso(); }); };
-// Blickrichtung weich anfahren, auf dem kürzeren Drehweg
+// Move to the viewing direction smoothly, along the shorter rotation path
 function isoTo(th, ph, reset) {
   cancelAnimationFrame(isoAnim);
   const o = S.iso, a0 = o.th, p0 = o.ph, da = wrapDeg(th - a0), z0 = o.zoom, px = o.px, py = o.py, t0 = performance.now();

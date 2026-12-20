@@ -1,8 +1,8 @@
-// Fester Katalog: Bausteintypen, Anbieter, Flächenarten und Statuswerte. Die Schablonen der Palette stehen in palette.js.
-// Was hier steht, ist Teil des Werkzeugs. Alles Projektspezifische liegt in der Projektdatei.
-export const W = 156, H = 44;   // Kartengröße eines Bausteins im Canvas
+// Fixed catalog: component types, providers, area kinds and status values. The stencils of the palette are in palette.js.
+// What is listed here is part of the tool. Everything project-specific lives in the project file.
+export const W = 156, H = 44;   // card size of a component on the canvas
 
-// am: Zuordnung zu ArchiMate (Elementname, Schicht, Glyphe). h: Blockhöhe in der 3D-Ansicht.
+// am: mapping to ArchiMate (element name, layer, glyph). h: block height in the 3D view.
 export const TYPES = {
   actor:     {label: 'Akteur',                   icon: 'actor',     cat: 'ext',  am: ['Business Actor', 'biz', 'actor'],          h: 14},
   partner:   {label: 'Externes System',          icon: 'partner',   cat: 'ext',  am: ['Business Actor', 'biz', 'actor'],          h: 22},
@@ -45,7 +45,7 @@ export const TYPES = {
   mail:      {label: 'Benachrichtigung / E-Mail', icon: 'mail',     cat: 'ext',  am: ['Technology Service', 'tech', 'tsvc'],      h: 16}
 };
 
-// short: Kürzel im Zonenkopf, pt: Schriftfarbe auf der Anbieterfarbe
+// short: abbreviation in the zone header, pt: text color on the provider color
 export const PROV = {
   aws: {label: 'AWS', short: 'AWS', pt: '#1A1200'},
   azure: {label: 'Azure', short: 'AZURE', pt: '#FFFFFF'},
@@ -58,13 +58,13 @@ export const PROV = {
   other: {label: 'Sonstiges Netz', short: 'NET', pt: '#FFFFFF'}
 };
 
-// Arten von Flächen. Zone und Teilnetz sind Netzsegmente, Gruppe, Cluster und Namespace ordnen nur.
+// Kinds of areas. Zone and subnet are network segments; group, cluster and namespace only organize.
 export const AREA_KIND = {zone: 'Netzwerkzone', subzone: 'Teilnetz', group: 'Gruppe', cluster: 'Cluster', ns: 'Namespace'};
 
-// Rollen: wie eine Fläche bei einem Anbieter heißt. kind legt fest, wie sie sich verhält.
-// short steht als Marke im Kopf der Fläche, name ist der Vorschlag für eine neue, size ihre Größe beim Anlegen.
-// Netzsegmente sind nur die Subnetze: Dort sitzen Security Groups und Netzwerk-ACLs. VNet und VPC ordnen, wie Subscription oder Account.
-// Wer ein ganzes VNet als Netzgrenze führen will, zeichnet es als Zone.
+// Roles: what an area is called at a provider. kind defines how it behaves.
+// short is the badge in the area header, name the suggestion for a new one, size its size on creation.
+// Only the subnets are network segments: that is where security groups and network ACLs sit. VNet and VPC organize, like subscription or account.
+// To treat a whole VNet as a network boundary, draw it as a zone.
 export const ROLES = {
   'az-sub':      {kind: 'group',   prov: 'azure', label: 'Subscription',               short: 'SUBSCRIPTION',   name: 'sub-neu',       size: [440, 300]},
   'az-region':   {kind: 'group',   prov: 'azure', label: 'Region',                     short: 'REGION',         name: 'West Europe',   size: [400, 270]},
@@ -87,14 +87,14 @@ export const ROLES = {
   'gcp-subnet':  {kind: 'subzone', prov: 'gcp',   label: 'Subnetz',                    short: 'SUBNET',         name: 'subnet-neu',    size: [260, 160]},
   'gcp-gke':     {kind: 'cluster', prov: 'gcp',   label: 'GKE-Cluster',                short: 'GKE',            name: 'gke-neu',       size: [300, 180]}
 };
-/** Rolle einer Fläche, wenn sie eine trägt, die zu ihrer Art passt. */
+/** Role of an area, if it has one that matches its kind. */
 export const roleOf = a => (ROLES[a.role] && ROLES[a.role].kind === a.kind ? ROLES[a.role] : null);
-/** Wie die Fläche heißt: „Resource Group“, sonst die Art, etwa „Teilnetz“. */
+/** What the area is called: “Resource Group”, otherwise its kind, e.g. “Teilnetz”. */
 export const areaKindLabel = a => (roleOf(a) || {}).label || AREA_KIND[a.kind];
 export const CRIT = ['hoch', 'mittel', 'niedrig'];
 export const SLO = {hoch: '99,9 %, Bereitschaft rund um die Uhr', mittel: '99,5 %, Betrieb zu Geschäftszeiten', niedrig: '99,0 %, bestmöglicher Betrieb'};
 
-// Freigabestatus einer Regel. c: Farbklasse
+// Clearance status of a rule. c: color class
 export const ST = {
   ok: {l: 'Umgesetzt', c: 'ok'}, pending: {l: 'Beantragt', c: 'pend'}, missing: {l: 'Ticket fehlt', c: 'miss'},
   expired: {l: 'Abgelaufen', c: 'exp'}, undoc: {l: 'Nicht dokumentiert', c: 'miss'}, intra: {l: 'Zonenintern', c: 'exp'},
@@ -104,12 +104,12 @@ export const RULE_STATUS = ['ok', 'pending', 'missing', 'expired', 'undoc'];
 export const RANK = {nopath: 4, missing: 3, undoc: 3, pending: 2, expired: 1, ok: 0, intra: 0};
 export const pill = s => `<span class="pill ${ST[s].c}">${ST[s].l}</span>`;
 
-// Firewall-Darstellung: Form in der 3D-Ansicht und Lage der Beschriftung im Canvas [dx, dy, Anker]
+// Firewall display: shape in the 3D view and position of the label on the canvas [dx, dy, anchor]
 export const FW_SHAPE = {x: 'Wand quer zur Waagerechten', y: 'Wand quer zur Senkrechten', hub: 'Knoten (Hub)'};
 export const FW_LBL = {unten: [0, 36, 'm'], oben: [0, -36, 'm'], rechts: [28, 0, 's'], links: [-28, 0, 'e']};
 export const fwLblKey = f => Object.keys(FW_LBL).find(k => FW_LBL[k][0] === f.lbl[0] && FW_LBL[k][1] === f.lbl[1]) || 'frei';
 
-// Farben und Glyphen der Deployment-Sicht (ArchiMate-Konvention: Business gelb, Application blau, Technology grün)
+// Colors and glyphs of the Deployment View (ArchiMate convention: Business yellow, Application blue, Technology green)
 export const AMC = {biz: '#FFFFB5', app: '#B5FFFF', tech: '#C9E7B7'};
 export const GLY = {
   node: '<path d="M.5 3.5h8.5v8H.5zM.5 3.5l2.5-3h8.5L9 3.5M11.5.5v8L9 11.5"/>',

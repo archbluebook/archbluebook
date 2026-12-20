@@ -1,10 +1,10 @@
-# Beitragen
+# Contributing
 
-Danke für das Interesse an ArchBluebook. Fehlerberichte, Ideen und Pull Requests sind willkommen. Für den Umgang miteinander gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
+Thank you for your interest in ArchBluebook. Bug reports, ideas and pull requests are welcome. The [code of conduct](CODE_OF_CONDUCT.md) applies to all interaction.
 
-## Einrichten
+## Setup
 
-Node.js ab 22.12, dann:
+Node.js 22.12 or later, then:
 
 ```bash
 npm ci
@@ -14,28 +14,32 @@ npm ci
 npm run dev
 ```
 
-Die Oberfläche läuft danach unter <http://localhost:5173>. Die Desktop-App startet mit `npm run desktop:dev`.
+The UI then runs at <http://localhost:5173>. The desktop app starts with `npm run desktop:dev`.
 
-## Bevor du einen Pull Request öffnest
+## Before you open a pull request
 
-- `npm test` und `npm run build` laufen ohne Fehler.
-- Bei Änderungen an `electron/` oder am Dateizugriff läuft auch `npm run smoke`.
-- Neue Fachlogik in `src/core/` hat einen Test in `tests/`.
-- Sichtbare Änderungen stehen mit einer Zeile unter „Unreleased“ in `CHANGELOG.md`.
-- Der Commit-Betreff folgt Conventional Commits, zum Beispiel `fix: Übergang ohne Firewall abweisen`.
+- `npm test` and `npm run build` pass.
+- For changes to `electron/` or to file access, `npm run smoke` passes as well.
+- New domain logic in `src/core/` has a test in `tests/`.
+- Visible changes have a line under "Unreleased" in `CHANGELOG.md`.
+- The commit subject follows Conventional Commits, for example `fix: reject crossing without a firewall`.
 
-Aufbau des Codes und die Regeln für Änderungen stehen in [AGENTS.md](AGENTS.md). Sie gelten für Menschen genauso wie für KI-Agenten.
+The structure of the code and the rules for changes are in [AGENTS.md](AGENTS.md). They apply to people just as they do to AI agents.
 
-## Größere Änderungen
+## Language
 
-Wer die Technik, das Dateiformat, das Sicherheitsmodell oder die Lizenz berührt, eröffnet zuerst ein Issue und schreibt dann ein ADR nach [docs/adr/vorlage.md](docs/adr/vorlage.md). So bleibt nachvollziehbar, warum etwas so ist.
+Documentation, code comments and commit messages are in English. The user interface is German for now, so UI texts in the code stay German. See [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md).
 
-## Fehler melden
+## Larger changes
 
-Am einfachsten über die [Vorlage für Fehlerberichte](https://github.com/archbluebook/archbluebook/issues/new/choose). Hilfreich sind: Betriebssystem, Version von ArchBluebook (Menü, „Über ArchBluebook“), die Schritte bis zum Fehler und, wenn möglich, eine Projektdatei, die ihn zeigt. Bitte vorher echte Adressen, Namen und Ticketnummern entfernen.
+If you touch the technology, the file format, the security model or the license, open an issue first and then write an ADR based on [docs/adr/template.md](docs/adr/template.md). That keeps it traceable why something is the way it is.
 
-Sicherheitslücken bitte nicht als öffentliches Issue, siehe [SECURITY.md](SECURITY.md).
+## Reporting bugs
 
-## Lizenz der Beiträge
+The easiest way is the [bug report template](https://github.com/archbluebook/archbluebook/issues/new/choose). Helpful details: operating system, version of ArchBluebook (menu, "Über ArchBluebook"), the steps that lead to the bug and, if possible, a project file that shows it. Please remove real addresses, names and ticket numbers first.
 
-Beiträge stehen unter derselben Lizenz wie das Projekt, der [MIT-Lizenz](LICENSE). Eine gesonderte Vereinbarung (CLA) gibt es nicht. Mit einem Pull Request bestätigst du, dass du den Beitrag unter dieser Lizenz einreichen darfst.
+Please do not report security vulnerabilities as a public issue, see [SECURITY.md](SECURITY.md).
+
+## License of contributions
+
+Contributions are under the same license as the project, the [MIT license](LICENSE). There is no separate agreement (CLA). By opening a pull request you confirm that you are allowed to submit the contribution under this license.

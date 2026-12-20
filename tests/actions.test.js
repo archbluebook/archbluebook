@@ -6,53 +6,53 @@ import { sample } from './helpers.js';
 
 beforeEach(() => act.loadProject(sample()));
 
-describe('Rückgängig und ungespeicherte Änderungen', () => {
-  it('ist nach dem Laden unverändert', () => {
+describe('undo and unsaved changes', () => {
+  it('is unchanged after loading', () => {
     expect(act.doc.dirty).toBe(false);
     expect(act.canUndo()).toBe(false);
   });
 
-  it('nimmt eine Änderung zurück und stellt sie wieder her', () => {
+  it('undoes a change and redoes it', () => {
     act.setField('node', 'waf', 'name', 'WAF Cluster');
     expect(nd('waf').name).toBe('WAF Cluster');
     expect(act.doc.dirty).toBe(true);
     expect(act.undo()).toBe(true);
     expect(nd('waf').name).toBe('WAF');
-    expect(act.doc.dirty).toBe(false);     // wieder der gespeicherte Stand
+    expect(act.doc.dirty).toBe(false);     // the saved state again
     expect(act.redo()).toBe(true);
     expect(nd('waf').name).toBe('WAF Cluster');
     expect(act.undo()).toBe(true);
     expect(act.undo()).toBe(false);
   });
 
-  it('merkt sich beim Speichern den Stand', () => {
+  it('remembers the state on save', () => {
     act.setField('node', 'waf', 'tech', 'F5 BIG-IP');
     act.markSaved({name: 'x.json', path: '/tmp/x.json'});
     expect(act.doc.dirty).toBe(false);
     act.undo();
-    expect(act.doc.dirty).toBe(true);      // älter als die Datei
+    expect(act.doc.dirty).toBe(true);      // older than the file
   });
 });
 
-describe('Bearbeiten', () => {
-  it('benennt mit dem Baustein auch die abgeleitete Regel um', () => {
+describe('editing', () => {
+  it('renames the derived rule along with the component', () => {
     act.setField('node', 'waf', 'name', 'Edge WAF');
     expect(D.rules.find(r => r.conn === 'c1').name).toBe('allow_kunde_to_edge_waf');
   });
 
-  it('lehnt leere Namen ab', () => {
+  it('rejects empty names', () => {
     act.setField('node', 'waf', 'name', '   ');
     expect(nd('waf').name).toBe('WAF');
   });
 
-  it('ordnet einen neuen Baustein der Zone an seiner Position zu', () => {
+  it('assigns a new component to the zone at its position', () => {
     const waf = nd('waf');
     const id = act.addNode(['db', 'Datenbank', ''], waf.x, waf.y + 60);
     expect(nd(id).seg).toBe('dmz');
     expect(S.sel).toEqual({t: 'node', id});
   });
 
-  it('legt für eine zonenübergreifende Verbindung Regeln als Entwurf an', () => {
+  it('creates draft rules for a connection across zones', () => {
     const before = D.rules.length;
     const id = act.addConn('kunde', 'rproxy');
     expect(R.get(id).fws).toEqual(['fwp']);
@@ -60,12 +60,12 @@ describe('Bearbeiten', () => {
     expect(connStatus(cn(id))).toBe('missing');
   });
 
-  it('legt keine doppelte Verbindung an', () => {
+  it('does not create a duplicate connection', () => {
     expect(act.addConn('kunde', 'waf')).toBe('c1');
     expect(M.conns).toHaveLength(24);
   });
 
-  it('legt ein Ticket an und setzt die Freigabe auf beantragt', () => {
+  it('creates a ticket and sets the clearance to requested', () => {
     const id = act.addConn('kunde', 'rproxy');
     act.makeTicket(id);
     const c = cn(id);
@@ -74,7 +74,7 @@ describe('Bearbeiten', () => {
     expect(connStatus(c)).toBe('pending');
   });
 
-  it('löscht mit einem Baustein seine Verbindungen und Regeln', () => {
+  it('deletes a component together with its connections and rules', () => {
     S.sel = {t: 'node', id: 'waf'};
     act.removeSel();
     expect(nd('waf')).toBeUndefined();
@@ -82,7 +82,7 @@ describe('Bearbeiten', () => {
     expect(D.rules.some(r => r.conn === 'c1')).toBe(false);
   });
 
-  it('benennt ein Ticket überall um', () => {
+  it('renames a ticket everywhere', () => {
     act.setField('ticket', 'CHG0041872', 'id', 'CHG9999999');
     expect(M.tickets.CHG0041872).toBeUndefined();
     expect(M.tickets.CHG9999999).toBeTruthy();
@@ -90,22 +90,22 @@ describe('Bearbeiten', () => {
   });
 });
 
-describe('Freigaben bleiben erhalten, wenn sich Wege ändern', () => {
-  it('eine neue Firewall auf dem Weg braucht eine Freigabe, die alte behält ihre', () => {
-    // neue Zone unterhalb, Baustein hinein, Verbindung zu SAP: ohne Übergang kein Weg
+describe('clearances are kept when routes change', () => {
+  it('a new firewall on the route needs a clearance, the old one keeps its own', () => {
+    // new zone below, a component inside, connection to SAP: no route without a crossing
     act.addArea('zone', 'aws', 520, 1420);
     const zone = M.areas.find(a => a.label === 'AWS 2' || (a.kind === 'zone' && a.y > 1200));
     const node = act.addNode(['service', 'Batch', ''], zone.x + zone.w / 2, zone.y + zone.h / 2);
     const conn = act.addConn(node, 'sap');
     expect(connStatus(cn(conn))).toBe('nopath');
 
-    // Firewall zwischen die neue Zone und On-Premises: der Übergang entsteht mit
+    // firewall between the new zone and on-premises: the crossing is created along with it
     const fw = act.addFw(zone.x + zone.w / 2, zone.y - 100);
     expect(fwBy(fw).a).toBeTruthy();
     expect(R.get(conn).fws).toContain(fw);
     expect(D.rules.filter(r => r.conn === conn).every(r => r.status === 'missing')).toBe(true);
 
-    // Freigabe an der neuen Firewall erteilen, dann den Übergang wieder entfernen
+    // grant the clearance at the new firewall, then remove the crossing again
     act.setField('conn', conn, `per.${fw}.status`, 'ok');
     const tr = M.transitions.find(t => t.hops.includes(fw));
     act.removeTransition(tr.id);
@@ -113,7 +113,7 @@ describe('Freigaben bleiben erhalten, wenn sich Wege ändern', () => {
     expect(cn(conn).per).toBeUndefined();
   });
 
-  it('bestehende Verbindungen behalten Status und Ticket, wenn eine Firewall verschoben wird', () => {
+  it('existing connections keep status and ticket when a firewall is moved', () => {
     const before = serialize(M);
     const f = fwBy('fwp'), start = act.dragStart();
     act.moveFw(f, f.x, f.y + 40);

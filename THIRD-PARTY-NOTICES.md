@@ -1,12 +1,12 @@
-# Bestandteile Dritter
+# Third-party components
 
-ArchBluebook selbst steht unter der [MIT-Lizenz](LICENSE). Die Pakete enthalten außerdem:
+ArchBluebook itself is under the [MIT license](LICENSE). The packages also contain:
 
-| Bestandteil | Wofür | Lizenz |
+| Component | Used for | License |
 | --- | --- | --- |
-| IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono (über `@fontsource`) | Schriften der Oberfläche und der exportierten Bilder | SIL Open Font License 1.1, Copyright IBM Corp. |
-| Electron, darin Chromium und Node.js | Laufzeit der Desktop-App | MIT, Chromium und Node.js unter ihren eigenen Lizenzen |
+| IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono (via `@fontsource`) | fonts of the UI and of the exported images | SIL Open Font License 1.1, Copyright IBM Corp. |
+| Electron, including Chromium and Node.js | runtime of the desktop app | MIT, Chromium and Node.js under their own licenses |
 
-Die Lizenztexte der Schriften liegen nach `npm ci` unter `node_modules/@fontsource/*/LICENSE`. Die Lizenztexte von Electron und Chromium liegen jedem Paket als `LICENSE.electron.txt` und `LICENSES.chromium.html` bei.
+The license texts of the fonts are in `node_modules/@fontsource/*/LICENSE` after `npm ci`. The license texts of Electron and Chromium are included in every package as `LICENSE.electron.txt` and `LICENSES.chromium.html`.
 
-Nur zum Bauen und Testen, nicht Teil der Pakete: Vite, Vitest, electron-builder (alle MIT).
+For building and testing only, not part of the packages: Vite, Vitest, electron-builder (all MIT).

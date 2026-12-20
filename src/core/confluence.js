@@ -1,7 +1,7 @@
-// Confluence-Export: das Modell als Seitenbaum im Speicherformat von Confluence (XHTML mit ac:-Makros),
-// dazu das Paket aus Seiten, Anhängen, Inhaltsverzeichnis (manifest.json) und Hochladeskript.
-// Reine Funktionen auf Modell, Wegen und Regeln, ohne DOM. Das Hochladen selbst erledigt scripts/confluence-upload.mjs
-// außerhalb der App, denn die App geht zur Laufzeit nicht ins Netz (ADR 0011).
+// Confluence export: the model as a page tree in Confluence storage format (XHTML with ac: macros),
+// plus the package of pages, attachments, table of contents (manifest.json) and upload script.
+// Pure functions on model, routes and rules, no DOM. The upload itself is done by scripts/confluence-upload.mjs
+// outside the app, because the app does not access the network at runtime (ADR 0011).
 import { TYPES, ST, SLO, areaKindLabel, PROV, RANK } from './catalog.js';
 import { statusOf, ticketInfoOf } from './routing.js';
 import { IFC_SECTIONS, IFC_ST, interfacesOf, contractState, ifcTitle, ifcTeam } from './interfaces.js';
@@ -10,20 +10,20 @@ import { BRAND } from './brand.js';
 
 export const PACKAGE_FORMAT = BRAND.id + '-confluence';
 export const PACKAGE_VERSION = 1;
-/** Stichwort an jeder erzeugten Seite. Das Hochladeskript erkennt daran, welche Seiten es überschreiben darf. */
+/** Label on every generated page. The upload script uses it to tell which pages it may overwrite. */
 export const LABEL = BRAND.id;
 
-/** Vorgabe für den Vorsatz der Seitentitel: Projektname und Umgebung. */
+/** Default for the page title prefix: project name and environment. */
 export const defaultPrefix = M => `${M.meta.name}${M.meta.env ? ', ' + M.meta.env : ''}`;
 
-/* ---------- Bausteine des Speicherformats ---------- */
-// Zeichen, die XML nicht erlaubt, fallen weg. Sonst weist Confluence die ganze Seite ab.
+/* ---------- Building blocks of the storage format ---------- */
+// Characters that XML does not allow are dropped. Otherwise Confluence rejects the whole page.
 const x = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const cdata = s => `<![CDATA[${String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
 const macro = (name, params = {}, body = '') => `<ac:structured-macro ac:name="${name}" ac:schema-version="1">${Object.entries(params).map(([k, v]) => `<ac:parameter ac:name="${k}">${x(v)}</ac:parameter>`).join('')}${body ? `<ac:rich-text-body>${body}</ac:rich-text-body>` : ''}</ac:structured-macro>`;
 const COLOUR = {ok: 'Green', pending: 'Yellow', missing: 'Red', undoc: 'Red', nopath: 'Red', expired: 'Grey', intra: 'Blue'};
 const status = (st, text) => macro('status', {colour: COLOUR[st] || 'Grey', title: text || ST[st].l});
-// Stand eines Schnittstellenvertrags
+// State of an interface contract
 const IFC_COLOUR = {agreed: 'Green', draft: 'Yellow', none: 'Red', ended: 'Grey'};
 const ifcStatus = (st, text) => macro('status', {colour: IFC_COLOUR[st], title: text || IFC_ST[st].l});
 const pageLink = (title, text) => `<ac:link><ri:page ri:content-title="${x(title)}"/><ac:plain-text-link-body>${cdata(text)}</ac:plain-text-link-body></ac:link>`;
@@ -33,14 +33,14 @@ const isUrl = s => /^https?:\/\//i.test(s);
 const extLink = (url, text) => (isUrl(url) ? `<a href="${x(url)}">${x(text)}</a>` : x(text));
 const code = s => `<code>${x(s)}</code>`;
 const list = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
-// Zellen sind fertiges Speicherformat: Wer sie füllt, maskiert Text aus dem Modell mit x().
+// Cells are finished storage format: whoever fills them escapes text from the model with x().
 const table = (head, rows, empty) => (rows.length ? `<table><tbody><tr>${head.map(h => `<th>${x(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<p>${x(empty)}</p>`);
 const props = pairs => `<table><tbody>${pairs.filter(p => p[1] !== '' && p[1] != null).map(([k, v]) => `<tr><th>${x(k)}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
 const FOOT = `<p><em>Erzeugt mit ${BRAND.name}. Änderungen gehören ins Modell: Der nächste Export überschreibt diese Seite.</em></p>`;
 const LAYER = {biz: 'Business', app: 'Application', tech: 'Technology'};
 const dmy = d => { const p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
 
-/** Breite und Höhe eines PNG aus seinem Kopf, oder null. */
+/** Width and height of a PNG from its header, or null. */
 export function pngSize(d) {
   if (!d || d.length < 24 || d[0] !== 0x89 || d[1] !== 0x50 || d[2] !== 0x4E || d[3] !== 0x47) return null;
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
@@ -48,14 +48,14 @@ export function pngSize(d) {
 }
 
 /**
- * Der Seitenbaum. Eltern stehen vor ihren Kindern.
- * @param opt prefix (Vorsatz der Titel), date, files: Dateinamen der Anhänge {overview, overviewWidth, context, contextWidth, deployment, deploymentWidth, deploymentSvg, project, csv}
+ * The page tree. Parents come before their children.
+ * @param opt prefix (prefix of the titles), date, files: file names of the attachments {overview, overviewWidth, context, contextWidth, deployment, deploymentWidth, deploymentSvg, project, csv}
  * @returns {{key: string, parent: string|null, title: string, body: string, labels: string[], attachments: string[]}[]}
  */
 export function confluencePages(M, R, rules, opt = {}) {
   const prefix = String(opt.prefix || '').trim() || defaultPrefix(M), f = opt.files || {}, date = opt.date || new Date();
   const pages = [], used = new Set(), titles = {};
-  // Titel sind in einem Confluence-Bereich eindeutig, auch ohne Rücksicht auf Groß- und Kleinschreibung
+  // Titles are unique within a Confluence space, even when case is ignored
   const claim = (...wishes) => {
     const full = w => `${prefix} – ${w}`.replace(/\s+/g, ' ').trim().slice(0, 240);
     let u = wishes.map(full).find(w => !used.has(w.toLowerCase()));
@@ -70,7 +70,7 @@ export function confluencePages(M, R, rules, opt = {}) {
   const tickets = Object.keys(M.tickets);
   const ifs = interfacesOf(M);
 
-  // Erst alle Titel vergeben, damit jede Seite auf jede andere verweisen kann
+  // Assign all titles first, so that every page can link to every other
   titles.root = claim('Architektur');
   titles.deployment = claim('Deployment View');
   titles.zones = claim('Netzwerkzonen');
@@ -91,7 +91,7 @@ export function confluencePages(M, R, rules, opt = {}) {
   const groupText = g => g.m.map(([a, b]) => `${code(a)}${b ? ' ' + x(b) : ''}`).join('<br/>') || 'noch keine Adressen';
   const byStatus = rs => Object.keys(ST).map(k => [k, rs.filter(r => r.status === k).length]).filter(([, n]) => n);
 
-  /* --- Wurzel --- */
+  /* --- Root --- */
   const m = M.meta, crossing = M.conns.filter(c => fwsOf(c).length).length;
   add('root', null,
     macro('info', {}, `<p>Diese Seiten erzeugt ${BRAND.name} aus dem Architekturmodell${m.modelVersion ? ` (Modell v${x(m.modelVersion)})` : ''}, Stand ${dmy(date)}. Änderungen gehören ins Modell: Der nächste Export überschreibt die Seiten.${f.project ? ` Das Modell hängt als ${fileLink(f.project, f.project)} an dieser Seite.` : ''}</p>`)
@@ -119,7 +119,7 @@ export function confluencePages(M, R, rules, opt = {}) {
     + `<h2>Beziehungen</h2>` + props([['Flow', String(M.conns.length)], ['Composition', `${plat} (Cluster, Namespaces)`]]) + FOOT,
     {attachments: [f.deployment, f.deploymentSvg]});
 
-  /* --- Netzwerkzonen --- */
+  /* --- Network zones --- */
   const loose = M.nodes.filter(n => !M.segments.some(s => s.id === n.seg));
   const zoneRows = zones.map(a => [x(a.label), x(areaKindLabel(a)), x((PROV[a.prov] || {}).label || '–'), x(a.sub), M.nodes.filter(n => n.seg === a.seg).map(nodeLink).join(', ') || '–']);
   if (loose.length) zoneRows.push(['ohne Zone', '–', '–', '', loose.map(nodeLink).join(', ')]);
@@ -137,7 +137,7 @@ export function confluencePages(M, R, rules, opt = {}) {
     + `<h2>Übergänge</h2>` + table(['Zwischen', 'und', 'Firewalls auf dem Weg'], trRows, 'Noch keine Übergänge zwischen Zonen.')
     + (segs.length > 1 ? `<h2>Zonenmatrix</h2><p>Anzahl der Verbindungen von Zeile nach Spalte. Die Farbe zeigt den schlechtesten Freigabestatus im Feld.</p><table><tbody><tr><th>von \\ nach</th>${segs.map(s => `<th>${x(s.name)}</th>`).join('')}</tr>${segs.map(a => `<tr><th>${x(a.name)}</th>${segs.map(b => `<td>${cell(a.id, b.id)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '') + FOOT);
 
-  /* --- Komponenten: Verzeichnis und je Baustein eine Seite --- */
+  /* --- Components: index and one page per component --- */
   const groups = [...M.segments.map(s => [s.name, M.nodes.filter(n => n.seg === s.id)]), ['Ohne Zone', loose]].filter(([, ns]) => ns.length);
   add('nodes', 'root',
     (groups.map(([name, ns]) => `<h2>${x(name)}</h2>` + table(['Komponente', 'Typ', 'Technologie', 'Verantwortlich', 'Kritikalität'], ns.map(n => [nodeLink(n), x(TYPES[n.type].label), x(n.tech), x(n.owner || 'noch offen'), x(n.crit)]), '')).join('') || '<p>Noch keine Komponenten.</p>') + FOOT);
@@ -146,7 +146,7 @@ export function confluencePages(M, R, rules, opt = {}) {
     const t = TYPES[n.type], cs = M.conns.filter(c => c.from === n.id || c.to === n.id), d = n.doc;
     const host = M.areas.filter(a => !a.seg && inRect(a, n.x, n.y)).sort((p, q) => q.w * q.h - p.w * p.h).map(a => a.label).join(' › ');
     add('node:' + n.id, 'nodes',
-      // Das Makro „Seiteneigenschaften“ macht die Angaben in Confluence für Übersichten auswertbar
+      // The “Page Properties” macro makes these details usable for overview reports in Confluence
       macro('details', {}, props([['Typ', x(t.label)], ['Technologie', x(n.tech)], ['Zone', pageLink(titles.zones, segName(n.seg))], ['Laufzeitumgebung', x(host)],
         ['Verantwortlich', x(n.owner || 'noch offen')], ['Kritikalität', x(n.crit)], ['Verfügbarkeit', x(SLO[n.crit] || '')], ['ArchiMate', x(t.am[0])]]))
       + `<h2>Zweck und Verantwortung</h2><p>${x(n.desc || 'Noch nicht beschrieben.')}</p>${d.more.map(p => `<p>${x(p)}</p>`).join('')}`
@@ -160,14 +160,14 @@ export function confluencePages(M, R, rules, opt = {}) {
       {labels: [LABEL + '-komponente']});
   }
 
-  /* --- Verbindungen --- */
+  /* --- Connections --- */
   const connText = c => `${node(c.from).name} → ${node(c.to).name}`;
   add('conns', 'root',
     table(['Von', 'Nach', 'Protokoll', 'Firewalls', 'Freigabe', 'Ticket', 'Zweck'], M.conns.map(c => [nodeLink(node(c.from)), nodeLink(node(c.to)), `${x(c.proto)} · ${x(c.port)}`,
       fwsOf(c).map(fwLink).join(', ') || '–', status(statusOf(c, R, rules)), connTickets(c).map(ticketCell).join(', ') || '–', x(c.purpose)]), 'Noch keine Verbindungen.')
     + (M.scenarios.length ? `<h2>Szenarien</h2>` + M.scenarios.map(s => `<h3>${x(s.label)}</h3>` + (s.conns.length ? `<ol>${s.conns.map(id => M.conns.find(c => c.id === id)).filter(Boolean).map(c => `<li>${x(connText(c))} (${x(c.proto)} · ${x(c.port)})</li>`).join('')}</ol>` : '<p>Noch keine Verbindungen zugeordnet.</p>')).join('') : '') + FOOT);
 
-  /* --- Schnittstellen: Kontextdiagramm und Verzeichnis, je Schnittstelle eine Seite mit dem Vertrag --- */
+  /* --- Interfaces: context diagram and index, one page per interface with the contract --- */
   const dirText = i => (i.dir === 'in' ? 'eingehend' : 'ausgehend');
   if (ifs.length) add('ifcs', 'root',
     (f.context ? `<p>${image(f.context, f.contextWidth)}</p>` : '')
@@ -197,7 +197,7 @@ export function confluencePages(M, R, rules, opt = {}) {
       {labels: [LABEL + '-schnittstelle']});
   }
 
-  /* --- Firewall-Freigaben: Übersicht, je Firewall eine Seite, Tickets --- */
+  /* --- Firewall clearances: overview, one page per firewall, tickets --- */
   const num = (rs, ...st) => { const n = rs.filter(r => st.includes(r.status)).length; return n ? status(st[0], String(n)) : '–'; };
   add('fws', 'root',
     table(['Firewall', 'Art', 'Hersteller', 'Zwischen', 'Regeln', 'Umgesetzt', 'Beantragt', 'Ticket fehlt', 'Abgelaufen'], M.fws.map(w => {
@@ -225,8 +225,8 @@ export function confluencePages(M, R, rules, opt = {}) {
 }
 
 /**
- * Das Exportpaket als Dateiliste für ein ZIP-Archiv.
- * @param opt prefix, date, appVersion, script (Text von scripts/confluence-upload.mjs),
+ * The export package as a file list for a ZIP archive.
+ * @param opt prefix, date, appVersion, script (text of scripts/confluence-upload.mjs),
  *            images: {overview?: Uint8Array (PNG), context?: Uint8Array (PNG), deployment?: Uint8Array (PNG), deploymentSvg?: string}, project?: string, csv?: string
  * @returns {{folder: string, files: {name: string, data: string|Uint8Array}[], manifest: object}}
  */
@@ -234,7 +234,7 @@ export function confluencePackage(M, R, rules, opt = {}) {
   const base = slug(M.meta.name).replace(/_/g, '-') || 'projekt', folder = `${base}-confluence`, img = opt.images || {}, date = opt.date || new Date();
   const att = [], names = {};
   const attach = (key, name, data) => { if (data == null) return; names[key] = name; att.push({name, data}); };
-  // Bilder sind in doppelter Auflösung gerechnet. Angezeigt werden sie höchstens 1200 Pixel breit.
+  // Images are rendered at double resolution. They are displayed at most 1200 pixels wide.
   const width = d => { const s = pngSize(d); return s ? Math.min(1200, Math.round(s.w / 2)) : 0; };
   attach('overview', `${base}-uebersicht.png`, img.overview);
   attach('context', `${base}-kontext.png`, img.context);

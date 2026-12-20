@@ -7,17 +7,17 @@ import { sample } from './helpers.js';
 
 beforeEach(() => act.loadProject(sample()));
 
-describe('Schnittstellen über die Systemgrenze', () => {
-  it('sind genau die Verbindungen mit einem Nachbarsystem an einem Ende', () => {
+describe('interfaces across the system boundary', () => {
+  it('are exactly the connections with a neighboring system at one end', () => {
     const ifs = interfacesOf(M);
     expect(ifs.map(f => f.conn.id)).toEqual(['c1', 'c2', 'c17', 'c18', 'c19', 'c20', 'c22', 'c23']);
     expect(ifs.find(f => f.conn.id === 'c2')).toMatchObject({dir: 'in', ours: nd('waf'), other: nd('partner')});
     expect(ifs.find(f => f.conn.id === 'c17')).toMatchObject({dir: 'out', ours: nd('erp'), other: nd('sap')});
-    // Pub/Sub und BigQuery sind beide Nachbarn: die Verbindung zwischen ihnen ist keine Schnittstelle des Systems
+    // Pub/Sub and BigQuery are both neighbors: the connection between them is not an interface of the system
     expect(ifs.some(f => f.conn.id === 'c21')).toBe(false);
   });
 
-  it('folgen der Zugehörigkeit eines Bausteins', () => {
+  it('follow whether a component belongs to the system', () => {
     act.setField('node', 'sap', 'ext', false);
     expect(interfacesOf(M).some(f => f.conn.id === 'c17')).toBe(false);
     act.setField('node', 'kafka', 'ext', true);
@@ -26,14 +26,14 @@ describe('Schnittstellen über die Systemgrenze', () => {
     expect(interfacesOf(M)).toHaveLength(8);
   });
 
-  it('neue Akteure und externe Systeme sind von Anfang an Nachbarn, Dienste nicht', () => {
+  it('new actors and external systems are neighbors from the start, services are not', () => {
     expect(nd(act.addNode(['partner', 'Lieferant', ''], 100, 400)).ext).toBe(true);
     expect(nd(act.addNode(['service', 'Dienst', ''], 400, 400)).ext).toBe(false);
   });
 });
 
-describe('Schnittstellenvertrag', () => {
-  it('entsteht mit dem ersten Feld als Entwurf', () => {
+describe('interface contract', () => {
+  it('is created as a draft with the first field', () => {
     expect(contractState(cn('c23'))).toBe('none');
     act.setField('conn', 'c23', 'ifc.sla', ' 99,0 % im Monat ');
     expect(cn('c23').ifc).toEqual({state: 'draft', sla: '99,0 % im Monat'});
@@ -42,14 +42,14 @@ describe('Schnittstellenvertrag', () => {
     expect(cn('c23').ifc).toBeUndefined();
   });
 
-  it('behält nur ausgefüllte Felder', () => {
+  it('keeps only filled-in fields', () => {
     act.setField('conn', 'c17', 'ifc.limit', '');
     act.setField('conn', 'c17', 'ifc.users', [['SVC_PORTAL_ERP', 'lesen'], ['', '']]);
     expect(cn('c17').ifc.limit).toBeUndefined();
     expect(cn('c17').ifc.users).toEqual([['SVC_PORTAL_ERP', 'lesen']]);
   });
 
-  it('nimmt nur bekannte Felder und Zustände an', () => {
+  it('accepts only known fields and states', () => {
     const before = serialize(M);
     act.setField('conn', 'c17', 'ifc.gibtesnicht', 'x');
     act.setField('conn', 'c17', 'ifc.state', 'unsinn');
@@ -58,7 +58,7 @@ describe('Schnittstellenvertrag', () => {
     expect(contractState(cn('c17'))).toBe('ended');
   });
 
-  it('lässt sich anlegen und wieder entfernen, die Verbindung bleibt', () => {
+  it('can be created and removed again, the connection stays', () => {
     act.addContract('c23');
     expect(cn('c23').ifc).toEqual({state: 'draft'});
     act.removeContract('c23');
@@ -66,26 +66,26 @@ describe('Schnittstellenvertrag', () => {
     expect(cn('c23').ifc).toBeUndefined();
   });
 
-  it('nennt als Team den Verantwortlichen des Nachbarsystems, solange der Vertrag keines nennt', () => {
+  it('names the owner of the neighboring system as the team as long as the contract names none', () => {
     const f = interfacesOf(M).find(x => x.conn.id === 'c23');
     expect(ifcTeam(f)).toBe(nd('obs').owner);
     act.setField('conn', 'c23', 'ifc.team', 'Archivbetrieb');
     expect(ifcTeam(interfacesOf(M).find(x => x.conn.id === 'c23'))).toBe('Archivbetrieb');
   });
 
-  it('übersteht Schreiben und Lesen', () => {
+  it('survives writing and reading', () => {
     const again = parse(serialize(M)).project;
     expect(again.conns.find(c => c.id === 'c2').ifc).toEqual(cn('c2').ifc);
     expect(again.nodes.find(n => n.id === 'sap').ext).toBe(true);
   });
 
-  it('wird beim Laden geprüft: unbekannte Felder und leere Angaben fallen weg', () => {
+  it('is validated on load: unknown fields and empty values are dropped', () => {
     expect(normalizeContract({state: 'x', sla: ' 99 % ', fremd: 1, users: [['a', 'b'], 'kaputt', ['', '']], note: ''})).toEqual({state: 'draft', sla: '99 %', users: [['a', 'b']]});
     expect(normalizeContract(null)).toBeNull();
     expect(normalizeContract('text')).toBeNull();
   });
 
-  it('die Auswahl in der Ansicht verschwindet mit der Verbindung', () => {
+  it('the selection in the view disappears with the connection', () => {
     S.ifc.sel = {t: 'conn', id: 'c23'};
     S.sel = {t: 'conn', id: 'c23'};
     act.removeSel();
@@ -93,15 +93,15 @@ describe('Schnittstellenvertrag', () => {
   });
 });
 
-describe('Ältere Dateien ohne Zugehörigkeit', () => {
-  it('lesen Akteure, externe Systeme und SaaS-Dienste als Nachbarsysteme', () => {
+describe('older files without the ext field', () => {
+  it('read actors, external systems and SaaS services as neighboring systems', () => {
     const {project} = normalize({format: FORMAT, version: 1, nodes: [{id: 'a', type: 'actor'}, {id: 'b', type: 'saas'}, {id: 'c', type: 'db'}, {id: 'd', type: 'partner', ext: false}]});
     expect(project.nodes.map(n => n.ext)).toEqual([true, true, false, false]);
   });
 });
 
-describe('Kontextdiagramm', () => {
-  it('stellt Aufrufer links und Aufgerufene rechts neben das System, eine Zeile je Schnittstelle', () => {
+describe('context diagram', () => {
+  it('places callers to the left and callees to the right of the system, one row per interface', () => {
     const L = contextLayout(M);
     expect(L.rows).toHaveLength(8);
     expect(L.boxes.filter(b => b.side === 'l').map(b => b.node.id)).toEqual(['kunde', 'partner']);
@@ -115,7 +115,7 @@ describe('Kontextdiagramm', () => {
     expect(L.inner).toBe(M.nodes.length - 9);
   });
 
-  it('fasst Zeilen desselben eigenen Bausteins zu einem Anschluss zusammen', () => {
+  it('merges rows of the same own component into one port', () => {
     const L = contextLayout(M);
     const kc = L.ports.filter(p => p.node.id === 'kc');
     expect(kc).toHaveLength(1);
@@ -123,7 +123,7 @@ describe('Kontextdiagramm', () => {
     expect(L.ports.filter(p => p.node.id === 'waf')).toHaveLength(1);
   });
 
-  it('ein Nachbar mit mehreren Schnittstellen bekommt einen höheren Kasten und keine Überlappung', () => {
+  it('a neighbor with several interfaces gets a taller box and no overlap', () => {
     act.addConn('erp', 'ad');
     act.addConn('ad', 'kc');
     const L = contextLayout(M), ad = L.boxes.find(b => b.node.id === 'ad');
@@ -133,7 +133,7 @@ describe('Kontextdiagramm', () => {
     for (let i = 1; i < right.length; i++) expect(right[i].y).toBeGreaterThanOrEqual(right[i - 1].y + right[i - 1].h + CX.gap);
   });
 
-  it('kommt ohne Schnittstellen und ohne linke Seite aus', () => {
+  it('works without interfaces and without a left side', () => {
     for (const id of ['kunde', 'partner']) act.setField('node', id, 'ext', false);
     const L = contextLayout(M);
     expect(L.boxes.every(b => b.side === 'r')).toBe(true);

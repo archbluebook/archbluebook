@@ -1,4 +1,4 @@
-# Prüft jeden Push auf main und jeden Pull Request: Tests, Build und der Selbsttest der Desktop-App auf allen drei Systemen.
+# Checks every push to main and every pull request: tests, build and the desktop app smoke test on all three operating systems.
 name: CI
 
 on:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test:
-    name: Tests und Build
+    name: Tests and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
       - run: npm run build
 
   desktop:
-    name: Selbsttest Desktop (${{ matrix.os }})
+    name: Desktop smoke test (${{ matrix.os }})
     needs: test
     runs-on: ${{ matrix.os }}
     strategy:
@@ -42,11 +42,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Ubuntu sperrt die Sandbox von Chromium für unprivilegierte Prozesse. Für den Test auf dem Wegwerf-Runner freigeben.
-      - name: Sandbox für Electron erlauben
+      # Ubuntu blocks the Chromium sandbox for unprivileged processes. Allow it for the test on the throwaway runner.
+      - name: Allow sandbox for Electron
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Selbsttest
+      - name: Smoke test
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm run smoke; else npm run smoke; fi

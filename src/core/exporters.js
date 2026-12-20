@@ -1,10 +1,10 @@
-// Exporte als Text: Regelwerk (CSV), Dokumentation (Markdown), ArchiMate-Austauschdatei (XML).
-// Reine Funktionen auf Modell, Wegen und Regeln, ohne DOM.
+// Exports as text: rule set (CSV), documentation (Markdown), ArchiMate exchange file (XML).
+// Pure functions on model, routes and rules, no DOM.
 import { TYPES, ST, SLO, areaKindLabel, roleOf } from './catalog.js';
 import { statusOf } from './routing.js';
 import { IFC_SECTIONS, IFC_ST, contractState, ifcTeam, ifcTitle, interfacesOf } from './interfaces.js';
 
-/** Regelwerk als CSV mit Semikolon, so wie Excel es in deutscher Einstellung erwartet. */
+/** Rule set as CSV with semicolons, as Excel expects it with German regional settings. */
 export function rulesCsv(M, rules) {
   const q = v => { const s = String(v == null ? '' : v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const addr = g => g.m.map(m => m[0]).join(', ');
@@ -14,7 +14,7 @@ export function rulesCsv(M, rules) {
   return '\uFEFF' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n') + '\r\n';
 }
 
-/** Dokumentation aller Komponenten und das Regelwerk als Markdown. */
+/** Documentation of all components and the rule set as Markdown. */
 export function docsMarkdown(M, R, rules) {
   const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
   const node = id => M.nodes.find(n => n.id === id), fw = id => (M.fws.find(f => f.id === id) || {}).name || id;
@@ -58,8 +58,8 @@ export function docsMarkdown(M, R, rules) {
 }
 
 /**
- * Schnittstellen über die Systemgrenze: Verzeichnis und je Schnittstelle der Vertrag, als Markdown.
- * level 1 liefert ein eigenes Dokument, level 2 einen Abschnitt der Gesamtdokumentation.
+ * Interfaces across the system boundary: index and the contract per interface, as Markdown.
+ * level 1 yields a standalone document, level 2 a section of the overall documentation.
  */
 export function interfacesMarkdown(M, level = 1) {
   const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -89,8 +89,8 @@ const xml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&am
 const xid = (p, id) => 'id-' + p + '-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_');
 
 /**
- * ArchiMate Model Exchange File (Open Group, Format 3.x): Elemente und Beziehungen, ohne Diagramme.
- * Experimentell: nicht gegen das Schema oder ein anderes Werkzeug geprüft.
+ * ArchiMate Model Exchange File (Open Group, format 3.x): elements and relationships, no diagrams.
+ * Experimental: not validated against the schema or another tool.
  */
 export function archimateXml(M) {
   const el = [], rel = [], inside = (a, x, y) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
@@ -99,7 +99,7 @@ export function archimateXml(M) {
   for (const a of M.areas) E(xid('a', a.id), a.seg || a.kind === 'group' ? 'Grouping' : 'Node', a.label, [roleOf(a) && roleOf(a).label, a.sub].filter(Boolean).join(', '));
   for (const f of M.fws) E(xid('f', f.id), 'Node', f.name, [f.kind, f.vendor].filter(Boolean).join(', '));
   for (const n of M.nodes) E(xid('n', n.id), TYPES[n.type].am[0].replace(/ /g, ''), n.name, [n.tech, n.desc].filter(Boolean).join('. '));
-  // Enthaltensein: jede Fläche und jeder Baustein hängt an der kleinsten Fläche, die ihn umschließt
+  // Containment: every area and every component hangs off the smallest area that encloses it
   const host = (x, y, self) => M.areas.filter(a => a !== self && inside(a, x, y) && (!self || (inside(a, self.x + self.w, self.y + self.h) && a.w * a.h > self.w * self.h))).sort((p, q) => p.w * p.h - q.w * q.h)[0];
   let k = 0;
   for (const a of M.areas) { const h = host(a.x, a.y, a); if (h) Rl(xid('r', ++k), h.seg || h.kind === 'group' ? 'Aggregation' : 'Composition', xid('a', h.id), xid('a', a.id)); }

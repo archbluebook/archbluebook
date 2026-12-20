@@ -1,4 +1,4 @@
-// Komponenten-Dokumentation: je Baustein eine Seite, gespeist aus dem Modell und ergänzt um freie Texte.
+// Component documentation: one page per component, fed from the model and supplemented with free text.
 import { $, esc } from '../core/util.js';
 import { ico } from '../core/icons.js';
 import { TYPES, CRIT, SLO, pill } from '../core/catalog.js';

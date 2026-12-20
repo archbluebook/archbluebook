@@ -1,4 +1,4 @@
-// Einstieg: Kopfzeile, Ansichten, Befehle (Datei, Export, Rückgängig) und die Verdrahtung zwischen Modell und Oberfläche.
+// Entry point: header, views, commands (file, export, undo) and the wiring between model and UI.
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -33,26 +33,26 @@ import uploadScript from '../scripts/confluence-upload.mjs?raw';
 import sample from './data/sample.json';
 import skill from '../skills/architekturdokumentation/SKILL.md?raw';
 
-// Kennung (auch im Adress-Hash), Titel, Symbol, Abschnitt, Zeichenfunktion, Kurztitel für schmale Fenster
+// Id (also in the URL hash), title, icon, section, render function, short title for narrow windows
 const VIEWS = [['canvas', 'Canvas', 'canvas', 'v-canvas', renderCanvasView, 'Canvas'], ['schnittstellen', 'Schnittstellen', 'context', 'v-ifc', renderIfc, 'Kontext'], ['deployment', 'Deployment View', 'sheet', 'v-deploy', renderDeploy, 'Deployment'], ['firewall', 'Firewall-Freigaben', 'firewall', 'v-fw', renderFw, 'Firewall'], ['komponenten', 'Komponenten', 'doc', 'v-docs', renderDocs, 'Doku'], ['ansicht-3d', '3D-Ansicht', 'cube', 'v-3d', renderIso, '3D']];
 const KEY = BRAND.id + '.autosave', THEME = BRAND.id + '.theme';
 const MOD = io.isMac ? '⌘' : 'Strg+';
 let started = false, raf = 0;
 
-/* ---------- Zeichnen ---------- */
+/* ---------- Rendering ---------- */
 function render() {
-  // Das Feld, in dem gerade der Cursor steht, übersteht das Neuzeichnen
+  // The field that currently holds the cursor survives the re-render
   const a = document.activeElement, k = a && a.dataset ? a.dataset.k : null;
   const pos = k && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   VIEWS.find(v => v[0] === S.view)[4]();
   renderTop();
   if (k) {
     const n = document.querySelector(`[data-k="${CSS.escape(k)}"]`);
-    if (n && n !== document.activeElement) { n.focus(); if (pos && n.setSelectionRange) { try { n.setSelectionRange(pos[0], pos[1]); } catch (e) { /* Feldtyp ohne Textauswahl */ } } }
+    if (n && n !== document.activeElement) { n.focus(); if (pos && n.setSelectionRange) { try { n.setSelectionRange(pos[0], pos[1]); } catch (e) { /* field type without text selection */ } } }
   }
 }
-// Kurz verzögert, damit ein Feldwechsel (blur, change, focus) erst abgeschlossen ist. Ein Timer statt requestAnimationFrame,
-// weil der auch läuft, wenn das Fenster gerade nicht sichtbar ist.
+// Slightly delayed so that a field change (blur, change, focus) completes first. A timer instead of requestAnimationFrame,
+// because it also runs while the window is not visible.
 const schedule = () => { if (!raf) raf = setTimeout(() => { raf = 0; render(); }, 0); };
 
 function renderTop() {
@@ -87,18 +87,18 @@ function go(target) {
   else if (t === 'ifc') { S.ifc.sel = {t: 'conn', id}; show('schnittstellen'); }
 }
 
-/* ---------- Datei ---------- */
+/* ---------- File ---------- */
 const fileName = () => act.doc.name || `${slug(M.meta.name).replace(/_/g, '-') || 'projekt'}.${EXT}`;
 const baseName = () => slug(M.meta.name).replace(/_/g, '-') || 'projekt';
 
-// Vor dem Verwerfen des aktuellen Stands nachfragen. Liefert false, wenn der Vorgang abgebrochen wird.
+// Ask before discarding the current state. Returns false if the operation is canceled.
 async function guard() {
   if (!act.doc.dirty) return true;
   const a = await confirmDialog({title: 'Änderungen speichern?', intro: `„${esc(M.meta.name)}“ hat ungespeicherte Änderungen.`, ok: 'Speichern', alt: 'Verwerfen'});
   if (a === 'ok') return save(false);
   return a === 'alt';
 }
-// suggest: ein Ort, den ein MCP-Werkzeug vorschlägt und der Mensch im Dialog bestätigt
+// suggest: a location that an MCP tool proposes and the user confirms in the dialog
 async function save(saveAs, suggest) {
   const res = await io.saveFile({text: serialize(M), name: fileName(), path: act.doc.path, handle: act.doc.handle, saveAs, suggest});
   if (!res) return false;
@@ -155,7 +155,7 @@ async function exportText(suffix, ext, mime, label, data, fixed) {
   const name = fixed || `${baseName()}-${suffix}.${ext}`;
   if (await io.exportFile({name, data, mime, label, ext})) toast(`Exportiert: ${name}`);
 }
-// Das Canvas für ein Dokument: hell, alle Ebenen, ohne Auswahl und Szenario. Danach steht wieder, was vorher zu sehen war.
+// The canvas for a document: light, all layers, no selection and no scenario. Afterwards it shows again what was visible before.
 function overviewSvg() {
   const el = document.documentElement, keep = {sel: S.sel, scen: S.scen, layers: {...S.layers}, theme: el.dataset.theme};
   try {
@@ -170,7 +170,7 @@ function overviewSvg() {
     renderCanvas();
   }
 }
-// Das Kontextdiagramm für den Export: hell wie die Übersicht, gleich welches Farbschema gerade gilt
+// The context diagram for the export: light like the overview, whichever color scheme is currently active
 function contextImage() {
   const el = document.documentElement, theme = el.dataset.theme;
   try { el.dataset.theme = 'light'; return contextSvg(M.meta.name); }
@@ -193,7 +193,7 @@ function print() {
   if (S.view === 'canvas' || S.view === 'ansicht-3d') { toast('Zum Drucken bitte die Deployment View, die Firewall-Freigaben oder die Komponenten öffnen. Canvas und 3D-Ansicht lassen sich als PNG oder SVG exportieren.'); return; }
   window.print();
 }
-/* ---------- MCP: was die Werkzeuge aus src/core/mcp.js von der Oberfläche brauchen ---------- */
+/* ---------- MCP: what the tools from src/core/mcp.js need from the UI ---------- */
 function mcpSvg(view) {
   show({canvas: 'canvas', context: 'schnittstellen', deployment: 'deployment', '3d': 'ansicht-3d'}[view]);
   return viewSvg(M.meta.name);
@@ -201,7 +201,7 @@ function mcpSvg(view) {
 const mcp = createMcp({version: __APP_VERSION__, skill, host: {
   guard,
   svg: mcpSvg,
-  // als PNG, längste Seite höchstens 2000 Bildpunkte
+  // as PNG, longest side at most 2000 pixels
   image: async view => {
     const svg = mcpSvg(view);
     if (!svg) return null;
@@ -219,7 +219,7 @@ const mcp = createMcp({version: __APP_VERSION__, skill, host: {
     return !!f;
   }
 }});
-// Nachrichten nacheinander abarbeiten, damit ein Aufruf mit Rückfrage den nächsten nicht überholt
+// Process messages one after another so that a call with a confirmation prompt is not overtaken by the next one
 let mcpChain = Promise.resolve();
 function onMcp(id, msg, headers) {
   mcpChain = mcpChain.then(() => mcp.handle(msg, headers))
@@ -231,12 +231,12 @@ const saveSkill = () => exportText('skill', 'md', 'text/markdown;charset=utf-8',
 function toggleTheme() {
   const el = document.documentElement, dark = el.dataset.theme ? el.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   el.dataset.theme = dark ? 'light' : 'dark';
-  try { localStorage.setItem(THEME, el.dataset.theme); } catch (e) { /* ohne Speicher gilt die Wahl nur für diese Sitzung */ }
+  try { localStorage.setItem(THEME, el.dataset.theme); } catch (e) { /* without storage the choice only applies to this session */ }
   if (S.view === 'ansicht-3d') renderIso();
 }
 const inField = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 
-// Bedienung der Zeichenfläche: steht hinter dem Fragezeichen der Werkzeugleiste statt dauerhaft in der Seitenleiste
+// How to use the canvas: sits behind the question mark in the toolbar instead of permanently in the sidebar
 const HELP = {
   canvas: [['Mausrad', 'zoomen'], ['Freie Fläche ziehen', 'Ansicht verschieben'], ['Blauer Punkt am Baustein', 'Verbindung ziehen'], ['Kopfzeile einer Zone', 'Zone samt Inhalt verschieben'], ['Griffe einer Zone', 'Größe ändern'], ['Firewall zwischen zwei Zonen', 'legt den Übergang an'], ['Firewall auf dem Rand eines Teilnetzes', 'trennt es von der Zone darum'],
     ['Pfeiltasten', 'Auswahl rücken, mit Umschalt weiter'], ['Entf', 'Auswahl löschen'], [MOD + 'D', 'Baustein duplizieren'], ['V, H, C', 'Auswahl, Verschieben, Verbinden']],
@@ -261,7 +261,7 @@ const COMMANDS = {
   mcp: () => (io.isDesktop ? mcpDialog({desktop: io.desktop, saveSkill, toast}) : toast('Den MCP-Server gibt es nur in der Desktop-App.')),
   print, theme: toggleTheme, help, fit: () => { if (S.view === 'canvas') fit(); },
   about: () => formDialog({title: BRAND.name, intro: `Version ${__APP_VERSION__}. Architekturdokumentation für hybride Enterprise-Systeme: Netzwerkzonen, Komponenten, Firewall-Freigaben und Deployment-Sicht aus einem Modell.<br><br>Freie Software unter der MIT-Lizenz.`, ok: 'Schließen', cancel: false}),
-  // nur aus der Desktop-App
+  // only from the desktop app
   'open-data': f => guard().then(ok => { if (ok) load(f.text, {name: f.name, path: f.path}); }),
   'request-close': async () => { if (await guard()) { if (act.doc.dirty) discardAutosave(); io.desktop.closeNow(); } else io.desktop.cancelClose(); }
 };
@@ -281,7 +281,7 @@ function openMenu(anchor) {
   ], run);
 }
 
-/* ---------- Zwischenspeicher: der Stand übersteht Neustart und Neuladen ---------- */
+/* ---------- Autosave: the state survives restart and reload ---------- */
 let saveT = 0, warned = false;
 function autosave() {
   clearTimeout(saveT);
@@ -290,13 +290,13 @@ function autosave() {
     catch (e) { if (!warned) { warned = true; toast('Der Zwischenspeicher ist voll oder gesperrt. Bitte das Projekt als Datei speichern.'); } }
   }, 500);
 }
-// "Verwerfen" beim Schließen: beim nächsten Start gilt wieder der zuletzt gespeicherte Stand
+// "Verwerfen" on close: the next start goes back to the last saved state
 function discardAutosave() {
   clearTimeout(saveT);
   try {
     if (act.doc.saved) localStorage.setItem(KEY, JSON.stringify({project: JSON.parse(act.doc.saved), file: {name: act.doc.name, path: act.doc.path}, dirty: false}));
     else localStorage.removeItem(KEY);
-  } catch (e) { /* nichts zu retten */ }
+  } catch (e) { /* nothing to rescue */ }
 }
 function restore() {
   try {
@@ -308,7 +308,7 @@ function restore() {
   } catch (e) { console.warn('Zwischenspeicher nicht lesbar, starte mit dem Beispiel.', e); return false; }
 }
 
-/* ---------- Ereignisse ---------- */
+/* ---------- Events ---------- */
 on(type => {
   if (type === 'load') { S.fitted = false; if (started) render(); }
   else if (type === 'change') schedule();
@@ -358,10 +358,10 @@ async function addTransitionDialog(fwId) {
   act.addTransition(v.a, b, [fwId, v.via].filter(Boolean));
 }
 
-// Aufgeklappte Abschnitte überstehen das Neuzeichnen. toggle steigt nicht auf, deshalb in der Fangphase.
+// Expanded sections survive the re-render. toggle does not bubble, hence the capture phase.
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.fold; if (k) S.open[k] = e.target.open; }, true);
 
-// Formularfelder schreiben beim Verlassen oder mit Enter in das Modell zurück
+// Form fields write back to the model on blur or on Enter
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.scn) { act.toggleScenarioConn(t.dataset.scn, t.dataset.conn, t.checked); return; }
@@ -370,7 +370,7 @@ document.addEventListener('change', e => {
   act.setField(t.dataset.o, t.dataset.id, t.dataset.p, as === 'tk' ? t.value.trim() || '-' : convert(as, t.value));
 });
 
-// Im Browser fängt die Seite die Tastenkürzel. In der Desktop-App kommen sie aus dem Menü.
+// In the browser the page catches the keyboard shortcuts. In the desktop app they come from the menu.
 if (!io.isDesktop) window.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -385,7 +385,7 @@ window.addEventListener('resize', () => { if (S.view === 'canvas') fit(); else i
 
 /* ---------- Start ---------- */
 function start() {
-  try { const t = localStorage.getItem(THEME); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* Standard: wie das System */ }
+  try { const t = localStorage.getItem(THEME); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* default: follow the system */ }
   $('#brand').textContent = BRAND.name;
   $('#b-undo').innerHTML = ico('undo'); $('#b-redo').innerHTML = ico('redo'); $('#b-save').innerHTML = ico('save'); $('#b-menu').innerHTML = ico('menu');
   act.onToast(toast);
@@ -396,5 +396,5 @@ function start() {
   if (io.desktop) { io.desktop.onMenu(run); io.desktop.onMcp(onMcp); io.desktop.ready(); }
 }
 start();
-// Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
+// Dev server only: access to model and actions from the browser console
 if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, mcp, viewSvg, contextImage, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml, confluencePackage, zip, overviewSvg};

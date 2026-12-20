@@ -1,4 +1,4 @@
-// Gemeinsame Bausteine der Oberfläche: Formularfelder mit Modellbindung, Dialoge, Hinweise.
+// Shared building blocks of the UI: form fields with model binding, dialogs, notifications.
 import { $, esc } from '../core/util.js';
 import { S } from '../core/state.js';
 
@@ -10,9 +10,9 @@ export function toast(msg) {
 }
 
 /**
- * Formularfeld, das an ein Feld im Modell gebunden ist.
- * Die Bindung steht in data-o (Art), data-id und data-p (Pfad). Ein zentraler change-Handler schreibt den Wert zurück.
- * opt: options [[wert, text]], rows (Textfeld), as (Umwandlung: pairs, links, paras, lines), ph, hint, mono
+ * Form field that is bound to a field in the model.
+ * The binding lives in data-o (kind), data-id and data-p (path). A central change handler writes the value back.
+ * opt: options [[value, text]], rows (textarea), as (conversion: pairs, links, paras, lines), ph, hint, mono
  */
 export function fld(label, o, id, p, v, opt = {}) {
   const k = `${o}:${id}:${p}`, fid = 'f-' + k.replace(/[^a-z0-9]+/gi, '-');
@@ -27,14 +27,14 @@ export function fld(label, o, id, p, v, opt = {}) {
 export const fld2 = (...f) => `<div class="fld2">${f.join('')}</div>`;
 
 /**
- * Einklappbarer Abschnitt für alles, was selten gebraucht wird. Zu Beginn geschlossen.
- * Der Zustand hängt am Schlüssel, nicht am Objekt: Wer „Objektgruppe“ einmal öffnet, sieht sie bei jedem Baustein.
+ * Collapsible section for everything that is rarely needed. Closed initially.
+ * The state is tied to the key, not to the object: once „Objektgruppe“ has been opened, it is shown for every component.
  */
 export const fold = (key, title, body, count = null) => `<details class="fold" data-fold="${key}"${S.open[key] ? ' open' : ''}><summary><span>${title}${count == null ? '' : `<span class="n">${count}</span>`}</span></summary><div class="fold-b">${body}</div></details>`;
-/** Abschnitt mit Beschriftung, immer sichtbar. */
+/** Section with a heading, always visible. */
 export const sect = (title, body, count = null) => `<div><h3>${title}${count == null ? '' : `<span class="n">${count}</span>`}</h3>${body}</div>`;
 
-// Listen als Text bearbeiten: eine Zeile je Eintrag
+// Edit lists as text: one line per entry
 export const pairsText = m => (m || []).map(([a, b]) => (b ? `${a}  ${b}` : a)).join('\n');
 export const linksText = m => (m || []).map(([a, b]) => `${a} | ${b}`).join('\n');
 export function convert(as, v) {
@@ -49,8 +49,8 @@ export function convert(as, v) {
 }
 
 /**
- * Dialog mit Formular. Liefert die Feldwerte oder null bei Abbruch.
- * fields: [{name, label, value, options, rows, ph, hint}], body: fertiges HTML zwischen Einleitung und Feldern, cancel: false für reine Hinweise
+ * Dialog with a form. Returns the field values or null if canceled.
+ * fields: [{name, label, value, options, rows, ph, hint}], body: ready-made HTML between intro and fields, cancel: false for pure notices
  */
 export function formDialog({title, intro = '', body = '', fields = [], ok = 'Übernehmen', alt = '', danger = false, cancel = true}) {
   const d = document.createElement('dialog');
@@ -71,10 +71,10 @@ export function formDialog({title, intro = '', body = '', fields = [], ok = 'Üb
     d.remove(); res(v);
   }, {once: true}));
 }
-/** Rückfrage. Liefert 'ok', 'alt' oder null. */
+/** Confirmation prompt. Returns 'ok', 'alt' or null. */
 export const confirmDialog = async o => { const v = await formDialog(o); return v === 'alt' ? 'alt' : v ? 'ok' : null; };
 
-// Auswahlmenü an einem Knopf
+// Popup menu attached to a button
 export function popMenu(anchor, items, onPick) {
   closeMenu();
   const m = document.createElement('div');
@@ -84,7 +84,7 @@ export function popMenu(anchor, items, onPick) {
   const r = anchor.getBoundingClientRect();
   m.style.top = r.bottom + 6 + 'px';
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
-  // data-pick statt data-cmd: sonst führte der allgemeine Klick-Handler in main.js den Befehl ein zweites Mal aus
+  // data-pick instead of data-cmd: otherwise the general click handler in main.js would run the command a second time
   m.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b && !b.disabled) { closeMenu(); onPick(b.dataset.pick); } });
   setTimeout(() => document.addEventListener('pointerdown', outside, true));
   const first = m.querySelector('button:not([disabled])'); if (first) first.focus();

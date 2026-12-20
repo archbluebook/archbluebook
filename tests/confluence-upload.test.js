@@ -8,8 +8,8 @@ import { buildRules, computeRoutes } from '../src/core/routing.js';
 import { parseArgs, upload } from '../scripts/confluence-upload.mjs';
 import { sample } from './helpers.js';
 
-// Ein nachgebautes Confluence mit genau den Teilen der REST-Schnittstelle, die das Skript benutzt.
-// Es prüft die Annahmen des Skripts gegeneinander, nicht gegen ein echtes Confluence.
+// A mock Confluence with exactly the parts of the REST API the script uses.
+// It checks the script's assumptions against each other, not against a real Confluence.
 function fakeConfluence() {
   const db = {pages: new Map(), next: 100, calls: [], auth: new Set()};
   const view = p => ({id: p.id, type: 'page', title: p.title, version: {number: p.version, message: p.message}, ancestors: p.parent ? [{id: p.parent}] : [],
@@ -63,31 +63,31 @@ function unpack(m, prefix) {
   return {dir: path.join(root, pack.folder), pack};
 }
 
-describe('Hochladeskript für Confluence', () => {
+describe('Confluence upload script', () => {
   const fake = fakeConfluence();
   let url, first;
   const opts = extra => ({url, space: 'ARCH', token: 'geheim', ...extra});
   beforeAll(async () => { url = await fake.listen(); first = unpack(sample()); });
   afterAll(() => new Promise(r => fake.server.close(r)));
 
-  it('liest die Befehlszeile und die Umgebung', () => {
+  it('reads the command line and the environment', () => {
     expect(parseArgs(['--url', 'https://a.example', '--space=ARCH', '--parent', 'Eine Seite', '--dry-run'], {CONFLUENCE_TOKEN: 't'})).toMatchObject({url: 'https://a.example', space: 'ARCH', parent: 'Eine Seite', dryRun: true, token: 't', adopt: false});
     expect(() => parseArgs(['--adpot'])).toThrow(/Unbekannte Option/);
     expect(() => parseArgs(['--url'])).toThrow(/fehlt der Wert/);
   });
 
-  it('verlangt https, außer auf dem eigenen Rechner', async () => {
+  it('requires https, except on the local machine', async () => {
     await expect(upload({url: 'http://confluence.example.com', space: 'ARCH', token: 't', dir: first.dir})).rejects.toThrow(/https/);
   });
 
-  it('ein Probelauf ändert nichts', async () => {
+  it('a dry run changes nothing', async () => {
     const r = await upload(opts({dir: first.dir, dryRun: true}));
     expect(r.created).toHaveLength(first.pack.manifest.pages.length);
     expect(fake.db.pages.size).toBe(0);
     expect(fake.db.calls.every(c => c.startsWith('GET'))).toBe(true);
   });
 
-  it('legt den Seitenbaum mit Stichwörtern, Marke und Anhängen an', async () => {
+  it('creates the page tree with labels, marker and attachments', async () => {
     const r = await upload(opts({dir: first.dir}));
     const pages = [...fake.db.pages.values()], by = t => pages.find(p => p.title === t), m = first.pack.manifest;
     expect(r.created).toHaveLength(m.pages.length);
@@ -105,7 +105,7 @@ describe('Hochladeskript für Confluence', () => {
     expect([...fake.db.auth]).toEqual(['Bearer geheim']);
   });
 
-  it('ein zweiter Lauf mit demselben Paket ändert nichts', async () => {
+  it('a second run with the same package changes nothing', async () => {
     const before = fake.db.calls.length;
     const r = await upload(opts({dir: first.dir}));
     expect(r.created).toEqual([]); expect(r.updated).toEqual([]);
@@ -114,7 +114,7 @@ describe('Hochladeskript für Confluence', () => {
     expect(fake.db.calls.slice(before).every(c => c.startsWith('GET'))).toBe(true);
   });
 
-  it('nach einer Änderung am Modell: nur betroffene Seiten neu, entfallene werden genannt, neue angelegt', async () => {
+  it('after a model change: only affected pages are updated, removed ones are reported, new ones created', async () => {
     const m = sample();
     m.nodes[0].desc = 'Neu beschrieben.';
     const gone = m.nodes.find(n => !m.conns.some(c => c.from === n.id || c.to === n.id)) || m.nodes.at(-1);
@@ -126,12 +126,12 @@ describe('Hochladeskript für Confluence', () => {
     expect(r.created).toEqual(['Kundenportal, Produktion – Ganz neuer Dienst']);
     expect(r.updated).toContain(`Kundenportal, Produktion – ${m.nodes[0].name}`);
     expect(r.updated).toContain('Kundenportal, Produktion – Komponenten');
-    // unverändert bleibt genau, was im neuen Paket denselben Text hat wie im alten
+    // exactly what has the same text in the new package as in the old one stays unchanged
     const text = (pk, p) => readFileSync(path.join(pk.dir, p.file), 'utf8');
     const same = next.pack.manifest.pages.filter(p => { const old = first.pack.manifest.pages.find(x => x.title === p.title); return old && text(first, old) === text(next, p); }).map(p => p.title);
     expect(same.length).toBeGreaterThan(5);
     expect(r.unchanged).toEqual(same);
-    // entfallen sind die Seite der Komponente und die ihrer Schnittstelle
+    // removed: the page of the component and that of its interface
     const stale = first.pack.manifest.pages.map(p => p.title).filter(t => !next.pack.manifest.pages.some(p => p.title === t));
     expect(stale).toContain(`Kundenportal, Produktion – ${gone.name}`);
     expect(r.stale).toEqual(stale);
@@ -140,7 +140,7 @@ describe('Hochladeskript für Confluence', () => {
     expect(r.files.uploaded).toEqual([]);
   });
 
-  it('hängt den Baum unter die genannte Elternseite und verschiebt ihn bei Bedarf dorthin', async () => {
+  it('attaches the tree below the given parent page and moves it there if needed', async () => {
     const res = await fetch(`${url}/rest/api/content`, {method: 'POST', headers: {Authorization: 'Bearer geheim', 'Content-Type': 'application/json'}, body: JSON.stringify({type: 'page', title: 'Architektur', space: {key: 'ARCH'}, body: {storage: {value: '', representation: 'storage'}}})});
     const parent = await res.json();
     const r = await upload(opts({dir: first.dir, parent: 'Architektur'}));
@@ -149,7 +149,7 @@ describe('Hochladeskript für Confluence', () => {
     await expect(upload(opts({dir: first.dir, parent: 'Gibt es nicht'}))).rejects.toThrow(/Elternseite/);
   });
 
-  it('überschreibt keine fremde Seite mit gleichem Titel, außer mit --adopt', async () => {
+  it('does not overwrite a foreign page with the same title, except with --adopt', async () => {
     const other = unpack(sample(), 'Fremd');
     const title = other.pack.manifest.pages[2].title, auth = {Authorization: 'Bearer geheim', 'Content-Type': 'application/json'};
     await fetch(`${url}/rest/api/content`, {method: 'POST', headers: auth, body: JSON.stringify({type: 'page', title, space: {key: 'ARCH'}, body: {storage: {value: '<p>von Hand</p>', representation: 'storage'}}})});
@@ -161,7 +161,7 @@ describe('Hochladeskript für Confluence', () => {
     expect([...fake.db.pages.values()].find(p => p.title === title).body).not.toContain('von Hand');
   });
 
-  it('meldet falsches Token, fehlenden Bereich und fehlendes Paket verständlich', async () => {
+  it('reports a wrong token, a missing space and a missing package clearly', async () => {
     await expect(upload(opts({dir: first.dir, token: 'falsch'}))).rejects.toThrow(/401 Token oder Benutzer stimmen nicht/);
     await expect(upload(opts({dir: first.dir, space: 'NIX'}))).rejects.toThrow(/Bereich „NIX“ gibt es/);
     await expect(upload(opts({dir: tmpdir()}))).rejects.toThrow(/manifest\.json/);

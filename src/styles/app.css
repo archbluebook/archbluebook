@@ -1,7 +1,7 @@
-/* Grundgestaltung: Farben, Layout und die fünf Ansichten. Ergänzungen für Formulare, Menüs und Dialoge stehen in editor.css. */
+/* Base styling: colors, layout and the six views. Additions for forms, menus and dialogs live in editor.css. */
 :root{
-  /* Layout: einseitiges Werkzeug. Kopfzeile, darunter je Ansicht ein Raster (Palette | Zeichenfläche | Inspektor).
-     Charakter: technische Zeichnung. Schmale Versalien für Beschriftung, Mono für Bezeichner wie Firewalls, Netze, Tickets. */
+  /* Layout: single-page tool. Header, below it one grid per view (palette | canvas | inspector).
+     Character: technical drawing. Condensed capitals for labels, mono for identifiers such as firewalls, networks, tickets. */
   --paper:#EEF1F5; --panel:#FFFFFF; --panel-2:#F4F6F9; --ink:#17202E; --ink-2:#4A5668; --ink-3:#66738A; --line:#D7DDE5; --line-2:#E8ECF1;
   --accent:#2F5BEA; --accent-ink:#FFFFFF; --accent-soft:#E4EAFD;
   --ok:#0F8F63; --pend:#C77700; --miss:#D42C2C; --exp:#6B7788;
@@ -92,7 +92,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px 10px;margin:0}
 .kv dt{color:var(--ink-2)} .kv dd{margin:0;overflow-wrap:anywhere}
 
-/* ---------- Canvas-Ansicht ---------- */
+/* ---------- Canvas view ---------- */
 #v-canvas{grid-template-columns:256px minmax(0,1fr) 318px}
 #v-canvas .left{border-right:1px solid var(--line)}
 #v-canvas .right{border-left:1px solid var(--line)}
@@ -132,7 +132,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 14px;border-radius:var(--radius-md);max-width:min(560px,calc(100vw - 32px));box-shadow:var(--shadow);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 
-/* SVG-Diagramm */
+/* SVG diagram */
 .ar-box{fill:color-mix(in srgb,var(--pc) 7%,var(--canvas));stroke:color-mix(in srgb,var(--pc) 60%,var(--canvas));stroke-width:1.4}
 .p-inet>.ar-box{stroke-dasharray:5 5}
 .ar-cluster>.ar-box{fill:color-mix(in srgb,var(--c-net) 6%,var(--node));stroke:color-mix(in srgb,var(--c-net) 55%,var(--canvas));stroke-dasharray:7 4;stroke-width:1.2}
@@ -187,7 +187,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .hide-plat .ar-cluster,.hide-plat .ar-ns,.hide-plat .ar-group,.hide-plat .al-cluster,.hide-plat .al-ns,.hide-plat .al-group{display:none}
 .hide-nodes #g-nodes{display:none}.hide-fws #g-fws{display:none}.hide-conns #g-edges,.hide-conns #g-top{display:none}
 
-/* Inspektor */
+/* Inspector */
 .insp{padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-5)}
 .insp h2{font:600 18px/1.2 var(--f-disp);margin:2px 0 0;letter-spacing:.01em;overflow-wrap:anywhere}
 .insp h2.mono,.fwhead h1.mono{font:500 16px/1.3 var(--f-mono);letter-spacing:0}
@@ -288,7 +288,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .matrix td.missing{background:var(--miss-soft);color:var(--miss-ink)}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:16px;align-content:start}
 
-/* ---------- Schnittstellen ---------- */
+/* ---------- Interfaces ---------- */
 #v-ifc{grid-template-columns:minmax(0,1fr) 400px}
 #v-ifc .right{border-left:1px solid var(--line)}
 #v-ifc.nosel{grid-template-columns:minmax(0,1fr)}
@@ -335,7 +335,7 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .if-print{display:none}
 .nd.ext .nd-box{stroke-dasharray:5 3}
 
-/* ---------- Komponenten ---------- */
+/* ---------- Components ---------- */
 #v-docs{grid-template-columns:270px minmax(0,1fr)}
 #v-docs .left{border-right:1px solid var(--line);padding:8px}
 .dgrp{font:600 12px/1.4 var(--f-body);color:var(--ink-2);padding:12px 8px 4px}

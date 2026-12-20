@@ -1,35 +1,35 @@
-# Verhaltenskodex
+# Code of Conduct
 
-## Unser Versprechen
+## Our pledge
 
-Wer an ArchBluebook mitwirkt, soll das ohne Belästigung tun können: unabhängig von Alter, Körper, Behinderung, Herkunft, Geschlecht und Geschlechtsidentität, Erfahrung, Bildung, sozialem Stand, Nationalität, Aussehen, Religion oder sexueller Orientierung.
+Everyone who takes part in ArchBluebook should be able to do so without harassment: regardless of age, body, disability, ethnicity, gender and gender identity, experience, education, social status, nationality, appearance, religion or sexual orientation.
 
-## Was wir erwarten
+## What we expect
 
-- Freundlich und geduldig bleiben, auch bei Widerspruch.
-- Andere Sichtweisen und Erfahrungen gelten lassen.
-- Kritik sachlich äußern und sachlich annehmen.
-- Fehler eingestehen, daraus lernen und weitermachen.
-- Im Blick behalten, was dem Projekt und allen Beteiligten nützt, nicht nur einem selbst.
+- Stay friendly and patient, also in disagreement.
+- Respect other viewpoints and experiences.
+- Give criticism constructively and accept it gracefully.
+- Own up to mistakes, learn from them and move on.
+- Keep in mind what is good for the project and everyone involved, not just for yourself.
 
-## Was nicht geht
+## What is not acceptable
 
-- Sexualisierte Sprache oder Bilder und unerwünschte Annäherung.
-- Beleidigungen, abwertende Kommentare, persönliche oder politische Angriffe.
-- Belästigung, öffentlich oder privat.
-- Private Angaben anderer ohne deren Zustimmung veröffentlichen, etwa Adressen.
-- Anderes Verhalten, das in einem beruflichen Umfeld als unangemessen gilt.
+- Sexualized language or imagery and unwelcome advances.
+- Insults, derogatory comments, personal or political attacks.
+- Harassment, in public or in private.
+- Publishing other people's private information, such as addresses, without their permission.
+- Other conduct that would be considered inappropriate in a professional setting.
 
-## Wo das gilt
+## Scope
 
-In allen Bereichen des Projekts: Issues, Pull Requests, Diskussionen, Code-Reviews. Es gilt auch, wenn jemand das Projekt nach außen vertritt.
+In all project spaces: issues, pull requests, discussions, code reviews. It also applies when someone represents the project in public.
 
-## Durchsetzung
+## Enforcement
 
-Die Maintainer klären, was dieser Kodex im Einzelfall heißt, und setzen ihn durch. Sie können Kommentare, Commits, Issues und andere Beiträge entfernen, bearbeiten oder ablehnen und Personen vorübergehend oder dauerhaft ausschließen.
+The maintainers clarify what this code means in a given case and enforce it. They may remove, edit or reject comments, commits, issues and other contributions and exclude people temporarily or permanently.
 
-Wer einen Verstoß erlebt oder beobachtet, wendet sich an die Maintainer der Organisation [archbluebook](https://github.com/archbluebook). Soll die Meldung nicht öffentlich sein, lässt sich jeder Beitrag auch direkt bei GitHub melden („Report content“ im Menü des Beitrags). Meldungen werden vertraulich behandelt.
+If you experience or witness a violation, contact the maintainers of the organization [archbluebook](https://github.com/archbluebook). If the report should not be public, any contribution can also be reported directly to GitHub ("Report content" in the menu of the contribution). Reports are handled confidentially.
 
-## Herkunft
+## Attribution
 
-Dieser Kodex folgt dem [Contributor Covenant](https://www.contributor-covenant.org/de/version/2/1/code_of_conduct/), Version 2.1, in gekürzter Form.
+This code follows the [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct/), version 2.1, in abridged form.

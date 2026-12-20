@@ -1,0 +1,52 @@
+name: Report a bug
+description: Something does not work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Please remove real addresses, names and ticket numbers from images and project files first.
+        Security vulnerabilities do not belong here, see [SECURITY.md](https://github.com/archbluebook/archbluebook/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the view "Canvas"
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of ArchBluebook
+      description: Shown in the menu under "Über ArchBluebook".
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where does it occur?
+      multiple: true
+      options:
+        - Desktop app on macOS
+        - Desktop app on Windows
+        - Desktop app on Linux
+        - In the browser
+        - MCP server
+        - Confluence export
+    validations:
+      required: true
+  - type: textarea
+    id: attachment
+    attributes:
+      label: Project file, image or error message
+      description: If possible, a small project file that shows the bug.

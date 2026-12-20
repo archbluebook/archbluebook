@@ -1,4 +1,4 @@
-// Inspektor: rechte Spalte im Canvas. Zeigt und bearbeitet, was ausgewählt ist.
+// Inspector: right column in the canvas. Shows and edits whatever is selected.
 import { $, esc, cut } from '../core/util.js';
 import { ico } from '../core/icons.js';
 import { TYPES, PROV, ROLES, ST, RULE_STATUS, AREA_KIND, areaKindLabel, CRIT, FW_SHAPE, FW_LBL, fwLblKey, pill } from '../core/catalog.js';
@@ -17,7 +17,7 @@ const statusOpts = RULE_STATUS.map(k => [k, ST[k].l]);
 export const ticketList = () => `<datalist id="dl-tickets">${Object.entries(M.tickets).map(([id, t]) => `<option value="${esc(id)}">${esc(cut(t.title || '', 60))}</option>`).join('')}</datalist>`;
 const del = label => `<button class="btn danger" data-act="delete">${ico('trash')} ${label}</button>`;
 
-// Aufbau jeder Ansicht: oben, was gewählt ist; dann die Felder, die fast immer gebraucht werden; Seltenes eingeklappt; zuletzt die Handlungen.
+// Structure of every view: at the top, what is selected; then the fields that are almost always needed; rarely used things collapsed; the actions last.
 function overview() {
   const rs = D.rules, n = k => rs.filter(r => r.status === k).length;
   const open = M.conns.filter(c => ['pending', 'missing', 'nopath'].includes(connStatus(c)));

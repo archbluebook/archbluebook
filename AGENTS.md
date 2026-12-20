@@ -1,102 +1,104 @@
 # AGENTS.md
 
-Anleitung für KI-Agenten und Menschen, die an ArchBluebook arbeiten. Sie beschreibt, wie der Code aufgebaut ist, welche Regeln gelten und wie man eine Änderung prüft.
+Instructions for AI agents and people working on ArchBluebook. This file describes how the code is organized, which rules apply and how to check a change.
 
-## Was das Projekt ist
+## What the project is
 
-ArchBluebook dokumentiert die Architektur von Enterprise-Systemen über mehrere Netze hinweg. Ein Modell (Zonen, Bausteine, Firewalls, Verbindungen) speist sechs Ansichten: Canvas, Schnittstellen, Deployment View, Firewall-Freigaben, Komponenten, 3D-Ansicht. Die Oberfläche ist eine Web-Anwendung ohne Framework, die Desktop-App eine Electron-Hülle darum. Die Desktop-App bringt einen MCP-Server mit, über den KI-Werkzeuge das offene Projekt lesen und ändern.
+ArchBluebook documents the architecture of enterprise systems across several networks. One model (zones, components, firewalls, connections) feeds six views: canvas, interfaces, deployment view, firewall clearances, components, 3D view. The UI is a web application without a framework, the desktop app an Electron shell around it. The desktop app ships an MCP server through which AI tools read and change the open project.
 
-Das Projekt ist Open Source unter der MIT-Lizenz und verfolgt zunächst keinen kommerziellen Zweck.
+The project is open source under the MIT license and has no commercial purpose for now.
 
-## Befehle
+## Commands
 
 ```bash
-npm ci                 # Abhängigkeiten installieren
-npm run dev            # Oberfläche im Browser, http://localhost:5173
-npm test               # Tests (vitest, laufen in Node ohne Browser)
-npm run build          # Oberfläche nach dist/ bauen
-npm run smoke          # Desktop-App unsichtbar starten und prüfen, Ergebnis als JSON, Exit-Code 0 oder 1
-npm run desktop:dev    # Desktop-App auf dem Entwicklungsserver
-npm run dist           # Pakete für das eigene Betriebssystem
+npm ci                 # install dependencies
+npm run dev            # UI in the browser, http://localhost:5173
+npm test               # tests (vitest, run in Node without a browser)
+npm run build          # build the UI into dist/
+npm run smoke          # start the desktop app invisibly and check it, result as JSON, exit code 0 or 1
+npm run desktop:dev    # desktop app on the dev server
+npm run dist           # packages for your own operating system
 ```
 
-Vor jedem Abschluss einer Änderung: `npm test` und `npm run build`. Bei Änderungen an `electron/`, am Dateizugriff oder an der MCP-Schnittstelle zusätzlich `npm run smoke`.
+Before finishing any change: `npm test` and `npm run build`. For changes to `electron/`, to file access or to the MCP interface also run `npm run smoke`.
 
-## Aufbau
+## Structure
 
 ```
-index.html             App-Gerüst mit Content-Security-Policy
-src/main.js            Einstieg: Kopfzeile, Befehle (Datei, Export, Rückgängig), Verdrahtung
-src/core/              Fachlogik, läuft ohne DOM und ist getestet
-  brand.js             Name, Kennung und Dateiendung des Werkzeugs
-  catalog.js           Bausteintypen, Anbieter, Flächenarten und ihre Rollen, Statuswerte
-  palette.js           Schablonen der Palette: Bausteine, Flächen und Firewalls je Satz, Suche
-  icons.js             eigene Strichsymbole im 24er Raster
-  project.js           Projektdatei: leeres Projekt, prüfen und auffüllen, lesen, schreiben
-  routing.js           Wegführung der Verbindungen, abgeleitete Firewall-Regeln, Status
-  interfaces.js        Schnittstellen über die Systemgrenze, Aufbau des Vertrags, Lage im Kontextdiagramm
-  state.js             Modell M, abgeleitete Daten R und D, Oberflächenzustand S, Ereignisse
-  actions.js           alle Änderungen am Modell, Rückgängig, ungespeicherte Änderungen
-  exporters.js         CSV, Markdown, ArchiMate-XML
-  mcp.js               MCP-Schnittstelle: Werkzeuge für KI-Agenten und die Antworten auf JSON-RPC-Nachrichten
-  confluence.js        Confluence-Export: Seitenbaum im Speicherformat, Paket mit Inhaltsverzeichnis
-  zip.js               ZIP-Archiv ohne Kompression
-src/views/             je Ansicht ein Modul, dazu ui.js (Dialoge, Menüs, Formularfelder) und image.js (SVG, PNG)
-src/platform/io.js     Dateizugriff: im Browser über dessen Dialoge, in der Desktop-App über window.desktop
-src/styles/            app.css (Grundgestaltung), editor.css (Formulare, Dialoge, Druck)
-src/data/sample.json   das eingebaute Beispiel „Kundenportal“
-electron/main.cjs      Hauptprozess: Fenster, Menü, Dateidialoge, Protokoll app://, MCP-Server (HTTP auf 127.0.0.1)
-electron/preload.cjs   die Brücke window.desktop
-skills/                der Skill „architekturdokumentation“, den der MCP-Server mitliefert
-scripts/               Entwicklungsstart, Symbol, Beispieldatei, Release, Hochladeskript für Confluence
+index.html             app skeleton with the Content Security Policy
+src/main.js            entry point: header, commands (file, export, undo), wiring
+src/core/              domain logic, runs without a DOM and is tested
+  brand.js             name, id and file extension of the tool
+  catalog.js           component types, providers, area kinds and their roles, status values
+  palette.js           stencils of the palette: components, areas and firewalls per set, search
+  icons.js             our own line icons on a 24 px grid
+  project.js           project file: empty project, validate and fill in, read, write
+  routing.js           routing of the connections, derived firewall rules, status
+  interfaces.js        interfaces across the system boundary, structure of the contract, layout in the context diagram
+  state.js             model M, derived data R and D, UI state S, events
+  actions.js           all changes to the model, undo, unsaved changes
+  exporters.js         CSV, Markdown, ArchiMate XML
+  mcp.js               MCP interface: tools for AI agents and the replies to JSON-RPC messages
+  confluence.js        Confluence export: page tree in storage format, package with table of contents
+  zip.js               ZIP archive without compression
+src/views/             one module per view, plus ui.js (dialogs, menus, form fields) and image.js (SVG, PNG)
+src/platform/io.js     file access: in the browser through its dialogs, in the desktop app through window.desktop
+src/styles/            app.css (base styling), editor.css (forms, dialogs, print)
+src/data/sample.json   the built-in sample "Kundenportal"
+electron/main.cjs      main process: window, menu, file dialogs, protocol app://, MCP server (HTTP on 127.0.0.1)
+electron/preload.cjs   the bridge window.desktop
+skills/                the skill "architekturdokumentation" that the MCP server ships
+scripts/               dev start, icon, example file, release, upload script for Confluence
 tests/                 vitest
-docs/adr/              Architekturentscheidungen
-docs/dateiformat.md    Aufbau der Projektdatei
-docs/screenshot-*.png  Bilder der Ansichten für das README
-.github/              Workflows (CI, Release, Pages), Vorlagen für Issues und Pull Requests, Dependabot
-mockup/                der ursprüngliche Prototyp als Gestaltungsreferenz, nicht Teil des Builds
+docs/adr/              architecture decisions
+docs/file-format.md    structure of the project file
+docs/screenshot-*.png  images of the views for the README
+.github/               workflows (CI, release, Pages), templates for issues and pull requests, Dependabot
+mockup/                the original prototype as a design reference, not part of the build
 ```
 
-## Wie die Daten fließen
+## How the data flows
 
-- `M` ist das Projekt, so wie es in der Datei steht. `R` (Route je Verbindung) und `D.rules` (Firewall-Regeln) werden bei jeder Änderung aus `M` neu berechnet. `S` ist Oberflächenzustand wie Auswahl und Zoom.
-- Eine Änderung läuft so: Ansicht ruft eine Funktion aus `actions.js`, die ändert `M` und ruft `commit()`. `commit()` berechnet `R` und `D` neu, legt einen Rückgängig-Schritt an und meldet `change`. `main.js` zeichnet daraufhin die sichtbare Ansicht neu.
-- Formularfelder tragen `data-o`, `data-id`, `data-p`. Ein zentraler `change`-Handler in `main.js` schreibt sie über `act.setField` zurück. Schaltflächen tragen `data-act`, `data-cmd` oder `data-go`.
-- Ein Aufruf über MCP läuft so: `electron/main.cjs` prüft Adresse und Zugangsschlüssel und reicht die Nachricht an die Oberfläche. `main.js` gibt sie an `createMcp()` aus `src/core/mcp.js`. Ein Werkzeug ruft Funktionen aus `actions.js` innerhalb von `act.batch()`, das daraus einen Rückgängig-Schritt macht.
-- Ansichten bauen HTML oder SVG als Text und setzen es mit `innerHTML`. Alles, was aus dem Modell kommt, geht dabei durch `esc()`.
+- `M` is the project as it is stored in the file. `R` (route per connection) and `D.rules` (firewall rules) are recomputed from `M` on every change. `S` is UI state such as selection and zoom.
+- A change works like this: a view calls a function from `actions.js`, which changes `M` and calls `commit()`. `commit()` recomputes `R` and `D`, creates an undo step and emits `change`. `main.js` then redraws the visible view.
+- Form fields carry `data-o`, `data-id`, `data-p`. A central `change` handler in `main.js` writes them back through `act.setField`. Buttons carry `data-act`, `data-cmd` or `data-go`.
+- A call over MCP works like this: `electron/main.cjs` checks address and access token and passes the message to the UI. `main.js` hands it to `createMcp()` from `src/core/mcp.js`. A tool calls functions from `actions.js` inside `act.batch()`, which turns them into one undo step.
+- Views build HTML or SVG as text and set it with `innerHTML`. Everything that comes from the model goes through `esc()` on the way.
 
-## Regeln
+## Rules
 
-1. **Das Modell ändert nur `actions.js`.** Ansichten und `main.js` schreiben nie direkt in `M`. Jede Aktion endet mit `commit()`, sonst fehlen Rückgängig-Schritt und Neuberechnung.
-2. **Abgeleitetes wird nicht gespeichert.** Routen, Regeln und Status stehen nie in der Projektdatei. Eine Regel entsteht aus Verbindung mal Firewall auf ihrem Weg. Abweichungen je Firewall stehen in `conn.per`. Auch Schnittstellen sind abgeleitet: Verbindungen, bei denen genau ein Ende ein Nachbarsystem ist (`node.ext`). Gespeichert wird nur ihr Vertrag in `conn.ifc`. Ein neues Vertragsfeld gehört in `IFC_SECTIONS`, daraus entstehen Formular, Leseansicht, Prüfung beim Laden und Markdown-Export.
-3. **Wer Lage oder Topologie ändert, erhält die Freigaben.** Vor der Änderung `clearancesBefore()` (oder `dragStart()`), danach `keepClearances()` (oder `dragEnd()`). Firewalls, die auf dem Weg bleiben, behalten Status und Ticket, neue brauchen eine Freigabe.
-4. **`src/core/` bleibt ohne DOM.** Die Tests laufen in Node. Neue Fachlogik gehört dorthin und bekommt einen Test in `tests/`.
-5. **Der Name steht an vier Stellen:** `src/core/brand.js`, `package.json`, `electron/main.cjs` und im Seitentitel von `index.html`. `tests/brand.test.js` prüft, dass sie übereinstimmen. Im übrigen Code `BRAND` verwenden.
-6. **Das Dateiformat ist ein Versprechen.** Neue Felder brauchen einen Vorgabewert in `normalize()`. Eine Änderung, die alte Dateien anders liest, hebt `VERSION`, bekommt eine Umwandlung in `normalize()`, einen Test, einen Eintrag in `docs/dateiformat.md` und ein ADR.
-7. **Kein Netzwerk nach außen.** Keine Telemetrie, keine nachgeladenen Schriften oder Skripte. Die Content-Security-Policy in `index.html` bleibt bei `'self'`. Nach Confluence lädt deshalb nicht die App, sondern `scripts/confluence-upload.mjs`, das jedem Confluence-Paket beiliegt, siehe [ADR 0011](docs/adr/0011-confluence-export-als-paket.md). Die einzige offene Tür ist der MCP-Server: nur `127.0.0.1`, nur mit Zugangsschlüssel, siehe [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
-8. **Die Desktop-Hülle bleibt eng.** Kein Node in der Oberfläche. Jeder neue Kanal in `electron/main.cjs` prüft `trusted(e)` und seine Argumente. Geschrieben wird nur in Pfade, die in einem Dialog gewählt wurden (`approved`). Siehe [ADR 0006](docs/adr/0006-sicherheitsmodell-der-desktop-app.md).
-9. **`mockup/` nicht anfassen.** Es ist die Gestaltungsreferenz.
-10. **MCP-Werkzeuge stehen in `src/core/mcp.js`.** Sie prüfen ihre Eingaben, ändern das Modell nur über `actions.js` in `act.batch()` und lesen oder schreiben keine Dateien: Pfade bestätigt der Mensch in einem Dialog. Wer ein Werkzeug ändert, hält `skills/architekturdokumentation/SKILL.md` und `tests/mcp.test.js` mit.
+1. **Only `actions.js` changes the model.** Views and `main.js` never write to `M` directly. Every action ends with `commit()`, otherwise the undo step and the recomputation are missing.
+2. **Derived data is not stored.** Routes, rules and status are never in the project file. A rule results from a connection times a firewall on its route. Deviations per firewall are in `conn.per`. Interfaces are derived as well: connections where exactly one end is a neighboring system (`node.ext`). Only their contract is stored, in `conn.ifc`. A new contract field belongs in `IFC_SECTIONS`; the form, the read view, the validation on load and the Markdown export follow from it.
+3. **Whoever changes position or topology preserves the clearances.** Call `clearancesBefore()` (or `dragStart()`) before the change and `keepClearances()` (or `dragEnd()`) after it. Firewalls that stay on the route keep status and ticket, new ones need a clearance.
+4. **`src/core/` stays free of the DOM.** The tests run in Node. New domain logic belongs there and gets a test in `tests/`.
+5. **The name is in four places:** `src/core/brand.js`, `package.json`, `electron/main.cjs` and the page title in `index.html`. `tests/brand.test.js` checks that they agree. Use `BRAND` in the rest of the code.
+6. **The file format is a promise.** New fields need a default value in `normalize()`. A change that makes old files read differently raises `VERSION` and gets a conversion in `normalize()`, a test, an entry in `docs/file-format.md` and an ADR.
+7. **No outbound network.** No telemetry, no fonts or scripts loaded at runtime. The Content Security Policy in `index.html` stays at `'self'`. That is why the upload to Confluence is not done by the app but by `scripts/confluence-upload.mjs`, which is included in every Confluence package, see [ADR 0011](docs/adr/0011-confluence-export-as-a-package.md). The only open door is the MCP server: `127.0.0.1` only, with an access token only, see [ADR 0012](docs/adr/0012-mcp-server-in-the-desktop-app.md).
+8. **The desktop shell stays tight.** No Node in the UI. Every new channel in `electron/main.cjs` checks `trusted(e)` and its arguments. Writing is only allowed to paths that were chosen in a dialog (`approved`). See [ADR 0006](docs/adr/0006-security-model-of-the-desktop-app.md).
+9. **Do not touch `mockup/`.** It is the design reference.
+10. **MCP tools live in `src/core/mcp.js`.** They validate their inputs, change the model only through `actions.js` inside `act.batch()` and neither read nor write files: paths are confirmed by a person in a dialog. Whoever changes a tool keeps `skills/architekturdokumentation/SKILL.md` and `tests/mcp.test.js` in step.
 
-## Texte der Oberfläche
+## Language
 
-Deutsch, mit echten Umlauten und deutschen Anführungszeichen („so“). Eine Meldung sagt, was passiert ist und was als Nächstes zu tun ist. Fachbegriffe wie Deployment View, Canvas oder Security Group bleiben englisch, wenn sie im Betrieb so heißen.
+Documentation, code comments, test titles and commit messages are in English. The user interface is German for now, see [ADR 0015](docs/adr/0015-documentation-and-comments-in-english.md). This also covers everything the product says to its users: the texts of the MCP tools, the skill and the output of the Confluence upload script.
 
-## Eine Änderung an der Oberfläche prüfen
+UI texts are German with real umlauts and German quotation marks („so“). A message says what happened and what to do next. Technical terms such as Deployment View, Canvas or Security Group stay English where operations teams call them that.
 
-`npm run dev` starten und die betroffene Ansicht im Browser durchspielen. Nur im Entwicklungsserver gibt es `window.__app` mit `M`, `S`, `R`, `D`, `act` und den Exportfunktionen für die Konsole. Module per `import()` in der Konsole nachzuladen liefert eine zweite, leere Instanz und führt in die Irre.
+## Checking a change to the UI
 
-Dateidialoge lassen sich im Browser nicht automatisieren. Den Dateikanal und den MCP-Server der Desktop-App prüft `npm run smoke`. Die MCP-Werkzeuge selbst lassen sich im Entwicklungsserver ohne Desktop-App ausprobieren: `await __app.mcp.handle({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_model'}})`.
+Start `npm run dev` and walk through the affected view in the browser. Only the dev server provides `window.__app` with `M`, `S`, `R`, `D`, `act` and the export functions for the console. Loading modules with `import()` in the console yields a second, empty instance and is misleading.
 
-Gegen ein echtes KI-Werkzeug prüft man so: die App mit eigenem Profilordner starten (`npx electron . --user-data-dir=<Ordner>`, der Zugangsschlüssel steht dann in `<Ordner>/mcp.json`), eine MCP-Konfiguration mit Adresse und Schlüssel schreiben und zum Beispiel `claude -p --mcp-config <Datei> --strict-mcp-config --allowedTools mcp__archbluebook "…"` aufrufen. Das ändert die eigene Einrichtung des Werkzeugs nicht. Die Testinstanz danach schließen: Solange sie läuft, hält sie den Port 47821, und die eigentliche App weicht auf einen anderen aus. Mit ungespeicherten Änderungen fragt sie beim Beenden nach und bleibt so lange offen.
+File dialogs cannot be automated in the browser. The file channel and the MCP server of the desktop app are checked by `npm run smoke`. The MCP tools themselves can be tried in the dev server without the desktop app: `await __app.mcp.handle({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_model'}})`.
 
-## Commits und Versionen
+To test against a real AI tool: start the app with its own profile folder (`npx electron . --user-data-dir=<folder>`; the access token is then in `<folder>/mcp.json`), write an MCP configuration with address and token and call, for example, `claude -p --mcp-config <file> --strict-mcp-config --allowedTools mcp__archbluebook "…"`. This does not change the tool's own setup. Close the test instance afterwards: as long as it runs it holds port 47821, and the real app falls back to another one. With unsaved changes it asks on quit and stays open until answered.
 
-- Commit-Betreff nach Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `chore:`.
-- Jede sichtbare Änderung bekommt eine Zeile unter „Unreleased“ in `CHANGELOG.md`.
-- Eine Version entsteht mit `npm run release -- <patch|minor|major|x.y.z>`. Das Skript legt Commit und Tag an. Erst `git push --follow-tags` veröffentlicht: Der Tag startet `.github/workflows/release.yml`, das die Pakete für Windows, macOS und Linux baut und an einen Release-Entwurf hängt.
-- Keine Zugangsdaten, keine echten IP-Adressen oder Ticketnummern aus Kundensystemen in Beispiele oder Tests.
+## Commits and versions
 
-## Entscheidungen
+- Commit subject follows Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `chore:`.
+- Every visible change gets a line under "Unreleased" in `CHANGELOG.md`.
+- A version is created with `npm run release -- <patch|minor|major|x.y.z>`. The script creates the commit and the tag. Only `git push --follow-tags` publishes: the tag starts `.github/workflows/release.yml`, which builds the packages for Windows, macOS and Linux and attaches them to a draft release.
+- No credentials, no real IP addresses or ticket numbers from customer systems in examples or tests.
 
-Größere Entscheidungen stehen als ADR in `docs/adr/`. Wer eine davon ändert oder eine neue trifft (Technik, Dateiformat, Sicherheitsmodell, Lizenz), schreibt ein neues ADR nach `docs/adr/vorlage.md` und trägt es in `docs/adr/README.md` ein.
+## Decisions
+
+Major decisions are recorded as ADRs in `docs/adr/`. Whoever changes one of them or makes a new one (technology, file format, security model, license) writes a new ADR based on `docs/adr/template.md` and adds it to `docs/adr/README.md`.

@@ -1,7 +1,7 @@
-// Palette: die Schablonen, aus denen im Canvas Bausteine, Flächen und Firewalls entstehen.
-// Ein Baustein ist [Typ, Name, Technologie]. Der Typ bestimmt Symbol, Farbe und ArchiMate-Zuordnung (siehe TYPES in catalog.js).
-// Der Name ist der Vorschlag für die neue Komponente, die Technologie der Produktname, wie er beim Anbieter heißt.
-// Flächen und Firewalls sind Objekte mit k: 'zone', 'subzone', 'group', 'cluster', 'ns' oder 'fw'.
+// Palette: the stencils from which components, areas and firewalls are created on the canvas.
+// A component is [type, name, technology]. The type determines icon, color and ArchiMate mapping (see TYPES in catalog.js).
+// The name is the suggestion for the new component, the technology is the product name as the provider calls it.
+// Areas and firewalls are objects with k: 'zone', 'subzone', 'group', 'cluster', 'ns' or 'fw'.
 import { TYPES, ROLES, PROV } from './catalog.js';
 
 const zone = prov => ({k: 'zone', prov, label: 'Zone ' + PROV[prov].label.split(' / ')[0]});
@@ -104,26 +104,26 @@ export const SETS = {
 };
 
 const isNode = it => Array.isArray(it);
-/** Beschriftung einer Schablone in der Palette. */
+/** Label of a stencil in the palette. */
 export const stencilLabel = it => (isNode(it) ? it[1] : it.label);
-/** Symbol und Farbvariable einer Schablone: [Symbolname, CSS-Variable]. */
+/** Icon and color variable of a stencil: [icon name, CSS variable]. */
 export function stencilLook(it) {
   if (isNode(it)) return [TYPES[it[0]].icon, 'c-' + TYPES[it[0]].cat];
   if (it.k === 'fw') return ['firewall', 'fw-ic'];
   return [it.k, it.prov ? 'p-' + it.prov : 'ink-2'];
 }
 
-/** Die Gruppen eines Satzes mit einer Kennung je Schablone: [[Gruppe, [[Kennung, Schablone]]]]. Die Kennung ist „Satz:Nummer“. */
+/** The groups of a stencil set with an id per stencil: [[group, [[id, stencil]]]]. The id is “set:number”. */
 export function setGroups(key) {
   let i = 0;
   return SETS[key].groups.map(([label, items]) => [label, items.map(it => [`${key}:${i++}`, it])]);
 }
-/** Schablone zu einer Kennung aus setGroups(). */
+/** Stencil for an id from setGroups(). */
 export function stencil(ref) {
   const [key, i] = String(ref).split(':');
   return SETS[key] ? SETS[key].groups.flatMap(g => g[1])[+i] || null : null;
 }
-/** Sucht über alle Sätze in Name und Technologie. Liefert Gruppen wie setGroups(), eine je Satz mit Treffern. */
+/** Searches name and technology across all stencil sets. Returns groups like setGroups(), one per set with hits. */
 export function searchStencils(query) {
   const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];

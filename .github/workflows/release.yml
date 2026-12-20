@@ -1,5 +1,5 @@
-# Baut bei einem Versions-Tag (v1.2.3) die Pakete für Windows, macOS und Linux und hängt sie an einen Release-Entwurf.
-# Der Entwurf wird von Hand geprüft und freigegeben. Ausgelöst durch `npm run release` und `git push --follow-tags`.
+# On a version tag (v1.2.3), builds the packages for Windows, macOS and Linux and attaches them to a draft release.
+# The draft is reviewed and published by hand. Triggered by `npm run release` and `git push --follow-tags`.
 name: Release
 
 on:
@@ -11,13 +11,13 @@ permissions:
 
 jobs:
   draft:
-    name: Entwurf anlegen
+    name: Create draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Tag und Version in package.json müssen übereinstimmen
+      - name: Tag and version in package.json must match
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - name: Release-Entwurf anlegen, falls es ihn noch nicht gibt
+      - name: Create the draft release if it does not exist yet
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -25,7 +25,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "ArchBluebook ${GITHUB_REF_NAME#v}" --generate-notes
 
   build:
-    name: Pakete (${{ matrix.os }})
+    name: Packages (${{ matrix.os }})
     needs: draft
     runs-on: ${{ matrix.os }}
     strategy:
@@ -47,9 +47,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # Ohne Zertifikate entstehen unsignierte Pakete. Sind die Secrets gesetzt, signiert electron-builder von selbst:
-      # CSC_LINK und CSC_KEY_PASSWORD (Zertifikat), für macOS zusätzlich APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
-      - name: Pakete bauen
+      # Without certificates the packages are unsigned. If the secrets are set, electron-builder signs on its own:
+      # CSC_LINK and CSC_KEY_PASSWORD (certificate), plus APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID for macOS.
+      - name: Build packages
         run: npx electron-builder --publish never ${{ matrix.args }}
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -57,12 +57,12 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      - name: Pakete an den Entwurf hängen
+      - name: Attach packages to the draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
           files=(release/*.dmg release/*.zip release/*.exe release/*.AppImage release/*.tar.gz)
-          if [ ${#files[@]} -eq 0 ]; then echo "Keine Pakete in release/ gefunden."; exit 1; fi
+          if [ ${#files[@]} -eq 0 ]; then echo "No packages found in release/."; exit 1; fi
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

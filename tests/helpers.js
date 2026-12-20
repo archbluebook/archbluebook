@@ -1,4 +1,4 @@
-// Gemeinsame Hilfen: das Beispielprojekt als frische Kopie
+// Shared helpers: the sample project as a fresh copy
 import { readFileSync } from 'node:fs';
 import { normalize } from '../src/core/project.js';
 

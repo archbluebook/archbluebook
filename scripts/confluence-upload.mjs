@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Lädt ein Confluence-Paket aus ArchBluebook als Seitenbaum nach Confluence (Cloud, Data Center, Server).
-// Braucht Node.js ab Version 18 und sonst nichts. Das Skript liegt jedem Paket bei und läuft im entpackten Ordner:
+// Uploads a Confluence package from ArchBluebook to Confluence as a page tree (Cloud, Data Center, Server).
+// Needs Node.js 18 or later and nothing else. The script ships with every package and runs in the unpacked folder:
 //
-//   node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architektur"
+//   node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architecture"
 //
-// Es spricht die REST-Schnittstelle /rest/api an (in der Cloud unter /wiki). Seiten findet es über ihren Titel.
-// Überschrieben wird nur, was das Stichwort des Pakets trägt oder dessen Marke im Text hat.
+// It talks to the REST API /rest/api (under /wiki in the cloud). It finds pages by their title.
+// It only overwrites what carries the package's label or has its marker in the text.
 import { readFile, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
@@ -34,7 +34,7 @@ Ebenso gelten CONFLUENCE_URL, CONFLUENCE_SPACE und CONFLUENCE_USER.`;
 const MIME = {png: 'image/png', svg: 'image/svg+xml', csv: 'text/csv', json: 'application/json', xml: 'application/xml', txt: 'text/plain'};
 const sha = data => createHash('sha256').update(data).digest('hex').slice(0, 16);
 
-/** Liest die Befehlszeile. Unbekannte Optionen sind ein Fehler, damit ein Tippfehler nicht still etwas anderes tut. */
+/** Parses the command line. Unknown options are an error, so a typo does not silently do something else. */
 export function parseArgs(argv, env = {}) {
   const o = {url: env.CONFLUENCE_URL || '', space: env.CONFLUENCE_SPACE || '', user: env.CONFLUENCE_USER || '', token: env.CONFLUENCE_TOKEN || '',
     parent: '', parentId: '', dir: '', dryRun: false, adopt: false, allowHttp: false, help: false};
@@ -55,7 +55,7 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/** Zugriff auf die REST-Schnittstelle. */
+/** Access to the REST API. */
 function client({url, user, token, allowHttp, fetch: f = globalThis.fetch}) {
   let u;
   try { u = new URL(url); } catch { throw new Error(`„${url}“ ist keine gültige Adresse. Erwartet wird etwas wie https://confluence.example.com.`); }
@@ -78,7 +78,7 @@ function client({url, user, token, allowHttp, fetch: f = globalThis.fetch}) {
       let res;
       try { res = await f(target, {method, headers, body}); }
       catch (e) { throw new Error(`Keine Verbindung zu ${u.host}: ${(e.cause && e.cause.message) || e.message}`); }
-      if (res.status === 429 && attempt < 4) {   // zu viele Anfragen: warten, wie der Server es nennt
+      if (res.status === 429 && attempt < 4) {   // too many requests: wait as long as the server says
         const wait = Math.min(60, Math.max(1, Number(res.headers.get('retry-after')) || 2 ** attempt));
         await new Promise(r => setTimeout(r, wait * 1000));
         if (form) body = form();
@@ -86,7 +86,7 @@ function client({url, user, token, allowHttp, fetch: f = globalThis.fetch}) {
       }
       const text = await res.text();
       let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch { /* keine JSON-Antwort */ }
+      try { data = text ? JSON.parse(text) : null; } catch { /* not a JSON response */ }
       if (!res.ok) throw new HttpError(res.status, `${method} ${target.pathname}: ${res.status} ${hint[res.status] || ''} ${(data && (data.message || (data.errors && JSON.stringify(data.errors)))) || ''}`.replace(/\s+/g, ' ').trim());
       if (text && data === null) throw new Error(`${u.host} hat keine Daten geliefert, sondern eine Webseite. Meist ist das die Anmeldeseite: Adresse und Token prüfen.`);
       return data;
@@ -96,10 +96,10 @@ function client({url, user, token, allowHttp, fetch: f = globalThis.fetch}) {
 }
 
 /**
- * Lädt das Paket hoch.
+ * Uploads the package.
  * @param o url, space, parent, parentId, user, token, dir, dryRun, adopt, allowHttp
- * @param io fetch (zum Testen austauschbar), log (Zeile ausgeben)
- * @returns Ergebnis mit created, updated, unchanged, files, stale, warnings, rootUrl
+ * @param io fetch (replaceable for testing), log (print a line)
+ * @returns result with created, updated, unchanged, files, stale, warnings, rootUrl
  */
 export async function upload(o, {fetch: f, log = () => {}} = {}) {
   if (!o.url) throw new Error('Die Adresse von Confluence fehlt: --url https://confluence.example.com');
@@ -112,7 +112,7 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
   if (manifest.format !== 'archbluebook-confluence' || !Array.isArray(manifest.pages) || !manifest.pages.length) throw new Error('manifest.json ist kein Confluence-Paket aus ArchBluebook.');
   if (manifest.version > 1) throw new Error(`Das Paket hat Format ${manifest.version}, dieses Skript kennt nur Format 1. Bitte das Skript aus dem Paket selbst verwenden.`);
   const label = String(manifest.label || '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'archbluebook', marker = new RegExp(`${label}-([0-9a-f]{16})`);
-  // Dateien nur aus dem Paketordner lesen, auch wenn das Inhaltsverzeichnis etwas anderes nennt
+  // Read files from the package folder only, even if the manifest names something else
   const inside = rel => { const p = path.resolve(dir, rel); if (!p.startsWith(dir + path.sep)) throw new Error(`manifest.json nennt eine Datei außerhalb des Pakets: ${rel}`); return p; };
   const byKey = new Map(manifest.pages.map(p => [p.key, p]));
   for (const p of manifest.pages) if (p.parent && !byKey.has(p.parent)) throw new Error(`manifest.json: Die Seite „${p.title}“ nennt eine unbekannte Elternseite.`);
@@ -130,7 +130,7 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
     parentId = String(p.id);
   }
 
-  // 1. Nachsehen, was es schon gibt. Erst wenn nichts Fremdes im Weg steht, wird etwas geändert.
+  // 1. Look at what already exists. Nothing is changed unless no foreign page is in the way.
   const state = new Map(), foreign = [];
   for (const p of manifest.pages) {
     const body = await readFile(inside(p.file), 'utf8'), hash = sha(p.title + '\n' + body), found = await find(p.title);
@@ -147,7 +147,7 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
   }
   if (foreign.length) throw new Error(`Im Bereich ${o.space} gibt es schon Seiten mit diesen Titeln, die nicht aus ArchBluebook stammen:\n${foreign.map(t => '  ' + t).join('\n')}\nNichts wurde geändert. Entweder in ArchBluebook einen anderen Vorsatz der Seitentitel wählen oder mit --adopt überschreiben.`);
 
-  // 2. Fehlende Seiten leer anlegen, Eltern zuerst. So gibt es beim Füllen jedes Ziel, auf das eine Seite verweist.
+  // 2. Create missing pages empty, parents first. That way every target a page links to exists when the pages are filled.
   const want = p => (p.parent ? state.get(p.parent).id : parentId);
   const page = (s, value, number) => ({type: 'page', title: s.page.title, space: {key: o.space}, ...(want(s.page) ? {ancestors: [{id: want(s.page)}]} : {}),
     body: {storage: {value, representation: 'storage'}}, ...(number ? {id: s.id, version: {number, minorEdit: true, message: `Export aus ${manifest.generator || 'ArchBluebook'}`}} : {})});
@@ -163,7 +163,7 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
     await addLabels(s, [label]); s.labels = [label];
   }
 
-  // 3. Inhalte, Stichwörter und Anhänge. Unverändertes bleibt unberührt, damit die Versionsgeschichte lesbar bleibt.
+  // 3. Content, labels and attachments. Unchanged items stay untouched so the version history remains readable.
   for (const s of state.values()) {
     const p = s.page, moved = !s.isNew && !!want(p) && s.at !== String(want(p));
     if (s.isNew || s.changed || moved) {
@@ -188,14 +188,14 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
     }
   }
 
-  // 4. Seiten unter der Wurzel, die das Stichwort tragen, im Paket aber fehlen: nur nennen, nie löschen
+  // 4. Pages below the root that carry the label but are missing from the package: only report, never delete
   const root = state.get(manifest.pages[0].key);
   if (!root.isNew) {
     try {
       const titles = new Set(manifest.pages.map(p => p.title.toLowerCase()));
       const hits = (await call('GET', '/content/search', {query: {cql: `ancestor = ${root.id} and label = "${label}" and type = page`, limit: '500'}})).results || [];
       res.stale = hits.map(h => h.title).filter(t => !titles.has(String(t).toLowerCase()));
-    } catch { /* die Suche ist eine Zugabe: ohne sie fehlt nur der Hinweis */ }
+    } catch { /* the search is a bonus: without it only the hint is missing */ }
   }
   if (root.link) res.rootUrl = base + root.link;
   return res;
@@ -204,7 +204,7 @@ export async function upload(o, {fetch: f, log = () => {}} = {}) {
 function ask(question, hidden) {
   return new Promise(resolve => {
     const rl = createInterface({input: process.stdin, output: process.stdout, terminal: true});
-    if (hidden) rl._writeToOutput = s => { if (s.includes(question)) process.stdout.write(question); };   // Eingabe nicht anzeigen
+    if (hidden) rl._writeToOutput = s => { if (s.includes(question)) process.stdout.write(question); };   // do not echo the input
     rl.question(question, a => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(a.trim()); });
   });
 }
@@ -226,7 +226,7 @@ async function main() {
   if (r.warnings.length) process.exitCode = 2;
 }
 
-// Nur beim direkten Aufruf starten, nicht beim Einbinden (Tests)
+// Start only when called directly, not when imported (tests)
 const self = fileURLToPath(import.meta.url);
 if (process.argv[1] && (await realpath(process.argv[1]).catch(() => '')) === (await realpath(self).catch(() => self))) {
   main().catch(e => { console.error(`\nAbgebrochen: ${e.message}`); process.exit(1); });

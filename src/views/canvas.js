@@ -1,4 +1,4 @@
-// Canvas: Zeichenfläche mit Zonen, Bausteinen, Firewalls und Verbindungen. Zeichnen und Bedienung.
+// Canvas: drawing surface with zones, components, firewalls and connections. Rendering and interaction.
 import { $, $$, esc, cut, clamp, f1, snap } from '../core/util.js';
 import { IC, ico } from '../core/icons.js';
 import { TYPES, PROV, ST, W, H, roleOf } from '../core/catalog.js';
@@ -11,7 +11,7 @@ import { renderInsp } from './inspector.js';
 const OPEN = ['pending', 'missing', 'undoc', 'nopath'];
 let world, cv;
 
-/* ---------- Zeichnen ---------- */
+/* ---------- Rendering ---------- */
 function hlSets() {
   const conns = new Set(), nodes = new Set(), fws = new Set();
   const add = c => { conns.add(c.id); nodes.add(c.from); nodes.add(c.to); fwsOf(c).forEach(f => fws.add(f)); };
@@ -27,10 +27,10 @@ function hlSets() {
   }
   return {active, conns, nodes, fws};
 }
-// Farbe einer Fläche: der Anbieter der Zone, sonst der Anbieter ihrer Rolle (Resource Group -> Azure)
+// Color of an area: the provider of the zone, otherwise the provider of its role (Resource Group -> Azure)
 const provOf = a => a.prov || (roleOf(a) || {}).prov || 'onprem';
 const areaStyle = a => `style="--pc:var(--p-${provOf(a)});--pt:${(PROV[provOf(a)] || {}).pt || '#fff'}"`;
-// Marke im Kopf einer Fläche, etwa „RESOURCE GROUP“. Liefert das SVG und die Stelle, an der der Titel beginnt.
+// Badge in the header of an area, e.g. "RESOURCE GROUP". Returns the SVG and the position where the title starts.
 function badge(a, x) {
   const ro = roleOf(a);
   if (!ro) return ['', x];
@@ -62,17 +62,17 @@ function fwSVG(f, rel) {
   const lw = f.name.length * 6.1 + 12, [lx, ly, an] = f.lbl, rx = an === 'e' ? lx - lw : an === 'm' ? lx - lw / 2 : lx;
   return `<g class="fw${isSel('fw', f.id) ? ' sel' : ''}${rel ? ' rel' : ''}" data-fw="${f.id}" transform="translate(${f.x},${f.y})"><rect class="fw-box" x="-20" y="-20" width="40" height="40" rx="8"/><g class="fw-icon" transform="translate(-12,-12)">${IC.firewall}</g>${w !== 'ok' ? `<circle class="fw-dot" cx="18" cy="-18" r="5.5" fill="var(--${ST[w].c})"/>` : ''}<g class="fw-lbl"><rect x="${rx}" y="${ly - 9}" width="${lw}" height="18" rx="5"/><text x="${rx + 6}" y="${ly + 3.5}">${esc(f.name)}</text></g></g>`;
 }
-// Legende als eine Zeile unter der Zeichnung, damit sie auch im Export steht.
-// Sie erklärt Linien und das Firewall-Zeichen: Solange es weder Verbindungen noch Firewalls gibt, fehlt sie,
-// und sie nennt nur, was in der Zeichnung vorkommt.
+// Legend as a single row below the drawing so that it is also part of the export.
+// It explains the lines and the firewall symbol: as long as there are neither connections nor firewalls it is omitted,
+// and it only lists what occurs in the drawing.
 const LEGEND = [['st-ok', 'Freigabe umgesetzt', ['ok']], ['st-pending', 'beantragt', ['pending']], ['st-missing', 'Ticket fehlt', ['missing', 'undoc']], ['st-expired', 'abgelaufen', ['expired']],
   ['st-nopath', 'kein Übergang', ['nopath']], ['st-intra', 'zonenintern', ['intra']]];
-const LEGEND_GAP = 64;   // Abstand zur Zeichnung
+const LEGEND_GAP = 64;   // distance to the drawing
 function legendRows() {
   const seen = new Set(M.conns.map(connStatus));
   return LEGEND.filter(l => l[2].some(s => seen.has(s)));
 }
-/** Platz, den die Legende unter der Zeichnung braucht. 0, wenn es keine gibt. */
+/** Space the legend needs below the drawing. 0 if there is none. */
 export const legendSpace = () => (legendRows().length || M.fws.length ? LEGEND_GAP + 20 : 0);
 function legendSVG() {
   const rows = legendRows();
@@ -149,10 +149,10 @@ function zoomAt(cx, cy, f) {
   const r = cv.getBoundingClientRect(), px = cx - r.left, py = cy - r.top, k0 = S.cam.k, k1 = clamp(k0 * f, .15, 3);
   S.cam.x = px - (px - S.cam.x) * k1 / k0; S.cam.y = py - (py - S.cam.y) * k1 / k0; S.cam.k = k1;
   applyCam();
-  if (S.sel && S.sel.t === 'area') renderCanvas();   // Griffe behalten ihre Größe auf dem Bildschirm
+  if (S.sel && S.sel.t === 'area') renderCanvas();   // handles keep their size on screen
 }
 
-/* ---------- Leisten und Palette ---------- */
+/* ---------- Bars and palette ---------- */
 export function renderScen() {
   const b = (k, l) => `<button class="sc" data-scen="${k}" aria-pressed="${S.scen === k && !S.sel}">${esc(l)}</button>`;
   $('#scen').innerHTML = '<span class="eyebrow">Szenario</span>' + b('all', 'Alle') + M.scenarios.map(s => b(s.id, s.label)).join('') + b('open', 'Offene Freigaben');
@@ -165,7 +165,7 @@ export function renderTools() {
   cv.classList.toggle('tool-hand', S.tool === 'hand'); cv.classList.toggle('tool-connect', S.tool === 'connect');
   applyCam();
 }
-// Ein Satz für die Bedienung als Tooltip statt als stehender Hinweis
+// One sentence on how to use it, as a tooltip instead of a permanent hint
 const stencilTip = it => (Array.isArray(it) ? `${it[2] || TYPES[it[0]].label}. Auf die Zeichenfläche ziehen oder anklicken.`
   : it.k === 'fw' ? 'Zwischen zwei Zonen oder auf den Rand eines Teilnetzes ziehen: Der Übergang entsteht mit.'
   : it.k === 'zone' || it.k === 'subzone' ? 'Auf die Zeichenfläche ziehen. Ein eigenes Netzsegment: Verbindungen hinein und hinaus brauchen einen Übergang.'
@@ -185,14 +185,14 @@ function addStencil(it, x, y) {
   else act.addArea(it.k, it.prov, x, y, it.role);
 }
 
-/** Zeichnet die ganze Canvas-Ansicht. */
+/** Renders the whole canvas view. */
 export function renderCanvasView() {
   if (!S.fitted) fit();
   renderCanvas(); renderInsp(); renderScen(); renderPalette();
   cv.setAttribute('aria-label', `Architekturdiagramm ${M.meta.name} mit Netzwerkzonen, Komponenten, Firewalls und Verbindungen`);
 }
 
-/* ---------- Bedienung ---------- */
+/* ---------- Interaction ---------- */
 export function initCanvas() {
   world = $('#world'); cv = $('#cv');
   let drag = null, raf = 0;
@@ -280,7 +280,7 @@ export function initCanvas() {
     S.cam.x = c.width / 2 - wx * S.cam.k; S.cam.y = c.height / 2 - wy * S.cam.k; applyCam();
   });
 
-  // Palette: ziehen oder klicken
+  // Palette: drag or click
   let pd = null;
   $('#stencils').addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-st]'); if (!b) return;

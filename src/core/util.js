@@ -1,5 +1,5 @@
-// Kleine Helfer ohne Abhängigkeiten. DOM-Zugriffe passieren erst beim Aufruf,
-// damit die Kernmodule auch unter Node (Tests) ladbar bleiben.
+// Small helpers without dependencies. DOM access only happens at call time,
+// so that the core modules can also be loaded under Node (tests).
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -11,14 +11,14 @@ export const snap = v => Math.round(v / 5) * 5;
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
 
-// Nächste freie Kennung mit Präfix, z. B. nextId('c', conns) -> "c25"
+// Next free id with prefix, e.g. nextId('c', conns) -> "c25"
 export function nextId(prefix, list) {
   let max = 0;
   for (const o of list) { const m = new RegExp('^' + prefix + '(\\d+)$').exec(o.id || o); if (m) max = Math.max(max, +m[1]); }
   return prefix + (max + 1);
 }
 
-// Verschachtelte Felder lesen und schreiben: getPath(o, 'grp.name')
+// Read and write nested fields: getPath(o, 'grp.name')
 export const getPath = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 export function setPath(o, path, v) {
   const ks = path.split('.'), last = ks.pop();

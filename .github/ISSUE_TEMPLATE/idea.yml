@@ -1,0 +1,21 @@
+name: Idea or request
+description: Suggest a new feature or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem should this solve?
+      description: What would it help you with, and how do you manage today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What could it look like?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else did you consider?

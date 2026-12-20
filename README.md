@@ -5,54 +5,54 @@
 <h1 align="center">ArchBluebook</h1>
 
 <p align="center">
-  <b>Architekturdokumentation für Systeme, die über mehrere Netze verteilt sind.</b><br>
-  Ein Modell, sechs Ansichten: vom Canvas bis zur einzelnen Firewall-Regel.
+  <b>Architecture documentation for systems that span several networks.</b><br>
+  One model, six views: from the canvas down to the single firewall rule.
 </p>
 
 <p align="center">
   <a href="https://github.com/archbluebook/archbluebook/actions/workflows/ci.yml"><img src="https://github.com/archbluebook/archbluebook/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2F5BEA" alt="Lizenz: MIT"></a>
-  <img src="https://img.shields.io/badge/Plattform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Browser-2F5BEA" alt="Windows, macOS, Linux, Browser">
-  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Beitr%C3%A4ge-willkommen-2F5BEA" alt="Beiträge willkommen"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F5BEA" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20browser-2F5BEA" alt="Windows, macOS, Linux, browser">
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-2F5BEA" alt="Contributions welcome"></a>
 </p>
 
-> **In English:** ArchBluebook documents the architecture of hybrid enterprise systems. One model of network zones, components and connections drives a drag-and-drop canvas, a context diagram with interface contracts, a deployment view, the firewall rule base, per-component docs and a 3D view. Desktop app for Windows, macOS and Linux, also runs in the browser, works offline, and ships an MCP server so AI coding tools can build the model from a codebase. MIT licensed. The user interface is German for now.
+![Canvas with the sample project Kundenportal](docs/screenshot-canvas.png)
 
-![Canvas mit dem Beispielprojekt Kundenportal](docs/screenshot-canvas.png)
+> **Note:** The user interface is German for now. Documentation and code comments are in English.
 
-## Warum
+## Why
 
-Das Architekturbild liegt im Zeichenprogramm, die Firewall-Freigaben in einer Tabelle, die Schnittstellenverträge im Wiki. Nach drei Änderungen passt nichts mehr zusammen.
+The architecture diagram lives in a drawing tool, the firewall clearances in a spreadsheet, the interface contracts in a wiki. Three changes later, nothing matches anymore.
 
-ArchBluebook hält dafür ein einziges Modell. Man zeichnet Zonen, legt Bausteine hinein und verbindet sie. Alles Weitere leitet das Werkzeug ab: welche Firewalls eine Verbindung passiert, welche Regeln dort nötig sind, welche davon ein Ticket haben und welche nicht.
+ArchBluebook keeps a single model instead. You draw zones, place components in them and connect them. The tool derives everything else: which firewalls a connection passes, which rules are needed there, which of them have a ticket and which do not.
 
-- **Ein Modell statt sechs Dokumente.** Jede Ansicht zeigt denselben Stand.
-- **Offline.** Kein Konto, keine Telemetrie, keine Verbindung nach außen.
-- **Eine Datei.** Das Projekt ist eine JSON-Datei, ein Eintrag je Zeile, lesbar im Git-Diff.
-- **Für KI-Werkzeuge offen.** Claude Code, Codex und andere legen das Modell über MCP aus einer Codebasis an.
+- **One model instead of six documents.** Every view shows the same state.
+- **Offline.** No account, no telemetry, no outbound connection.
+- **One file.** The project is a JSON file with one entry per line, readable in a Git diff.
+- **Open to AI tools.** Claude Code, Codex and others build the model from a codebase over MCP.
 
-## Ansichten
+## Views
 
-**Canvas** (oben). Zonen, Teilnetze, Gruppen, Cluster und Namespaces als Flächen, beliebig geschachtelt. Rund 300 Bausteine mit Suche für Azure, AWS, Google Cloud, Kubernetes und verbreitete Produkte, Firewalls als Übergänge zwischen Zonen, Szenarien zum Hervorheben.
+**Canvas** (above). Zones, subnets, groups, clusters and namespaces as areas, nested to any depth. Around 300 components with search for Azure, AWS, Google Cloud, Kubernetes and common products, firewalls as crossings between zones, scenarios for highlighting.
 
 | | |
 | --- | --- |
-| **Schnittstellen.** Kontextdiagramm mit den Nachbarsystemen, je Schnittstelle ein Vertrag: Partner, Support, Verfügbarkeit, Mengen, technische Benutzer. | **Firewall-Freigaben.** Je Verbindung und passierter Firewall eine Regel mit Quelle, Ziel, Dienst, Status und Ticket. Dazu Objektgruppen, Zonenmatrix und Ticketliste. |
-| ![Schnittstellen](docs/screenshot-schnittstellen.png) | ![Firewall-Freigaben](docs/screenshot-firewall.png) |
-| **Deployment View.** Ein Blatt mit Schriftfeld und Legende, angelehnt an ArchiMate 3.2. | **3D-Ansicht.** Dieselben Daten räumlich, frei drehbar, mit animierten Datenflüssen. |
-| ![Deployment View](docs/screenshot-deployment.png) | ![3D-Ansicht](docs/screenshot-ansicht-3d.png) |
+| **Interfaces.** A context diagram with the neighboring systems, and a contract per interface: partner, support, availability, volumes, technical users. | **Firewall clearances.** One rule per connection and firewall on its route, with source, destination, service, status and ticket. Plus object groups, zone matrix and ticket list. |
+| ![Interfaces](docs/screenshot-interfaces.png) | ![Firewall clearances](docs/screenshot-firewall.png) |
+| **Deployment view.** A sheet with title block and legend, modeled on ArchiMate 3.2. | **3D view.** The same data in space, freely rotatable, with animated data flows. |
+| ![Deployment view](docs/screenshot-deployment.png) | ![3D view](docs/screenshot-3d.png) |
 
-**Komponenten.** Eine Seite je Baustein: Zweck, Betrieb, Verbindungen, Entscheidungen, Links zu Runbook, Repository und Dashboard.
+**Components.** One page per component: purpose, operations, connections, decisions, links to runbook, repository and dashboard.
 
-![Komponenten](docs/screenshot-komponenten.png)
+![Components](docs/screenshot-components.png)
 
-**Export.** SVG und PNG je Ansicht, Regelwerk als CSV, Dokumentation und Schnittstellenverträge als Markdown, Confluence-Paket, ArchiMate-Austauschdatei (experimentell), Drucken oder PDF.
+**Export.** SVG and PNG per view, the rule base as CSV, documentation and interface contracts as Markdown, a Confluence package, an ArchiMate exchange file (experimental), print or PDF.
 
-## Loslegen
+## Getting started
 
-Voraussetzung ist Node.js ab 22.12.
+You need Node.js 22.12 or later.
 
-**Im Browser ausprobieren:**
+**Try it in the browser:**
 
 ```bash
 git clone https://github.com/archbluebook/archbluebook.git
@@ -61,119 +61,119 @@ npm ci
 npm run dev
 ```
 
-Die Oberfläche läuft danach unter <http://localhost:5173> und öffnet das Beispielprojekt „Kundenportal“.
+The UI then runs at <http://localhost:5173> and opens the sample project "Kundenportal" (customer portal).
 
-**Desktop-App bauen:**
+**Build the desktop app:**
 
 ```bash
 npm run dist
 ```
 
-Die Pakete für das eigene Betriebssystem liegen danach in `release/`: DMG und ZIP für macOS, Installer und portable EXE für Windows, AppImage und tar.gz für Linux. Fertige Pakete erscheinen unter [Releases](https://github.com/archbluebook/archbluebook/releases), sobald die erste Version veröffentlicht ist.
+The packages for your operating system end up in `release/`: DMG and ZIP for macOS, installer and portable EXE for Windows, AppImage and tar.gz for Linux. Ready-made packages will appear under [Releases](https://github.com/archbluebook/archbluebook/releases) once the first version is published.
 
-Die Pakete sind nicht signiert. macOS und Windows warnen deshalb beim ersten Start. Auf macOS öffnet ein Rechtsklick auf die App und „Öffnen“ sie trotzdem, auf Windows „Weitere Informationen“ und „Trotzdem ausführen“.
+The packages are not signed, so macOS and Windows warn on first launch. On macOS, right-click the app and choose "Open"; on Windows, choose "More info" and "Run anyway".
 
-## Bedienung in Kürze
+## Usage in brief
 
-1. Links unter „Struktur“ eine Zone auf die Zeichenfläche ziehen, an den Griffen auf Größe bringen.
-2. Bausteine aus einer Palette hineinlegen. Die Zone ergibt sich aus der Lage.
-3. Am blauen Punkt eines Bausteins ziehen, um ihn mit einem anderen zu verbinden.
-4. Eine Firewall zwischen zwei Zonen setzen. Verbindungen zwischen den Zonen laufen dann hindurch und bekommen dort eine Regel.
-5. Im Reiter „Firewall-Freigaben“ Status und Ticket je Regel pflegen.
+1. Drag a zone from "Struktur" (structure) on the left onto the drawing surface and size it with the handles.
+2. Drop components from a palette into it. The zone follows from the position.
+3. Drag from the blue dot of a component to connect it to another one.
+4. Place a firewall between two zones. Connections between the zones then run through it and get a rule there.
+5. Maintain status and ticket per rule in the tab "Firewall-Freigaben" (firewall clearances).
 
-| Taste | Wirkung |
+| Key | Effect |
 | --- | --- |
-| `V`, `H`, `C` | Auswahl, Verschieben, Verbinden |
-| `Entf` | Auswahl löschen |
-| `Strg+D` | Baustein duplizieren |
-| Pfeiltasten | Auswahl verschieben |
-| `Strg+Z`, `Strg+Y` | Rückgängig, Wiederholen |
-| `Strg+S`, `Strg+O` | Speichern, Öffnen |
+| `V`, `H`, `C` | select, pan, connect |
+| `Del` | delete selection |
+| `Ctrl+D` | duplicate component |
+| Arrow keys | move selection |
+| `Ctrl+Z`, `Ctrl+Y` | undo, redo |
+| `Ctrl+S`, `Ctrl+O` | save, open |
 
-Auf dem Mac steht `Cmd` an Stelle von `Strg`. Der Aufbau der Projektdatei steht in [docs/dateiformat.md](docs/dateiformat.md), ein Beispiel liegt unter [examples/](examples/).
+On the Mac, `Cmd` takes the place of `Ctrl`. The structure of the project file is described in [docs/file-format.md](docs/file-format.md), and an example is in [examples/](examples/).
 
-## Mit KI-Werkzeugen arbeiten
+## Working with AI tools
 
-Die Desktop-App startet einen MCP-Server mit, der nur auf dem eigenen Rechner erreichbar ist (`http://127.0.0.1:47821/mcp`) und einen Zugangsschlüssel verlangt. Unter „MCP-Verbindung …“ im Menü „Datei“ steht die fertige Einrichtung zum Kopieren, für Claude Code, Codex und als JSON für andere Werkzeuge. Dort lässt sich der Server auch ausschalten.
+The desktop app starts an MCP server that is reachable only on your own machine (`http://127.0.0.1:47821/mcp`) and requires an access token. "MCP-Verbindung …" (MCP connection) in the "Datei" (file) menu shows the ready-made setup to copy, for Claude Code, Codex and as JSON for other tools. The server can also be switched off there.
 
-Danach genügt im KI-Werkzeug ein Satz, während ArchBluebook offen ist:
+After that, one sentence in the AI tool is enough while ArchBluebook is open:
 
-> Hier ist meine Codebasis. Erstelle dafür ein Architekturdiagramm in ArchBluebook.
+> Here is my codebase. Create an architecture diagram for it in ArchBluebook.
 
-Das Werkzeug liest Infrastruktur und Code, legt Zonen, Komponenten, Firewalls und Verbindungen an, kennzeichnet Nachbarsysteme, trägt in die Schnittstellenverträge ein, was die Quellen belegen, sieht sich das Canvas als Bild an und bessert nach. Jede Änderung erscheint sofort im Fenster. Ein Aufruf ist ein Schritt für „Rückgängig“. Dateien öffnet und speichert das Werkzeug nur, nachdem man in der App zugestimmt hat.
+The tool reads infrastructure and code, creates zones, components, firewalls and connections, marks neighboring systems, fills in the interface contracts with what the sources support, looks at the canvas as an image and corrects it. Every change appears in the window immediately. One call is one undo step. The tool opens and saves files only after you have agreed in the app.
 
-Wie es dabei vorgeht, steht im Skill [architekturdokumentation](skills/architekturdokumentation/SKILL.md). Der Server liefert ihn mit: Claude Code ab Version 2.1.331 zeigt ihn als `/archbluebook:architekturdokumentation`, andere Werkzeuge bekommen ihn über das Werkzeug `guide` und die Vorlagen `architektur-erstellen` und `architektur-aktualisieren`. Der Dialog speichert ihn auch als Datei, etwa nach `~/.claude/skills/architekturdokumentation/SKILL.md`.
+How it proceeds is described in the skill [architekturdokumentation](skills/architekturdokumentation/SKILL.md) (German for now). The server ships it: Claude Code from version 2.1.331 shows it as `/archbluebook:architekturdokumentation`, other tools get it through the `guide` tool and the prompts `architektur-erstellen` and `architektur-aktualisieren`. The dialog also saves it as a file, for example to `~/.claude/skills/architekturdokumentation/SKILL.md`.
 
-| Werkzeug | Zweck |
+| Tool | Purpose |
 | --- | --- |
-| `guide` | Vorgehen und Regeln lesen |
-| `get_model` | Modell mit Kennungen, Status und offenen Punkten lesen |
-| `add_areas`, `add_nodes`, `add_firewalls`, `add_connections`, `add_scenarios` | anlegen, viele auf einmal, wahlweise ohne Koordinaten |
-| `update`, `remove`, `undo` | ändern, verschieben, löschen, zurücknehmen |
-| `get_image`, `export` | Ansicht als PNG, Exporte als Text |
-| `new_project`, `open_project`, `save_project` | Projektdatei, mit Rückfrage in der App |
+| `guide` | read the procedure and rules |
+| `get_model` | read the model with ids, status and open items |
+| `add_areas`, `add_nodes`, `add_firewalls`, `add_connections`, `add_scenarios` | create, many at once, optionally without coordinates |
+| `update`, `remove`, `undo` | change, move, delete, take back |
+| `get_image`, `export` | a view as PNG, exports as text |
+| `new_project`, `open_project`, `save_project` | project file, with a confirmation prompt in the app |
 
-Warum der Server so gebaut ist und was er absichert, steht in [ADR 0012](docs/adr/0012-mcp-server-in-der-desktop-app.md).
+Why the server is built this way and what it protects is explained in [ADR 0012](docs/adr/0012-mcp-server-in-the-desktop-app.md).
 
-## Nach Confluence
+## Publishing to Confluence
 
-„Exportieren › Confluence-Paket“ schreibt ein ZIP-Archiv. Darin liegen alle Seiten im Format von Confluence, die Diagramme und ein Skript, das daraus einen Seitenbaum anlegt:
+"Exportieren › Confluence-Paket" (export, Confluence package) writes a ZIP archive. It contains all pages in Confluence storage format, the diagrams and a script that creates a page tree from them:
 
 ```
-Kundenportal, Produktion – Architektur        Übersichtsdiagramm, Kennzahlen
-├─ … – Deployment View                        das Blatt als Bild und SVG
-├─ … – Netzwerkzonen                          Zonen, Übergänge, Zonenmatrix
-├─ … – Komponenten                            Verzeichnis, darunter je Komponente eine Seite
-├─ … – Verbindungen                           alle Verbindungen mit Weg und Freigabe, Szenarien
-├─ … – Schnittstellen                         Kontextdiagramm und Verzeichnis, darunter je Schnittstelle eine Seite mit dem Vertrag
-└─ … – Firewall-Freigaben                     Übersicht, darunter je Firewall eine Seite und die Tickets
+Kundenportal, Produktion – Architektur        overview diagram, key figures
+├─ … – Deployment View                        the sheet as image and SVG
+├─ … – Netzwerkzonen                          zones, crossings, zone matrix
+├─ … – Komponenten                            index, with one page per component below
+├─ … – Verbindungen                           all connections with route and clearance, scenarios
+├─ … – Schnittstellen                         context diagram and index, with one page per interface and its contract below
+└─ … – Firewall-Freigaben                     overview, with one page per firewall and the tickets below
 ```
 
-Archiv entpacken und im Ordner aufrufen, Node.js ab 18 vorausgesetzt:
+Unpack the archive and run this in the folder, with Node.js 18 or later:
 
 ```bash
 node confluence-upload.mjs --url https://confluence.example.com --space ARCH --parent "Architektur"
 ```
 
-Das Skript fragt nach dem Token. Für Confluence Cloud kommt `--user` mit der E-Mail-Adresse dazu. Ein neues Paket lädt man genauso hoch: Geändert wird nur, was sich im Modell geändert hat, und nur Seiten, die aus ArchBluebook stammen. `--dry-run` zeigt vorher, was geschehen würde. Die Einzelheiten stehen in `LIESMICH.txt` im Archiv, die Gründe in [ADR 0011](docs/adr/0011-confluence-export-als-paket.md).
+The script asks for the token. For Confluence Cloud, add `--user` with your email address. A new package is uploaded the same way: only what changed in the model is changed, and only pages that come from ArchBluebook. `--dry-run` shows beforehand what would happen. The details are in `LIESMICH.txt` (German readme) in the archive, the reasons in [ADR 0011](docs/adr/0011-confluence-export-as-a-package.md).
 
-## Entwickeln
+## Development
 
-| Befehl | Wirkung |
+| Command | Effect |
 | --- | --- |
-| `npm run dev` | Oberfläche im Browser, <http://localhost:5173> |
-| `npm run desktop:dev` | Desktop-App auf dem Entwicklungsserver, Änderungen erscheinen sofort |
-| `npm test` | Tests für Modell, Wegführung, Regeln, Aktionen und Exporte |
-| `npm run build` | Oberfläche nach `dist/` bauen |
-| `npm run smoke` | Desktop-App unsichtbar starten und Oberfläche, Dateizugriff und MCP-Server prüfen |
-| `npm run check` | Tests und Selbsttest nacheinander |
-| `npm run dist` | Pakete für das eigene Betriebssystem bauen |
-| `npm run example` | `examples/kundenportal.archbluebook` aus dem eingebauten Beispiel schreiben |
-| `npm run icon` | `build/icon.png` aus `public/logo.svg` erzeugen |
-| `npm run release -- 0.2.0` | Version vorbereiten: prüfen, Nummer heben, Commit und Tag anlegen |
+| `npm run dev` | UI in the browser, <http://localhost:5173> |
+| `npm run desktop:dev` | desktop app on the dev server, changes appear immediately |
+| `npm test` | tests for model, routing, rules, actions and exports |
+| `npm run build` | build the UI into `dist/` |
+| `npm run smoke` | start the desktop app invisibly and check UI, file access and MCP server |
+| `npm run check` | tests and smoke test in sequence |
+| `npm run dist` | build packages for your operating system |
+| `npm run example` | write `examples/kundenportal.archbluebook` from the built-in sample |
+| `npm run icon` | generate `build/icon.png` from `public/logo.svg` |
+| `npm run release -- 0.2.0` | prepare a version: check, bump the number, create commit and tag |
 
-Die Oberfläche kommt ohne Framework aus, die Fachlogik in `src/core/` läuft ohne DOM und ist getestet. Der Aufbau des Codes und die Regeln für Änderungen stehen in [AGENTS.md](AGENTS.md), die Gründe für die großen Entscheidungen in [docs/adr](docs/adr/README.md).
+The UI works without a framework; the domain logic in `src/core/` runs without a DOM and is tested. The structure of the code and the rules for changes are in [AGENTS.md](AGENTS.md), the reasons for the major decisions in [docs/adr](docs/adr/README.md).
 
-## Stand und Grenzen
+## Status and limitations
 
-Version 0.1.0, eine frühe Fassung. Was sich ändert, steht im [Changelog](CHANGELOG.md).
+Version 0.1.0, an early release. What changes is recorded in the [changelog](CHANGELOG.md).
 
-- Die Oberfläche ist deutsch, eine Übersetzung gibt es noch nicht.
-- Der Confluence-Export ist gegen ein nachgebautes Confluence getestet, noch nicht gegen eine echte Cloud- oder Data-Center-Instanz. Vor dem ersten Hochladen `--dry-run` und einen Testbereich verwenden.
-- Die Deployment View lehnt sich an ArchiMate 3.2 an, ist aber nicht normgeprüft. TOGAF selbst schreibt keine Notation vor.
-- Der ArchiMate-Export enthält Elemente und Beziehungen ohne Diagramme und ist gegen kein anderes Werkzeug geprüft.
-- Kein Import aus anderen Werkzeugen, keine gemeinsame Bearbeitung, ein Projekt je Fenster.
-- Die Pakete sind nicht signiert und aktualisieren sich nicht selbst.
+- The user interface is German; there is no translation yet.
+- The Confluence export is tested against a mock Confluence, not yet against a real Cloud or Data Center instance. Use `--dry-run` and a test space before the first upload.
+- The deployment view is modeled on ArchiMate 3.2 but has not been checked against the standard. TOGAF itself does not prescribe a notation.
+- The ArchiMate export contains elements and relationships without diagrams and has not been verified against any other tool.
+- No import from other tools, no collaborative editing, one project per window.
+- The packages are not signed and do not update themselves.
 
-## Mitmachen
+## Contributing
 
-Fehlerberichte, Ideen und Pull Requests sind willkommen.
+Bug reports, ideas and pull requests are welcome.
 
-- Einen Fehler oder eine Idee meldet man als [Issue](https://github.com/archbluebook/archbluebook/issues/new/choose).
-- Wie man einrichtet, prüft und einen Pull Request vorbereitet, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
-- Für den Umgang miteinander gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
-- Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+- Report a bug or an idea as an [issue](https://github.com/archbluebook/archbluebook/issues/new/choose).
+- How to set up, check and prepare a pull request is described in [CONTRIBUTING.md](CONTRIBUTING.md).
+- The [code of conduct](CODE_OF_CONDUCT.md) applies to all interaction.
+- Please report security vulnerabilities confidentially, see [SECURITY.md](SECURITY.md).
 
-## Lizenz
+## License
 
-[MIT](LICENSE). Die mitgelieferten Schriften und die Laufzeit stehen unter eigenen Lizenzen, siehe [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). The bundled fonts and the runtime are under their own licenses, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

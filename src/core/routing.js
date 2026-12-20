@@ -1,10 +1,10 @@
-// Routing und Regelableitung. Reine Funktionen auf dem Projektmodell, ohne DOM.
-// Segmente sind über Übergänge verbunden. Ein Übergang nennt die Firewalls, die auf dem Weg passiert werden.
-// Aus Verbindung und Weg ergeben sich die nötigen Firewall-Regeln.
+// Routing and rule derivation. Pure functions on the project model, no DOM.
+// Segments are connected by crossings. A crossing names the firewalls that are passed on the route.
+// The required firewall rules follow from connection and route.
 import { W, H, RANK } from './catalog.js';
 import { slug, f1 } from './util.js';
 
-export const LANES = [0, 1, -1, 2, -2, 3, -3];   // Versatz paralleler Leitungen auf derselben Trasse
+export const LANES = [0, 1, -1, 2, -2, 3, -3];   // offset of parallel lines on the same track
 
 function graph(M) {
   const G = {};
@@ -15,7 +15,7 @@ function graph(M) {
   return G;
 }
 
-// Kürzester Weg (wenigste Übergänge) von Segment a nach Segment b
+// Shortest route (fewest crossings) from segment a to segment b
 function route(G, fwPos, cache, a, b) {
   const key = a + '>' + b;
   if (key in cache) return cache[key];
@@ -35,7 +35,7 @@ function route(G, fwPos, cache, a, b) {
     const l = res[res.length - 1];
     if (l && l.x === p.x && l.y === p.y) { if (p.fw && !l.fw) l.fw = p.fw; }
     else {
-      if (l && l.x !== p.x && l.y !== p.y) res.push({x: l.x, y: p.y});   // rechtwinklig bleiben
+      if (l && l.x !== p.x && l.y !== p.y) res.push({x: l.x, y: p.y});   // stay orthogonal
       res.push(p);
     }
     if (p.fw && !fws.includes(p.fw)) fws.push(p.fw);
@@ -44,14 +44,14 @@ function route(G, fwPos, cache, a, b) {
   return (cache[key] = {hops: res, fws, sa: edges[0].side, sb: edges[edges.length - 1].sideTo});
 }
 
-// Kleinste Zone oder kleinstes Teilnetz des eigenen Segments, in dem der Baustein liegt
+// Smallest zone or smallest subnet of its own segment that contains the component
 function homeBox(M, n) {
   let best = null;
   for (const a of M.areas) if (a.seg && a.seg === n.seg && n.x >= a.x && n.x <= a.x + a.w && n.y >= a.y && n.y <= a.y + a.h && (!best || a.w * a.h < best.w * best.h)) best = a;
   return best || {x: n.x - W / 2, y: n.y - H / 2, w: W, h: H};
 }
 
-// Ohne festen Knick: Die Leitungen einer Zone sammeln sich kurz vor ihrer Grenze und laufen gebündelt zur Firewall.
+// Without a fixed bend: the lines of a zone gather just before its border and run bundled to the firewall.
 export function autoSide(M, n, hop) {
   const b = homeBox(M, n), [hx, hy] = hop;
   const gx = Math.max(b.x - hx, hx - b.x - b.w, 0), gy = Math.max(b.y - hy, hy - b.y - b.h, 0);
@@ -64,7 +64,7 @@ export function autoSide(M, n, hop) {
   return {ax: 'v', bend: gap > 24 ? (edge + hy) / 2 : edge + (far ? -40 : 40)};
 }
 
-// Weg vom Baustein zum ersten Wegpunkt: an der Kartenkante heraus, am Knick abbiegen
+// Route from the component to the first waypoint: leave at the card edge, turn at the bend
 export function attach(n, hop, side, d) {
   if (side.ax === 'h') {
     const dir = hop[0] >= n.x ? 1 : -1, y = n.y + d, p0 = [n.x + dir * W / 2, y];
@@ -76,7 +76,7 @@ export function attach(n, hop, side, d) {
   return [p0, [x, side.bend + d], [hop[0], side.bend + d]];
 }
 
-// Direkte Verbindung zweier Bausteine in derselben Zone
+// Direct connection between two components in the same zone
 export function elbow(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;
   if (Math.abs(dx) < W - 8 || Math.abs(dy) > Math.abs(dx) * 1.6) {
@@ -87,7 +87,7 @@ export function elbow(a, b) {
   return [p0, [mx, a.y], [mx, b.y], p3];
 }
 
-// SVG-Pfad mit abgerundeten Ecken
+// SVG path with rounded corners
 export function roundPath(pts, r = 11) {
   const p = [];
   for (const q of pts) { const l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > .5) p.push(q); }
@@ -114,7 +114,7 @@ export function pointAt(pts, f) {
   return pts[0];
 }
 
-// Ruhige Beschriftung: auf dem ersten oder letzten Teilstück, das nur dieser Verbindung gehört
+// Quiet label placement: on the first or last stretch that belongs to this connection alone
 export function quietSpot(pts, i) {
   if (pts.length < 2) return pts[0];
   const len = k => Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), n = pts.length - 2;
@@ -123,7 +123,7 @@ export function quietSpot(pts, i) {
 }
 
 /**
- * Berechnet für jede Verbindung den Weg.
+ * Computes the route for every connection.
  * @returns {Map<string, {pts: number[][], fws: string[], d: string, lane: number, nopath?: boolean}>}
  */
 export function computeRoutes(M) {
@@ -134,7 +134,7 @@ export function computeRoutes(M) {
     if (!a || !b) return;
     const r = a.seg === b.seg ? null : route(G, fwPos, cache, a.seg, b.seg);
     if (!r) { const pts = elbow(a, b); R.set(c.id, {pts, fws: [], d: roundPath(pts), lane: 0, nopath: a.seg !== b.seg}); return; }
-    // freie Spur auf allen Firewalls des Wegs, sonst die am wenigsten belegte
+    // a lane that is free on all firewalls of the route, otherwise the least used one
     const load = l => Math.max(...r.fws.map(f => (used[f] && used[f][l]) || 0));
     const lane = Number.isInteger(c.lane) ? c.lane : LANES.reduce((best, l) => (load(l) < load(best) ? l : best), LANES[0]);
     r.fws.forEach(f => { used[f] = used[f] || {}; used[f][lane] = (used[f][lane] || 0) + 1; });
@@ -146,7 +146,7 @@ export function computeRoutes(M) {
   return R;
 }
 
-/** Leitet aus Verbindungen und Wegen die Firewall-Regeln ab und hängt die Zusatzregeln an. */
+/** Derives the firewall rules from connections and routes and appends the extra rules. */
 export function buildRules(M, R) {
   const rules = [], cnt = {}, nodes = new Map(M.nodes.map(n => [n.id, n]));
   for (const c of M.conns) {
@@ -163,7 +163,7 @@ export function buildRules(M, R) {
   return rules;
 }
 
-/** Status einer Verbindung: der schlechteste Status ihrer Regeln. */
+/** Status of a connection: the worst status of its rules. */
 export function statusOf(c, R, rules) {
   const r = R.get(c.id);
   if (r && r.nopath) return 'nopath';
@@ -175,7 +175,7 @@ export function statusOf(c, R, rules) {
 
 export const worst = list => list.reduce((w, s) => (RANK[s] > RANK[w] ? s : w), 'ok');
 
-/** Angaben zu einem Ticket, ergänzt um einen aus den Regeln abgeleiteten Bearbeitungsstand. */
+/** Details of a ticket, plus a processing state derived from the rules. */
 export function ticketInfoOf(M, rules, id) {
   const t = M.tickets[id] || {}, rs = rules.filter(r => r.ticket === id);
   const state = t.state || (rs.some(r => r.status === 'pending') ? 'In Genehmigung' : rs.length && rs.every(r => r.status === 'expired') ? 'Abgelaufen' : rs.length ? 'Umgesetzt' : 'Ohne Regel');

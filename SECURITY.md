@@ -1,23 +1,23 @@
-# Sicherheit
+# Security
 
-## Eine Lücke melden
+## Reporting a vulnerability
 
-Bitte nicht als öffentliches Issue. Nutze im Repository unter „Security“ die Funktion „Report a vulnerability“ (GitHub Security Advisories). Beschreibe, was betroffen ist, wie sich die Lücke ausnutzen lässt und welche Version du verwendest.
+Please do not open a public issue. Use "Report a vulnerability" under "Security" in the repository (GitHub Security Advisories). Describe what is affected, how the vulnerability can be exploited and which version you use.
 
-## Was ArchBluebook absichert
+## What ArchBluebook protects
 
-- Die Oberfläche der Desktop-App läuft abgeschottet: ohne Node, mit `contextIsolation` und `sandbox`.
-- Sie erreicht das Dateisystem nur über wenige geprüfte Kanäle und schreibt nur in Pfade, die in einem Dateidialog gewählt wurden.
-- Die App lädt nichts aus dem Netz. Eine Content-Security-Policy erlaubt nur eigene Skripte und Schriften.
-- Der MCP-Server der Desktop-App lauscht nur auf `127.0.0.1`, verlangt einen Zugangsschlüssel und weist Anfragen aus Webseiten ab. Dateien öffnet und speichert er nur, nachdem der Mensch in der App zugestimmt hat.
-- Links aus einer Projektdatei öffnen sich im Browser des Systems, und nur wenn sie mit `http://` oder `https://` beginnen.
+- The UI of the desktop app runs isolated: without Node, with `contextIsolation` and `sandbox`.
+- It reaches the file system only through a few checked channels and writes only to paths that were chosen in a file dialog.
+- The app loads nothing from the network. A Content Security Policy allows only its own scripts and fonts.
+- The MCP server of the desktop app listens only on `127.0.0.1`, requires an access token and rejects requests from web pages. It opens and saves files only after a person has agreed in the app.
+- Links from a project file open in the system browser, and only if they start with `http://` or `https://`.
 
-Die Gründe stehen in [docs/adr/0006-sicherheitsmodell-der-desktop-app.md](docs/adr/0006-sicherheitsmodell-der-desktop-app.md) und [docs/adr/0012-mcp-server-in-der-desktop-app.md](docs/adr/0012-mcp-server-in-der-desktop-app.md).
+The reasons are in [docs/adr/0006-security-model-of-the-desktop-app.md](docs/adr/0006-security-model-of-the-desktop-app.md) and [docs/adr/0012-mcp-server-in-the-desktop-app.md](docs/adr/0012-mcp-server-in-the-desktop-app.md).
 
-## Was du selbst beachten solltest
+## What you should keep in mind yourself
 
-Eine Projektdatei enthält, was du hineinschreibst: Netze, IP-Gruppen, Firewall-Regeln, Ticketnummern. Behandle sie so vertraulich wie die Systeme, die sie beschreibt. Die App legt außerdem eine Zwischenkopie des offenen Projekts im Profilordner des Benutzers ab, damit nach einem Absturz nichts verloren geht.
+A project file contains what you put into it: networks, IP groups, firewall rules, ticket numbers. Treat it as confidentially as the systems it describes. The app also keeps an autosave copy of the open project in the user's profile folder, so that nothing is lost after a crash.
 
-Ein Confluence-Paket enthält dasselbe wie die Projektdatei, dazu die Projektdatei selbst als Anhang. Das beiliegende Skript schickt alles an die Adresse, die du ihm nennst, und nur dorthin. Das Token liest es aus der Umgebung oder einer verdeckten Eingabe und speichert es nicht.
+A Confluence package contains the same as the project file, plus the project file itself as an attachment. The bundled script sends everything to the address you give it, and only there. It reads the token from the environment or from a hidden prompt and does not store it.
 
-Wer ein KI-Werkzeug über MCP verbindet, gibt ihm das offene Projekt zu lesen und zu ändern. Der Inhalt geht damit auch an den Anbieter des Werkzeugs. Der Zugangsschlüssel steht in der Einrichtung des Werkzeugs im Klartext: Behandle ihn wie ein Passwort und erneuere ihn unter „MCP-Verbindung …“, wenn er in falsche Hände geraten sein könnte. Wer den Server nicht braucht, schaltet ihn dort aus.
+If you connect an AI tool over MCP, you let it read and change the open project. The content thereby also goes to the provider of that tool. The access token is stored in plain text in the tool's configuration: treat it like a password and renew it under "MCP-Verbindung …" if it may have fallen into the wrong hands. If you do not need the server, switch it off there.

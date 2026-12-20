@@ -1,7 +1,7 @@
-// MCP-Schnittstelle: was ein KI-Agent über das Model Context Protocol mit dem offenen Projekt tun kann.
-// Hier stehen die Werkzeuge und die Antworten auf JSON-RPC-Nachrichten. Den Transport (HTTP, Zugangsschlüssel) stellt die
-// Desktop-Hülle in electron/main.cjs. Läuft ohne DOM: Was ein Fenster braucht (Bild, Speichern, Rückfrage), kommt als host herein.
-// Das Modell ändern auch die Werkzeuge nur über actions.js, je Aufruf als ein Rückgängig-Schritt.
+// MCP interface: what an AI agent can do with the open project via the Model Context Protocol.
+// This module holds the tools and the responses to JSON-RPC messages. The transport (HTTP, access token) is provided by the
+// desktop shell in electron/main.cjs. Runs without DOM: whatever needs a window (image, save, confirmation) comes in as host.
+// The tools, too, change the model only through actions.js, one undo step per call.
 import { M, R, D, nd, fwBy, cn, segName, connStatus, fwsOf } from './state.js';
 import * as act from './actions.js';
 import { TYPES, PROV, ROLES, CRIT, W, H, FW_LBL } from './catalog.js';
@@ -10,7 +10,7 @@ import { rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml } from './expo
 import { IFC_SECTIONS, IFC_STATE, interfaceOf } from './interfaces.js';
 import { BRAND } from './brand.js';
 
-// Zwei Fassungen des Protokolls: die neue ohne Handshake (nötig für mitgelieferte Skills) und die ältere mit initialize.
+// Two versions of the protocol: the new one without a handshake (needed for bundled skills) and the older one with initialize.
 export const MODERN = ['2026-07-28'];
 export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const NS = 'io.modelcontextprotocol/';
@@ -21,7 +21,7 @@ class ToolError extends Error {}
 class RpcError extends Error { constructor(code, message, data, status = 200) { super(message); this.code = code; this.data = data; this.status = status; } }
 const fail = m => { throw new ToolError(m); };
 
-/* ---------- Eingaben prüfen ---------- */
+/* ---------- Validate input ---------- */
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const has = (o, k) => o[k] !== undefined && o[k] !== null;
 function str(o, k, {req = false, max = 200, def} = {}) {
@@ -71,10 +71,10 @@ function pairs(v, k) {
     return [p[0].trim(), (p[1] || '').trim()];
   }).filter(p => p[0]);
 }
-// leere Angaben weglassen, damit die Antwort kurz bleibt
+// omit empty values to keep the response short
 const lean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 
-/* ---------- Nachschlagen: Kennung oder eindeutiger Name ---------- */
+/* ---------- Lookup: id or unique name ---------- */
 function find(list, ref, key, what) {
   if (typeof ref !== 'string' || !ref) fail(`${what}: Kennung oder Name fehlt.`);
   const byId = list.find(o => o.id === ref);
@@ -87,7 +87,7 @@ const areaOf = ref => find(M.areas, ref, 'label', 'Die Fläche');
 const nodeOf = ref => find(M.nodes, ref, 'name', 'Die Komponente');
 const fwOf = ref => find(M.fws, ref, 'name', 'Die Firewall');
 const connOf = ref => find(M.conns, ref, 'id', 'Die Verbindung');
-// Zone, Teilnetz oder Verteilerknoten als Segmentkennung
+// Zone, subnet or junction as segment id
 function segOf(ref) {
   const named = M.areas.filter(o => o.label === ref), a = M.areas.find(o => o.id === ref) || (named.length === 1 ? named[0] : null);
   if (a) return a.seg || fail(`„${a.label}“ ist eine Gruppe, ein Cluster oder ein Namespace. Übergänge gibt es nur zwischen Zonen, Teilnetzen und Verteilerknoten.`);
@@ -96,7 +96,7 @@ function segOf(ref) {
 const segArea = seg => M.areas.find(a => a.seg === seg);
 const zoneId = seg => (seg ? (segArea(seg) || {id: seg}).id : undefined);
 
-/* ---------- Anordnen ---------- */
+/* ---------- Layout ---------- */
 const snap5 = v => Math.ceil(v / 5) * 5;
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
 const holds = (o, i) => i.x >= o.x && i.y >= o.y && i.x + i.w <= o.x + o.w && i.y + i.h <= o.y + o.h;
@@ -106,31 +106,31 @@ const bySize = (p, q) => p.w * p.h - q.w * q.h;
 const parentOf = a => M.areas.filter(o => o !== a && holds(o, a)).sort(bySize)[0];
 const childrenOf = a => M.areas.filter(o => o !== a && holds(a, o));
 const homeOf = n => M.areas.filter(a => n.x >= a.x && n.x <= a.x + a.w && n.y >= a.y && n.y <= a.y + a.h).sort(bySize)[0];
-// Flächen beginnen knapp und wachsen mit ihrem Inhalt
+// Areas start out small and grow with their content
 const SIZE = {zone: [240, 160], subzone: [220, 140], group: [240, 160], cluster: [220, 140], ns: [190, 100]};
 const HEAD = {zone: 58, subzone: 40, group: 40, cluster: 40, ns: 28}, PAD = 14, GAP = 120;
 
-// freie Stelle für eine Zone: zeilenweise von links oben, mit Abstand für die Firewall dazwischen
+// free spot for a zone: row by row from the top left, with room for the firewall in between
 function zoneSpot(w, h) {
   for (let y = 60; ; y += 20) for (let x = 40; x === 40 || x + w <= 1700; x += 20) {
     const box = {x, y, w, h};
     if (!M.areas.some(a => overlap(a, box, GAP)) && !M.nodes.some(n => overlap(nodeBox(n), box, 40)) && !M.fws.some(f => overlap(fwBox(f), box, 40))) return box;
   }
 }
-// Eine Fläche vergrößern. Die Flächen, in denen sie liegt, wachsen mit, und Nachbarn einer Zone rücken weiter.
+// Enlarge an area. The areas it lies in grow along, and neighbors of a zone move further out.
 function grow(a, w, h) {
   const up = parentOf(a), right = a.x + a.w, bottom = a.y + a.h;
-  // Vor dem Wachsen merken, was auf der obersten Ebene neben a liegt: andere Flächen und was lose dazwischen steht
+  // Before growing, remember what lies next to a on the top level: other areas and whatever sits loose in between
   const tops = up ? [] : M.areas.filter(o => !parentOf(o)), inTop = p => tops.some(o => p.x >= o.x - 2 && p.y >= o.y - 2 && p.x <= o.x + o.w + 2 && p.y <= o.y + o.h + 2);
   const beside = up ? [] : [...tops.filter(o => o !== a).map(o => ['area', o]), ...M.fws.filter(f => !inTop(f)).map(f => ['fw', f]), ...M.nodes.filter(n => !inTop(n)).map(n => ['node', n])].map(([k, o]) => [k, o.id, o.x, o.y]);
   if (w > a.w) act.setField('area', a.id, 'w', snap5(w));
   if (h > a.h) act.setField('area', a.id, 'h', snap5(h));
   if (up) { if (!holds(up, a)) grow(up, Math.max(up.w, a.x + a.w + PAD - up.x), Math.max(up.h, a.y + a.h + PAD - up.y)); return; }
-  // Was rechts von der alten Kante lag, rückt nach rechts, was darunter lag, nach unten. So schiebt sich nichts übereinander.
+  // What was right of the old edge moves right, what was below it moves down. That way nothing ends up overlapping.
   const dx = a.x + a.w - right, dy = a.y + a.h - bottom;
   for (const [kind, id, x, y] of beside) { const mx = x >= right ? dx : 0, my = y >= bottom ? dy : 0; if (mx || my) act.moveItem(kind, id, x + mx, y + my); }
 }
-// freie Stelle für eine Fläche in einer anderen. m: Abstand zu den Flächen daneben
+// free spot for an area inside another. m: distance to the areas next to it
 function childSpot(p, w, h, m = PAD) {
   for (let i = 0; i < 60; i++) {
     for (let y = p.y + HEAD[p.kind]; y + h <= p.y + p.h - PAD; y += 10) for (let x = p.x + PAD; x + w <= p.x + p.w - PAD; x += 10) {
@@ -144,7 +144,7 @@ function childSpot(p, w, h, m = PAD) {
   }
   return fail(`In „${p.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
 }
-// freie Stelle für eine Komponente in einer Fläche: im Raster, nicht in einer Fläche darin
+// free spot for a component in an area: on the grid, not inside a nested area
 function nodeSpot(a) {
   const CW = W + 24, CH = H + 36;
   for (let i = 0; i < 60; i++) {
@@ -159,8 +159,8 @@ function nodeSpot(a) {
   }
   return fail(`In „${a.label}“ ist kein Platz. Bitte „x“ und „y“ angeben.`);
 }
-// Stelle für eine Firewall auf dem Rand einer Fläche i, die in o liegt: auf einer Seitenkante, damit der Titel frei bleibt.
-// Zuerst die Seite mit mehr Platz bis zum Rand von o, darauf die Höhe nächst der Mitte, auf der nichts im Weg liegt.
+// Spot for a firewall on the edge of an area i that lies inside o: on a side edge, so that the title stays clear.
+// First the side with more room to the edge of o, then the height nearest the middle where nothing is in the way.
 function edgeSpot(o, i) {
   const roomy = o.x + o.w - (i.x + i.w) >= i.x - o.x, sides = roomy ? [i.x + i.w, i.x] : [i.x, i.x + i.w];
   const lo = i.y + Math.min(HEAD[i.kind] + 24, i.h / 2), hi = Math.max(lo, i.y + i.h - 24), mid = Math.min(hi, Math.max(lo, i.y + i.h / 2));
@@ -169,7 +169,7 @@ function edgeSpot(o, i) {
   for (const x of sides) for (let d = 0; mid + d <= hi || mid - d >= lo; d += 10) for (const y of d ? [mid + d, mid - d] : [mid]) if (y >= lo && y <= hi && free(x, y)) return [x, y];
   return [sides[0], mid];
 }
-// Stelle für eine Firewall zwischen zwei Segmenten: in der Lücke zwischen den Flächen, bei einem Teilnetz auf dessen Seitenkante
+// Spot for a firewall between two segments: in the gap between the areas; for a subnet, on its side edge
 function fwSpot(sa, sb) {
   const pa = segArea(sa), qa = segArea(sb);
   let x = 100, y = 100, along = 'x';
@@ -184,7 +184,7 @@ function fwSpot(sa, sb) {
   return [x, y];
 }
 
-/* ---------- Lesen ---------- */
+/* ---------- Read ---------- */
 function issues() {
   const out = [], q = s => `„${s}“`;
   M.areas.forEach((a, i) => M.areas.slice(i + 1).forEach(b => { if (overlap(a, b) && !holds(a, b) && !holds(b, a)) out.push(`Die Flächen ${q(a.label)} und ${q(b.label)} überlappen sich. Eine davon mit update verschieben oder verkleinern.`); }));
@@ -218,7 +218,7 @@ function model() {
   };
 }
 
-// Ausgabe mit einem Eintrag je Zeile: für Menschen und Modelle gut lesbar, ohne viel Leerraum
+// Output with one entry per line: easy to read for humans and models, without much whitespace
 function text(o) {
   if (typeof o === 'string') return o;
   const j = v => JSON.stringify(v);
@@ -226,7 +226,7 @@ function text(o) {
     ? ` ${j(k)}: [\n${v.map(x => '  ' + j(x)).join(',\n')}\n ]` : ` ${j(k)}: ${j(v)}`)).join(',\n') + '\n}';
 }
 
-/* ---------- Felder setzen ---------- */
+/* ---------- Set fields ---------- */
 function setNode(n, o) {
   const set = (p, v) => act.setField('node', n.id, p, v);
   if (has(o, 'name')) set('name', str(o, 'name', {req: true, max: 80}));
@@ -250,7 +250,7 @@ function setFw(f, o) {
   if (has(o, 'labelPos')) set('lblpos', pick(o, 'labelPos', Object.keys(FW_LBL)));
 }
 const CONN_STATUS = ['ok', 'pending', 'missing', 'expired'];
-// Schnittstellenvertrag: dieselben Felder wie im Formular der App, dazu Stand und „gültig seit“
+// Interface contract: the same fields as in the app's form, plus state and “gültig seit”
 const IFC_FIELDS = IFC_SECTIONS.flatMap(s => s.fields);
 const IFC_KEYS = ['state', 'since', ...IFC_FIELDS.map(f => f[0])];
 function setContract(c, v) {
@@ -285,7 +285,7 @@ function setConn(c, o) {
   }
   if ('contract' in o && o.contract !== undefined) setContract(c, o.contract);
 }
-// Rolle einer Fläche: passt zu genau einer Art, leer nimmt sie weg
+// Role of an area: fits exactly one kind, empty removes it
 function roleFor(o, kind) {
   const fit = Object.keys(ROLES).filter(k => ROLES[k].kind === kind);
   if (!has(o, 'role') || o.role === '') return '';
@@ -312,7 +312,7 @@ const F = {
 const AREA_SET = ['label', 'sub', 'role', 'prov', 'inline', 'x', 'y', 'w', 'h'];
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
-/* ---------- Werkzeuge: anlegen ---------- */
+/* ---------- Tools: create ---------- */
 function addAreas(args) {
   const created = [];
   for (const o of items(args, 'areas')) {
@@ -323,7 +323,7 @@ function addAreas(args) {
     const host = has(o, 'in') ? areaOf(o.in) : null, p = pos(o);
     if (kind === 'zone' && host && host.kind !== 'group') fail(`„${label}“: Eine Zone liegt höchstens in einer Gruppe, nicht in „${host.label}“. Für ein Netz in einer Zone „subzone“ nehmen.`);
     const role = roleFor(o, kind), mark = role ? ROLES[role].short.length * 7 + 16 : 0;
-    // ohne Angabe so breit, dass Marke und Titel hineinpassen
+    // if not given, wide enough for badge and title to fit
     const w = snap5(num(o, 'w', {min: 90, max: 6000}) || Math.max(SIZE[kind][0], (kind === 'zone' ? 90 + label.length * 9 : 60 + label.length * 7) + mark)), h = snap5(num(o, 'h', {min: 60, max: 6000}) || SIZE[kind][1]);
     const box = p ? {x: p[0], y: p[1]} : host ? childSpot(host, w, h, kind === 'zone' ? GAP : PAD) : zoneSpot(w, h);
     const prov = has(o, 'prov') ? pick(o, 'prov', Object.keys(PROV)) : undefined;
@@ -388,7 +388,7 @@ function addScenarios(args) {
   return {created};
 }
 
-/* ---------- Werkzeuge: ändern, löschen ---------- */
+/* ---------- Tools: change, delete ---------- */
 const KINDS = ['project', 'area', 'node', 'firewall', 'connection', 'scenario', 'ticket'];
 function update(args) {
   const changed = [];
@@ -447,11 +447,11 @@ function remove(args) {
   return {removed};
 }
 
-// Hinweise der Oberfläche sammeln. Was nur die Bedienung mit der Maus erklärt, bleibt weg.
+// Collect the UI's hints. Anything that only explains mouse operation is left out.
 const tidy = notes => notes.map(n => n.replace(/ ?(Am blauen Punkt|An den Ecken|Im Inspektor)[^.]*\./g, '').trim()).filter(n => n && !/^[^.]* angelegt\.$/.test(n)).slice(0, 30);
 const change = fn => args => { const {result, notes} = act.batch(() => fn(args)); return lean({...result, notes: tidy(notes), issues: issues()}); };
 
-/* ---------- Werkzeugliste ---------- */
+/* ---------- Tool list ---------- */
 const S = { str: {type: 'string'}, num: {type: 'number'}, bool: {type: 'boolean'}, list: (item, extra = {}) => ({type: 'array', items: item, ...extra}),
   obj: (properties, required = [], extra = {}) => ({type: 'object', properties, required, ...extra}), of: (values, description) => ({type: 'string', enum: values, ...(description ? {description} : {})}),
   d: (type, description) => ({...type, description}) };
@@ -534,9 +534,9 @@ async function sha256(bytes) {
 }
 
 /**
- * Baut die Schnittstelle.
- * @param {{version: string, skill: string, host?: object}} o skill: Text von skills/architekturdokumentation/SKILL.md.
- *   host: {guard(), save(path), open(path), image(view), svg(view)} aus der Oberfläche
+ * Builds the interface.
+ * @param {{version: string, skill: string, host?: object}} o skill: text of skills/architekturdokumentation/SKILL.md.
+ *   host: {guard(), save(path), open(path), image(view), svg(view)} from the UI
  * @returns {{handle: (msg: object, headers?: object) => Promise<{status: number, body: object|null}>, tools: object[]}}
  */
 export function createMcp({version, skill, host = {}}) {
@@ -600,7 +600,7 @@ export function createMcp({version, skill, host = {}}) {
     const id = isObj(msg) && (typeof msg.id === 'string' || typeof msg.id === 'number') ? msg.id : null;
     const err = (e, status) => ({status: status || e.status || 200, body: {jsonrpc: '2.0', id, error: lean({code: e.code, message: e.message, data: e.data})}});
     if (!isObj(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return err(new RpcError(-32600, 'Keine gültige JSON-RPC-Nachricht.'), 400);
-    if (id === null) return {status: 202, body: null};   // Mitteilung ohne Antwort
+    if (id === null) return {status: 202, body: null};   // notification, no response
     const params = isObj(msg.params) ? msg.params : {}, meta = isObj(params._meta) ? params._meta : {}, asked = meta[NS + 'protocolVersion'];
     const modern = typeof asked === 'string';
     try {
@@ -614,7 +614,7 @@ export function createMcp({version, skill, host = {}}) {
       const fn = Object.hasOwn(METHODS, msg.method) && (modern ? msg.method !== 'initialize' && msg.method !== 'ping' : msg.method !== 'server/discover') ? METHODS[msg.method] : null;
       if (!fn) throw new RpcError(-32601, `Unbekannte Methode: ${msg.method}`, undefined, modern ? 404 : 200);
       const {cache, ...result} = await fn(params, modern);
-      // Die neue Fassung verlangt an jedem Ergebnis resultType und an Listen eine Angabe zur Zwischenspeicherung.
+      // The new version requires resultType on every result and caching information on lists.
       const body = modern ? {resultType: 'complete', ...result, ...(cache === undefined ? {} : {ttlMs: cache, cacheScope: 'private'}), _meta: {[NS + 'serverInfo']: serverInfo}} : result;
       return {status: 200, body: {jsonrpc: '2.0', id, result: body}};
     } catch (e) {
