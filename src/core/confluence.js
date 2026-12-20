@@ -4,6 +4,7 @@
 // außerhalb der App, denn die App geht zur Laufzeit nicht ins Netz (ADR 0011).
 import { TYPES, ST, SLO, areaKindLabel, PROV, RANK } from './catalog.js';
 import { statusOf, ticketInfoOf } from './routing.js';
+import { IFC_SECTIONS, IFC_ST, interfacesOf, contractState, ifcTitle, ifcTeam } from './interfaces.js';
 import { slug } from './util.js';
 import { BRAND } from './brand.js';
 
@@ -22,6 +23,9 @@ const cdata = s => `<![CDATA[${String(s == null ? '' : s).replace(/[\u0000-\u000
 const macro = (name, params = {}, body = '') => `<ac:structured-macro ac:name="${name}" ac:schema-version="1">${Object.entries(params).map(([k, v]) => `<ac:parameter ac:name="${k}">${x(v)}</ac:parameter>`).join('')}${body ? `<ac:rich-text-body>${body}</ac:rich-text-body>` : ''}</ac:structured-macro>`;
 const COLOUR = {ok: 'Green', pending: 'Yellow', missing: 'Red', undoc: 'Red', nopath: 'Red', expired: 'Grey', intra: 'Blue'};
 const status = (st, text) => macro('status', {colour: COLOUR[st] || 'Grey', title: text || ST[st].l});
+// Stand eines Schnittstellenvertrags
+const IFC_COLOUR = {agreed: 'Green', draft: 'Yellow', none: 'Red', ended: 'Grey'};
+const ifcStatus = (st, text) => macro('status', {colour: IFC_COLOUR[st], title: text || IFC_ST[st].l});
 const pageLink = (title, text) => `<ac:link><ri:page ri:content-title="${x(title)}"/><ac:plain-text-link-body>${cdata(text)}</ac:plain-text-link-body></ac:link>`;
 const fileLink = (file, text) => `<ac:link><ri:attachment ri:filename="${x(file)}"/><ac:plain-text-link-body>${cdata(text)}</ac:plain-text-link-body></ac:link>`;
 const image = (file, width) => `<ac:image${width ? ` ac:width="${width}"` : ''}><ri:attachment ri:filename="${x(file)}"/></ac:image>`;
@@ -45,7 +49,7 @@ export function pngSize(d) {
 
 /**
  * Der Seitenbaum. Eltern stehen vor ihren Kindern.
- * @param opt prefix (Vorsatz der Titel), date, files: Dateinamen der Anhänge {overview, overviewWidth, deployment, deploymentWidth, deploymentSvg, project, csv}
+ * @param opt prefix (Vorsatz der Titel), date, files: Dateinamen der Anhänge {overview, overviewWidth, context, contextWidth, deployment, deploymentWidth, deploymentSvg, project, csv}
  * @returns {{key: string, parent: string|null, title: string, body: string, labels: string[], attachments: string[]}[]}
  */
 export function confluencePages(M, R, rules, opt = {}) {
@@ -64,6 +68,7 @@ export function confluencePages(M, R, rules, opt = {}) {
   const node = id => M.nodes.find(n => n.id === id), fw = id => M.fws.find(x => x.id === id);
   const zones = M.areas.filter(a => a.seg);
   const tickets = Object.keys(M.tickets);
+  const ifs = interfacesOf(M);
 
   // Erst alle Titel vergeben, damit jede Seite auf jede andere verweisen kann
   titles.root = claim('Architektur');
@@ -71,10 +76,12 @@ export function confluencePages(M, R, rules, opt = {}) {
   titles.zones = claim('Netzwerkzonen');
   titles.nodes = claim('Komponenten');
   titles.conns = claim('Verbindungen');
+  if (ifs.length) titles.ifcs = claim('Schnittstellen');
   titles.fws = claim('Firewall-Freigaben');
   if (tickets.length) titles.tickets = claim('Tickets');
   for (const n of M.nodes) titles['node:' + n.id] = claim(n.name, `${n.name} (${segName(n.seg)})`);
   for (const w of M.fws) titles['fw:' + w.id] = claim(w.name, `${w.name} (Firewall)`);
+  for (const i of ifs) titles['ifc:' + i.conn.id] = claim(`${i.other.name}: ${ifcTitle(i)}`, `${i.other.name}: ${ifcTitle(i)} (${i.ours.name})`);
 
   const nodeLink = n => pageLink(titles['node:' + n.id], n.name);
   const fwLink = id => { const w = fw(id); return w ? pageLink(titles['fw:' + id], w.name) : x(id); };
@@ -94,6 +101,7 @@ export function confluencePages(M, R, rules, opt = {}) {
       ['Netzwerkzonen', pageLink(titles.zones, String(zones.length))],
       ['Komponenten', pageLink(titles.nodes, String(M.nodes.length))],
       ['Verbindungen', `${pageLink(titles.conns, String(M.conns.length))}, davon ${crossing} über eine Firewall`],
+      ['Schnittstellen', ifs.length ? `${pageLink(titles.ifcs, String(ifs.length))} zu ${new Set(ifs.map(i => i.other.id)).size} Nachbarsystemen ${Object.keys(IFC_ST).map(k => [k, ifs.filter(i => contractState(i.conn) === k).length]).filter(([, n]) => n).map(([k, n]) => ifcStatus(k, `${n} ${IFC_ST[k].l}`)).join(' ')}` : ''],
       ['Firewalls', pageLink(titles.fws, String(M.fws.length))],
       ['Firewall-Regeln', `${rules.length}${rules.length ? ' ' + byStatus(rules).map(([k, n]) => status(k, `${n} ${ST[k].l}`)).join(' ') : ''}`]])
     + `<h2>Seiten</h2>` + macro('children', {all: 'true'}),
@@ -142,7 +150,7 @@ export function confluencePages(M, R, rules, opt = {}) {
       macro('details', {}, props([['Typ', x(t.label)], ['Technologie', x(n.tech)], ['Zone', pageLink(titles.zones, segName(n.seg))], ['Laufzeitumgebung', x(host)],
         ['Verantwortlich', x(n.owner || 'noch offen')], ['Kritikalität', x(n.crit)], ['Verfügbarkeit', x(SLO[n.crit] || '')], ['ArchiMate', x(t.am[0])]]))
       + `<h2>Zweck und Verantwortung</h2><p>${x(n.desc || 'Noch nicht beschrieben.')}</p>${d.more.map(p => `<p>${x(p)}</p>`).join('')}`
-      + `<h2>Schnittstellen</h2>` + table(['Richtung', 'Gegenstelle', 'Protokoll', 'Firewalls', 'Freigabe', 'Zweck'], cs.map(c => {
+      + `<h2>Verbindungen</h2>` + table(['Richtung', 'Gegenstelle', 'Protokoll', 'Firewalls', 'Freigabe', 'Zweck'], cs.map(c => {
         const out = c.from === n.id, o = node(out ? c.to : c.from);
         return [out ? 'ausgehend' : 'eingehend', nodeLink(o), `${x(c.proto)} · ${x(c.port)}`, fwsOf(c).map(fwLink).join(', ') || '–', status(statusOf(c, R, rules)), x(c.purpose)];
       }), 'Keine Verbindungen dokumentiert.')
@@ -158,6 +166,36 @@ export function confluencePages(M, R, rules, opt = {}) {
     table(['Von', 'Nach', 'Protokoll', 'Firewalls', 'Freigabe', 'Ticket', 'Zweck'], M.conns.map(c => [nodeLink(node(c.from)), nodeLink(node(c.to)), `${x(c.proto)} · ${x(c.port)}`,
       fwsOf(c).map(fwLink).join(', ') || '–', status(statusOf(c, R, rules)), connTickets(c).map(ticketCell).join(', ') || '–', x(c.purpose)]), 'Noch keine Verbindungen.')
     + (M.scenarios.length ? `<h2>Szenarien</h2>` + M.scenarios.map(s => `<h3>${x(s.label)}</h3>` + (s.conns.length ? `<ol>${s.conns.map(id => M.conns.find(c => c.id === id)).filter(Boolean).map(c => `<li>${x(connText(c))} (${x(c.proto)} · ${x(c.port)})</li>`).join('')}</ol>` : '<p>Noch keine Verbindungen zugeordnet.</p>')).join('') : '') + FOOT);
+
+  /* --- Schnittstellen: Kontextdiagramm und Verzeichnis, je Schnittstelle eine Seite mit dem Vertrag --- */
+  const dirText = i => (i.dir === 'in' ? 'eingehend' : 'ausgehend');
+  if (ifs.length) add('ifcs', 'root',
+    (f.context ? `<p>${image(f.context, f.contextWidth)}</p>` : '')
+    + table(['Nachbarsystem', 'Schnittstelle', 'Richtung', 'Technologie', 'Verfügbarkeit', 'Support', 'Vertrag'], ifs.map(i => {
+      const k = i.conn.ifc || {};
+      return [nodeLink(i.other), pageLink(titles['ifc:' + i.conn.id], ifcTitle(i)), dirText(i), `${x(i.conn.proto)} · ${x(i.conn.port)}`, x(k.sla || '–'), x([k.hours, k.channel].filter(Boolean).join(', ') || '–'), ifcStatus(contractState(i.conn))];
+    }), '')
+    + `<p>Schnittstellen sind die Verbindungen zwischen dem System und seinen Nachbarsystemen. Der Vertrag steht auf der Seite der Schnittstelle.</p>` + FOOT,
+    {attachments: [f.context]});
+  for (const i of ifs) {
+    const c = i.conn, k = c.ifc;
+    const sections = !k ? '<p>Für diese Schnittstelle gibt es noch keinen Vertrag.</p>' : IFC_SECTIONS.map(s => {
+      const rows = [], blocks = [];
+      for (const [key, label, , kind] of s.fields) {
+        const v = key === 'team' ? ifcTeam(i) : k[key];
+        if (!v || !v.length) continue;
+        if (key === 'users') blocks.push(table(['Benutzer', 'Berechtigung'], v.map(([name, perm]) => [code(name), x(perm)]), ''));
+        else if (kind === 'pairs') blocks.push(list(v.map(([a, b]) => (isUrl(b) ? extLink(b, a || b) : `${x(a)}${b ? ': ' + x(b) : ''}`))));
+        else rows.push([label, x(v).replace(/\n/g, '<br/>')]);
+      }
+      return rows.length || blocks.length ? `<h2>${x(s.title)}</h2>` + (rows.length ? props(rows) : '') + blocks.join('') : '';
+    }).join('');
+    add('ifc:' + c.id, 'ifcs',
+      macro('details', {}, props([['Nachbarsystem', nodeLink(i.other)], ['Eigener Baustein', nodeLink(i.ours)], ['Richtung', dirText(i)], ['Technologie', `${x(c.proto)} · ${x(c.port)}`], ['Zweck', x(c.purpose)],
+        ['Firewalls', fwsOf(c).map(fwLink).join(', ')], ['Freigabe', status(statusOf(c, R, rules))], ['Vertrag', ifcStatus(contractState(c))], ['Gültig seit', x(k ? k.since : '')]]))
+      + sections + FOOT,
+      {labels: [LABEL + '-schnittstelle']});
+  }
 
   /* --- Firewall-Freigaben: Übersicht, je Firewall eine Seite, Tickets --- */
   const num = (rs, ...st) => { const n = rs.filter(r => st.includes(r.status)).length; return n ? status(st[0], String(n)) : '–'; };
@@ -189,7 +227,7 @@ export function confluencePages(M, R, rules, opt = {}) {
 /**
  * Das Exportpaket als Dateiliste für ein ZIP-Archiv.
  * @param opt prefix, date, appVersion, script (Text von scripts/confluence-upload.mjs),
- *            images: {overview?: Uint8Array (PNG), deployment?: Uint8Array (PNG), deploymentSvg?: string}, project?: string, csv?: string
+ *            images: {overview?: Uint8Array (PNG), context?: Uint8Array (PNG), deployment?: Uint8Array (PNG), deploymentSvg?: string}, project?: string, csv?: string
  * @returns {{folder: string, files: {name: string, data: string|Uint8Array}[], manifest: object}}
  */
 export function confluencePackage(M, R, rules, opt = {}) {
@@ -199,11 +237,12 @@ export function confluencePackage(M, R, rules, opt = {}) {
   // Bilder sind in doppelter Auflösung gerechnet. Angezeigt werden sie höchstens 1200 Pixel breit.
   const width = d => { const s = pngSize(d); return s ? Math.min(1200, Math.round(s.w / 2)) : 0; };
   attach('overview', `${base}-uebersicht.png`, img.overview);
+  attach('context', `${base}-kontext.png`, img.context);
   attach('deployment', `${base}-deployment.png`, img.deployment);
   attach('deploymentSvg', `${base}-deployment.svg`, img.deploymentSvg);
   attach('project', `${base}.${BRAND.ext}`, opt.project);
   attach('csv', `${base}-firewall-regeln.csv`, opt.csv);
-  const pages = confluencePages(M, R, rules, {prefix: opt.prefix, date, files: {...names, overviewWidth: img.overview ? width(img.overview) : 0, deploymentWidth: img.deployment ? width(img.deployment) : 0}});
+  const pages = confluencePages(M, R, rules, {prefix: opt.prefix, date, files: {...names, overviewWidth: img.overview ? width(img.overview) : 0, contextWidth: img.context ? width(img.context) : 0, deploymentWidth: img.deployment ? width(img.deployment) : 0}});
   const manifest = {
     format: PACKAGE_FORMAT, version: PACKAGE_VERSION, generator: `${BRAND.name}${opt.appVersion ? ' ' + opt.appVersion : ''}`, created: date.toISOString(),
     project: M.meta.name, env: M.meta.env, modelVersion: M.meta.modelVersion, label: LABEL,
@@ -258,7 +297,7 @@ Das Skript fragt nach dem Token. Ohne Rückfrage geht es mit der Umgebungsvariab
 ERNEUT HOCHLADEN
 
 Ein neues Paket mit denselben Angaben hochladen. Das Skript findet die Seiten über ihren Titel, überschreibt nur,
-was sich geändert hat, und legt neue Seiten an. Seiten, deren Komponente oder Firewall es im Modell nicht mehr gibt,
+was sich geändert hat, und legt neue Seiten an. Seiten, deren Komponente, Firewall oder Schnittstelle es im Modell nicht mehr gibt,
 löscht es nicht. Es nennt sie am Ende, damit jemand sie in Confluence prüft.
 
 Jede erzeugte Seite trägt das Stichwort „${manifest.label}“. Daran erkennt das Skript, welche Seiten es überschreiben darf.

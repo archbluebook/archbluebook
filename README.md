@@ -83,6 +83,7 @@ Kundenportal, Produktion – Architektur        Übersichtsdiagramm, Kennzahlen
 ├─ … – Netzwerkzonen                          Zonen, Übergänge, Zonenmatrix
 ├─ … – Komponenten                            Verzeichnis, darunter je Komponente eine Seite
 ├─ … – Verbindungen                           alle Verbindungen mit Weg und Freigabe, Szenarien
+├─ … – Schnittstellen                         Kontextdiagramm und Verzeichnis, darunter je Schnittstelle eine Seite mit dem Vertrag
 └─ … – Firewall-Freigaben                     Übersicht, darunter je Firewall eine Seite und die Tickets
 ```
 
@@ -102,7 +103,7 @@ Danach genügt im KI-Werkzeug ein Satz, während ArchBluebook offen ist:
 
 > Hier ist meine Codebasis. Erstelle dafür ein Architekturdiagramm in ArchBluebook.
 
-Das Werkzeug liest Infrastruktur und Code, legt Zonen, Komponenten, Firewalls und Verbindungen an, sieht sich das Canvas als Bild an und bessert nach. Jede Änderung erscheint sofort im Fenster. Ein Aufruf ist ein Schritt für „Rückgängig“. Dateien öffnet und speichert das Werkzeug nur, nachdem man in der App zugestimmt hat.
+Das Werkzeug liest Infrastruktur und Code, legt Zonen, Komponenten, Firewalls und Verbindungen an, kennzeichnet Nachbarsysteme, trägt in die Schnittstellenverträge ein, was die Quellen belegen, sieht sich das Canvas als Bild an und bessert nach. Jede Änderung erscheint sofort im Fenster. Ein Aufruf ist ein Schritt für „Rückgängig“. Dateien öffnet und speichert das Werkzeug nur, nachdem man in der App zugestimmt hat.
 
 Wie es dabei vorgeht, steht im Skill [architekturdokumentation](skills/architekturdokumentation/SKILL.md). Der Server liefert ihn mit: Claude Code ab Version 2.1.331 zeigt ihn als `/archbluebook:architekturdokumentation`, andere Werkzeuge bekommen ihn über das Werkzeug `guide` und die Vorlagen `architektur-erstellen` und `architektur-aktualisieren`. Der Dialog speichert ihn auch als Datei, etwa nach `~/.claude/skills/architekturdokumentation/SKILL.md`.
 

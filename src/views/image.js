@@ -62,20 +62,24 @@ export function canvasSvg(title) {
   return finish(dst, b.x, b.y, b.w, b.h + Math.max(0, legendSpace() - 24), fixColor(getComputedStyle(src).backgroundColor), title);
 }
 
+/** Das Kontextdiagramm als SVG-Text, auch wenn gerade eine andere Ansicht offen ist. Liefert null, solange es keine Schnittstelle gibt. */
+export function contextSvg(title) {
+  // Das Bild zeigt das Diagramm ohne Auswahl: kurz so zeichnen, danach wieder wie vorher
+  const keep = {...S.ifc};
+  try {
+    Object.assign(S.ifc, {sel: null, tab: 'ctx', edit: false}); renderIfc();
+    const src = $('#cx');
+    if (!src) return null;
+    const b = src.viewBox.baseVal;
+    return finish(inlined(src), b.x, b.y, b.width, b.height, fixColor(getComputedStyle(src.parentElement).backgroundColor), title);
+  } finally { Object.assign(S.ifc, keep); renderIfc(); }
+}
+
 /** Die aktuelle Ansicht als SVG-Text. Liefert null, wenn die Ansicht kein Bild hat. */
 export function viewSvg(title) {
   if (S.view === 'deployment') return deploySvg();
   if (S.view === 'canvas') return canvasSvg(title);
-  if (S.view === 'schnittstellen') {
-    if (!$('#cx')) return null;   // Verzeichnis oder noch keine Schnittstellen
-    // Das Bild zeigt das Diagramm ohne Auswahl: kurz ohne sie zeichnen, danach wieder mit
-    const keep = S.ifc.sel;
-    S.ifc.sel = null; renderIfc();
-    const src = $('#cx'), b = src.viewBox.baseVal;
-    const svg = finish(inlined(src), b.x, b.y, b.width, b.height, fixColor(getComputedStyle(src.parentElement).backgroundColor), title);
-    if (keep) { S.ifc.sel = keep; renderIfc(); }
-    return svg;
-  }
+  if (S.view === 'schnittstellen') return contextSvg(title);
   if (S.view === 'ansicht-3d') {
     const src = $('#iso'), r = src.getBoundingClientRect();
     return finish(inlined(src), 0, 0, r.width, r.height, fixColor(getComputedStyle(src).backgroundColor), title);

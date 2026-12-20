@@ -5,7 +5,7 @@ description: Architekturdokumentation in ArchBluebook neu erstellen oder aktuali
 
 # Architekturdokumentation mit ArchBluebook
 
-ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen. Daraus entstehen Canvas, Deployment View, Firewall-Freigaben, Komponentenseiten und 3D-Ansicht. Die Werkzeuge dieses MCP-Servers ändern das Projekt, das in der Desktop-App gerade offen ist. Der Mensch sieht jede Änderung sofort und kann sie rückgängig machen.
+ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen. Daraus entstehen Canvas, Schnittstellen mit Kontextdiagramm, Deployment View, Firewall-Freigaben, Komponentenseiten und 3D-Ansicht. Die Werkzeuge dieses MCP-Servers ändern das Projekt, das in der Desktop-App gerade offen ist. Der Mensch sieht jede Änderung sofort und kann sie rückgängig machen.
 
 ## Begriffe
 
@@ -13,6 +13,8 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
 - **Gruppe**, **Cluster** und **Namespace** gliedern nur die Zeichnung. Sie sind keine Netzgrenze. Eine Gruppe ist eine ordnende Fläche des Anbieters: Subscription, Account, Region, Resource Group. Sie darf um Zonen herum oder in einer Zone liegen.
 - Die **Rolle** (`role`) sagt, wie eine Fläche beim Anbieter heißt, etwa `az-rg` für eine Resource Group oder `aws-subnet` für ein Subnet. Sie erscheint als Marke im Kopf der Fläche.
 - **Komponente**: ein laufendes Ding mit Verantwortlichem, etwa ein Dienst, eine Datenbank, ein Gateway, ein Akteur. Die Zone ergibt sich aus der Lage.
+- **Nachbarsystem**: eine Komponente, die nicht zum eigenen System gehört (`external: true`), etwa Nutzer, ein Partner, ein SaaS-Dienst oder das System eines anderen Teams.
+- **Schnittstelle**: jede Verbindung zwischen dem eigenen System und einem Nachbarsystem. `get_model` kennzeichnet sie mit `interface`. Sie trägt den **Schnittstellenvertrag** (`contract`): Partner, Support, Verfügbarkeit, Mengen, Daten, Zugriff.
 - **Firewall**: steht zwischen zwei Zonen und bildet deren Übergang. Auch eine Security Group oder Network Policy ist eine Firewall.
 - **Verbindung**: gerichtet vom Aufrufer zum Aufgerufenen, mit Protokoll und Port. Führt sie über eine Firewall, leitet ArchBluebook dort eine Regel mit Freigabestatus ab. Regeln legt niemand von Hand an.
 
@@ -25,11 +27,11 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
    1. `add_areas`: von außen nach innen. Erst Gruppen, die Zonen umschließen, dann Zonen, danach Teilnetze, Gruppen, Cluster und Namespaces mit `in`.
    2. `add_nodes`: Komponenten mit `in`.
    3. `add_firewalls`: je Übergang eine Firewall mit `between`.
-   4. `add_connections`.
+   4. `add_connections`. An Schnittstellen den Vertrag gleich als `contract` mitgeben, soweit die Quellen ihn belegen.
    5. `add_scenarios` für zwei bis fünf wichtige Abläufe, etwa „Anmeldung“ oder „Bestellung“.
-5. **Prüfen.** `get_model` lesen und jede Zeile unter `issues` beheben. Danach `get_image` mit `view: "canvas"` ansehen: Liegt etwas übereinander, kreuzen Leitungen unnötig Zonen, ist eine Zone viel zu groß oder zu klein? Mit `update` verschieben oder Größe ändern und noch einmal ansehen.
+5. **Prüfen.** `get_model` lesen und jede Zeile unter `issues` beheben. Danach `get_image` mit `view: "canvas"` ansehen: Liegt etwas übereinander, kreuzen Leitungen unnötig Zonen, ist eine Zone viel zu groß oder zu klein? Mit `update` verschieben oder Größe ändern und noch einmal ansehen. `view: "context"` zeigt das Kontextdiagramm: Stehen dort alle Nachbarsysteme, und nur sie?
 6. **Sichern.** `save_project` mit einem Pfad im Repository, üblich ist `docs/architektur.archbluebook`. Den Speicherort bestätigt der Mensch im Dialog der App. Wer die Dokumentation auch als Text im Repository will: `export` mit `format: "markdown"` und das Ergebnis nach `docs/architektur.md` schreiben, Bilder mit `format: "svg"`.
-7. **Berichten.** Was angelegt ist, was offen blieb, welche Verbindungen noch keine Freigabe haben.
+7. **Berichten.** Was angelegt ist, was offen blieb, welche Verbindungen noch keine Freigabe und welche Schnittstellen noch keinen Vertrag haben.
 
 ## Aktualisieren
 
@@ -43,7 +45,9 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
 - Eine Zone je Netzgrenze, nicht je Team oder Repository. Typisch sind drei bis acht Zonen.
 - `prov` bestimmt Farbe und Kürzel: `inet`, `dmz`, `onprem`, `aws`, `azure`, `gcp`, `otc`, `other`.
 - `label` kurz („AWS Produktion“), das Netz in `sub` („eu-central-1 · vpc-shop-prod 10.20.0.0/16“).
-- Nutzer und fremde Systeme sind Komponenten vom Typ `actor` oder `partner` in einer Zone mit `prov: "inet"`.
+- Nutzer und fremde Systeme sind Komponenten vom Typ `actor` oder `partner` in einer Zone mit `prov: "inet"`. Sie gelten von selbst als Nachbarsysteme, ebenso `saas`.
+- Was ein anderes Team betreibt und das eigene System nur nutzt (zentrales IAM, ERP, ein Data Warehouse), mit `external: true` kennzeichnen, gleich welchen Typs. Was zum eigenen System gehört, bekommt `external: false`.
+- Der Vertrag einer Schnittstelle (`contract`) nimmt nur auf, was die Quellen belegen: Rate-Limits und Timeouts aus der Konfiguration, technische Benutzer und Rollen aus IAM-Dateien, Authentifizierung aus dem Code, Verweise auf vorhandene Spezifikationen. Verfügbarkeit, Supportzeiten und Ansprechpersonen nicht erfinden. Der Stand bleibt `draft`, `agreed` nur, wenn eine Vereinbarung belegt ist. Keine Kennwörter oder Schlüssel eintragen, nur wo sie liegen.
 - Eine Komponente je betriebenem Dienst. Replikate, Pods und Sidecars werden nicht einzeln gezeichnet.
 - `name` höchstens etwa 17 Zeichen, `tech` höchstens etwa 22, sonst schneidet die Karte ab. Alles Weitere gehört in `desc`.
 - `desc` sagt in ein bis drei Sätzen, wozu es die Komponente gibt. `owner` und `addresses` nur, wenn die Quellen sie nennen.
@@ -67,8 +71,8 @@ ArchBluebook hält ein Modell aus Zonen, Komponenten, Firewalls und Verbindungen
 | `update` | Felder ändern, verschieben, Größe ändern, Projektangaben |
 | `remove` | Löschen |
 | `undo` | Den letzten Schritt zurücknehmen. Jeder ändernde Aufruf ist ein Schritt. |
-| `get_image` | Canvas, Deployment View oder 3D-Ansicht als PNG ansehen |
-| `export` | Markdown, CSV der Firewall-Regeln, ArchiMate, SVG oder die Projektdatei als Text |
+| `get_image` | Canvas, Kontextdiagramm, Deployment View oder 3D-Ansicht als PNG ansehen |
+| `export` | Markdown, Schnittstellen mit Verträgen als Markdown, CSV der Firewall-Regeln, ArchiMate, SVG oder die Projektdatei als Text |
 | `new_project`, `open_project`, `save_project` | Projektdatei. Der Mensch bestätigt in der App. |
 
 Wo eine Kennung verlangt ist, geht auch der eindeutige Name. Jeder ändernde Aufruf gilt ganz oder gar nicht: Bei einem Fehler bleibt das Modell, wie es war. Die Antwort nennt die neuen Kennungen, Hinweise der App unter `notes` und offene Punkte unter `issues`.

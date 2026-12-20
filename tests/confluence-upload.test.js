@@ -131,7 +131,10 @@ describe('Hochladeskript für Confluence', () => {
     const same = next.pack.manifest.pages.filter(p => { const old = first.pack.manifest.pages.find(x => x.title === p.title); return old && text(first, old) === text(next, p); }).map(p => p.title);
     expect(same.length).toBeGreaterThan(5);
     expect(r.unchanged).toEqual(same);
-    expect(r.stale).toEqual([`Kundenportal, Produktion – ${gone.name}`]);
+    // entfallen sind die Seite der Komponente und die ihrer Schnittstelle
+    const stale = first.pack.manifest.pages.map(p => p.title).filter(t => !next.pack.manifest.pages.some(p => p.title === t));
+    expect(stale).toContain(`Kundenportal, Produktion – ${gone.name}`);
+    expect(r.stale).toEqual(stale);
     expect(version(`Kundenportal, Produktion – ${m.nodes[0].name}`)).toBe(3);
     expect(version(same[0])).toBe(2);
     expect(r.files.uploaded).toEqual([]);

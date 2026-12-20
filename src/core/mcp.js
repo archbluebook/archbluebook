@@ -6,7 +6,8 @@ import { M, R, D, nd, fwBy, cn, segName, connStatus, fwsOf } from './state.js';
 import * as act from './actions.js';
 import { TYPES, PROV, ROLES, CRIT, W, H, FW_LBL } from './catalog.js';
 import { emptyProject, serialize, EXT } from './project.js';
-import { rulesCsv, docsMarkdown, archimateXml } from './exporters.js';
+import { rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml } from './exporters.js';
+import { IFC_SECTIONS, IFC_STATE, interfaceOf } from './interfaces.js';
 import { BRAND } from './brand.js';
 
 // Zwei Fassungen des Protokolls: die neue ohne Handshake (nötig für mitgelieferte Skills) und die ältere mit initialize.
@@ -195,10 +196,11 @@ function model() {
     project: lean({...M.meta, file: act.doc.name, unsaved: act.doc.dirty}),
     areas: M.areas.map(a => lean({id: a.id, kind: a.kind, role: a.role, label: a.label, sub: a.sub, prov: a.prov, in: (parentOf(a) || {}).id, x: a.x, y: a.y, w: a.w, h: a.h})),
     junctions: M.junctions.map(j => ({id: j.id, kind: 'junction', label: j.name})),
-    nodes: M.nodes.map(n => lean({id: n.id, name: n.name, type: n.type, tech: n.tech, in: (homeOf(n) || {}).id, zone: zoneId(n.seg), x: n.x, y: n.y, owner: n.owner, crit: n.crit, desc: n.desc, addresses: n.grp.m})),
+    nodes: M.nodes.map(n => lean({id: n.id, name: n.name, type: n.type, tech: n.tech, in: (homeOf(n) || {}).id, zone: zoneId(n.seg), x: n.x, y: n.y, external: n.ext || undefined, owner: n.owner, crit: n.crit, desc: n.desc, addresses: n.grp.m})),
     firewalls: M.fws.map(f => lean({id: f.id, name: f.name, kind: f.kind, vendor: f.vendor, mgmt: f.mgmt, x: f.x, y: f.y})),
     transitions: M.transitions.map(t => ({id: t.id, between: [zoneId(t.a), zoneId(t.b)], via: t.hops.filter(h => typeof h === 'string')})),
-    connections: M.conns.map(c => lean({id: c.id, from: c.from, to: c.to, proto: c.proto, port: c.port, transport: c.transport, purpose: c.purpose, status: connStatus(c), firewalls: fwsOf(c), ticket: c.ticket, valid: c.valid, per: c.per})),
+    connections: M.conns.map(c => lean({id: c.id, from: c.from, to: c.to, proto: c.proto, port: c.port, transport: c.transport, purpose: c.purpose, status: connStatus(c), firewalls: fwsOf(c), ticket: c.ticket, valid: c.valid, per: c.per,
+      interface: (interfaceOf(M, c.id) || {}).dir, contract: c.ifc})),
     scenarios: M.scenarios.map(s => ({id: s.id, label: s.label, connections: s.conns})),
     tickets: Object.entries(M.tickets).map(([id, t]) => lean({id, ...t})),
     rules: lean({total: D.rules.length, ...st}),
@@ -220,6 +222,7 @@ function setNode(n, o) {
   if (has(o, 'name')) set('name', str(o, 'name', {req: true, max: 80}));
   if (has(o, 'type')) set('type', pick(o, 'type', Object.keys(TYPES)));
   if (has(o, 'tech')) set('tech', str(o, 'tech', {max: 80}));
+  if (has(o, 'external')) { if (typeof o.external !== 'boolean') fail('„external“ ist true oder false.'); set('ext', o.external); }
   if (has(o, 'owner')) set('owner', str(o, 'owner', {max: 120}));
   if (has(o, 'crit')) set('crit', pick(o, 'crit', CRIT));
   if (has(o, 'desc')) set('desc', str(o, 'desc', {max: 4000}));
@@ -237,6 +240,20 @@ function setFw(f, o) {
   if (has(o, 'labelPos')) set('lblpos', pick(o, 'labelPos', Object.keys(FW_LBL)));
 }
 const CONN_STATUS = ['ok', 'pending', 'missing', 'expired'];
+// Schnittstellenvertrag: dieselben Felder wie im Formular der App, dazu Stand und „gültig seit“
+const IFC_FIELDS = IFC_SECTIONS.flatMap(s => s.fields);
+const IFC_KEYS = ['state', 'since', ...IFC_FIELDS.map(f => f[0])];
+function setContract(c, v) {
+  if (v === null) { act.removeContract(c.id); return; }
+  if (!isObj(v)) fail('„contract“ ist ein Objekt mit den Feldern des Vertrags, oder null, um ihn zu entfernen.');
+  if (!interfaceOf(M, c.id)) fail(`${nd(c.from).name} → ${nd(c.to).name} ist keine Schnittstelle. Ein Vertrag gehört an eine Verbindung zwischen dem eigenen System und einem Nachbarsystem: zuerst genau eine der beiden Komponenten mit „external“ kennzeichnen.`);
+  only(v, IFC_KEYS, 'contract');
+  act.addContract(c.id);
+  const set = (k, x) => act.setField('conn', c.id, 'ifc.' + k, x);
+  if (has(v, 'state')) set('state', pick(v, 'state', Object.keys(IFC_STATE)));
+  if ('since' in v) set('since', str(v, 'since', {max: 60, def: ''}));
+  for (const [k, , , kind] of IFC_FIELDS) if (k in v) set(k, v[k] === null ? '' : kind === 'pairs' ? pairs(v[k], k) : str(v, k, {max: 2000, def: ''}));
+}
 function setConn(c, o) {
   const set = (p, v) => act.setField('conn', c.id, p, v);
   if (has(o, 'proto')) set('proto', str(o, 'proto', {req: true, max: 60}));
@@ -256,6 +273,7 @@ function setConn(c, o) {
       if ('ticket' in v) set(`per.${f.id}.ticket`, has(v, 'ticket') ? str(v, 'ticket', {max: 60}) : '-');
     }
   }
+  if ('contract' in o && o.contract !== undefined) setContract(c, o.contract);
 }
 // Rolle einer Fläche: passt zu genau einer Art, leer nimmt sie weg
 function roleFor(o, kind) {
@@ -277,9 +295,9 @@ function setArea(a, o) {
 const META = ['name', 'env', 'modelVersion', 'ticketSystem', 'ticketUrl', 'ticketPrefix'];
 const F = {
   area: ['kind', 'role', 'label', 'sub', 'prov', 'in', 'x', 'y', 'w', 'h', 'inline'],
-  node: ['type', 'name', 'tech', 'in', 'x', 'y', 'owner', 'crit', 'desc', 'group', 'addresses', 'more', 'adr', 'links'],
+  node: ['type', 'name', 'tech', 'in', 'x', 'y', 'external', 'owner', 'crit', 'desc', 'group', 'addresses', 'more', 'adr', 'links'],
   fw: ['name', 'between', 'x', 'y', 'vendor', 'kind', 'mgmt', 'a', 'b', 'shape', 'labelPos'],
-  conn: ['from', 'to', 'proto', 'port', 'transport', 'purpose', 'status', 'ticket', 'valid', 'per']
+  conn: ['from', 'to', 'proto', 'port', 'transport', 'purpose', 'status', 'ticket', 'valid', 'per', 'contract']
 };
 const AREA_SET = ['label', 'sub', 'role', 'prov', 'inline', 'x', 'y', 'w', 'h'];
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
@@ -428,12 +446,14 @@ const S = { str: {type: 'string'}, num: {type: 'number'}, bool: {type: 'boolean'
   obj: (properties, required = [], extra = {}) => ({type: 'object', properties, required, ...extra}), of: (values, description) => ({type: 'string', enum: values, ...(description ? {description} : {})}),
   d: (type, description) => ({...type, description}) };
 const XY = {x: S.d(S.num, 'Wahlweise feste Lage. Ohne x und y sucht ArchBluebook eine freie Stelle.'), y: S.num};
-const VIEW = S.of(['canvas', 'deployment', '3d']);
+const VIEW = S.of(['canvas', 'context', 'deployment', '3d']);
 const STATUS = S.of(CONN_STATUS, 'ok = umgesetzt, pending = beantragt, missing = Ticket fehlt, expired = abgelaufen');
 const CONN_FIELDS = {proto: S.d(S.str, 'z. B. HTTPS, gRPC, PostgreSQL. Vorgabe HTTPS.'), port: S.d(S.str, 'Port des Ziels, mehrere mit Komma. Vorgabe 443.'), transport: S.d(S.str, 'tcp (Vorgabe) oder udp'),
   purpose: S.d(S.str, 'kurzer Zweck, z. B. „Bestellungen schreiben“'), status: STATUS, ticket: S.d({type: ['string', 'null']}, 'Ticketnummer der Freigabe, nur wenn belegt'), valid: S.d(S.str, 'Befristung, z. B. „bis 31.12.2027“'),
-  per: S.d({type: 'object'}, 'Abweichender Stand je Firewall: {Firewall: {status, ticket}}, null hebt die Abweichung auf')};
+  per: S.d({type: 'object'}, 'Abweichender Stand je Firewall: {Firewall: {status, ticket}}, null hebt die Abweichung auf'),
+  contract: S.d({type: ['object', 'null']}, `Schnittstellenvertrag. Nur an einer Schnittstelle, also einer Verbindung zwischen dem eigenen System und einem Nachbarsystem (external). Nur die genannten Felder ändern sich, ein leerer Text leert ein Feld, null entfernt den ganzen Vertrag. state: ${Object.entries(IFC_STATE).map(([k, l]) => `${k} = ${l}`).join(', ')} (Vorgabe draft). since = gültig seit. ${IFC_FIELDS.map(([k, l, , kind]) => `${k} = ${l}${kind === 'pairs' ? ' (Paare)' : ''}`).join(', ')}. users sind Paare [Benutzer, Berechtigung], links Paare [Titel, Ziel].`)};
 const NODE_FIELDS = {type: S.of(Object.keys(TYPES), Object.entries(TYPES).map(([k, t]) => `${k} = ${t.label}`).join(', ')), name: S.d(S.str, 'höchstens etwa 17 Zeichen, sonst kürzt die Karte'), tech: S.d(S.str, 'Technik, höchstens etwa 22 Zeichen, z. B. „Spring Boot · EKS“'),
+  external: S.d(S.bool, 'true = Nachbarsystem, gehört nicht zum eigenen System. Jede Verbindung zwischen dem System und einem Nachbarsystem ist eine Schnittstelle. Vorgabe je Typ: Akteure, externe Systeme und SaaS-Dienste sind Nachbarsysteme.'),
   owner: S.d(S.str, 'verantwortliches Team, nur wenn bekannt'), crit: S.of(CRIT, 'Kritikalität, Vorgabe mittel'), desc: S.d(S.str, 'ein bis drei Sätze: wozu es die Komponente gibt'), group: S.d(S.str, 'Name der Objektgruppe im Regelwerk, sonst aus Zone und Name gebildet'),
   addresses: S.d(S.list({}), 'Adressen der Objektgruppe: Texte oder Paare [Adresse, Bezeichnung]'), more: S.d(S.list(S.str), 'weitere Absätze der Komponentenseite'), adr: S.d(S.list(S.str), 'Architekturentscheidungen, je ein Satz'), links: S.d(S.list({}), 'Paare [Titel, Ziel], z. B. ["Repository", "…"]')};
 const FW_FIELDS = {name: S.str, vendor: S.d(S.str, 'Hersteller oder Produkt'), kind: S.d(S.str, 'z. B. Firewall, Security Group, Network Policy'), mgmt: S.d(S.str, 'womit sie verwaltet wird'), a: S.d(S.str, 'Beschriftung der einen Seite, sonst der Zonenname'), b: S.str,
@@ -441,13 +461,15 @@ const FW_FIELDS = {name: S.str, vendor: S.d(S.str, 'Hersteller oder Produkt'), k
 const AREA_FIELDS = {label: S.d(S.str, 'kurzer Name, z. B. „AWS Produktion“'), role: S.of(['', ...Object.keys(ROLES)], `wie die Fläche beim Anbieter heißt, erscheint als Marke im Kopf, leer nimmt sie weg. ${['subzone', 'group', 'cluster'].map(k => `${k}: ${Object.keys(ROLES).filter(r => ROLES[r].kind === k).map(r => `${r} = ${ROLES[r].label}`).join(', ')}`).join('. ')}`), sub: S.d(S.str, 'Unterzeile: Region, Netzname, CIDR'), prov: S.of(Object.keys(PROV), 'Anbieter, bestimmt Farbe und Kürzel. Nur bei zone und subzone.'), inline: S.d(S.bool, 'Unterzeile neben dem Titel statt darunter'),
   w: S.d(S.num, 'Breite. Flächen wachsen mit, wenn Komponenten ohne x, y hineinkommen.'), h: S.num};
 const REF = S.d(S.str, 'Kennung oder eindeutiger Name');
+const EXPORTS = ['markdown', 'interfaces', 'csv', 'archimate', 'svg', 'project'];
+const NO_IMAGE = 'Diese Ansicht hat kein Bild. Das Kontextdiagramm gibt es erst mit der ersten Schnittstelle.';
 
 function tools(host) {
   const need = (fn, what) => fn || (() => fail(`${what} geht nur in der Desktop-App mit offenem Fenster.`));
   return [
     {name: 'guide', title: 'Anleitung', readOnly: true, description: 'Zuerst lesen: Vorgehen und Regeln, um mit ArchBluebook eine Architekturdokumentation zu erstellen oder zu aktualisieren.',
       inputSchema: S.obj({}), run: () => host.guide},
-    {name: 'get_model', title: 'Modell lesen', readOnly: true, description: 'Das offene Projekt: Flächen, Komponenten, Firewalls, Übergänge, Verbindungen mit abgeleitetem Freigabestatus, Szenarien, Tickets und unter „issues“, was noch nicht stimmt.',
+    {name: 'get_model', title: 'Modell lesen', readOnly: true, description: 'Das offene Projekt: Flächen, Komponenten, Firewalls, Übergänge, Verbindungen mit abgeleitetem Freigabestatus, Szenarien, Tickets und unter „issues“, was noch nicht stimmt. Eine Verbindung mit „interface“ (in = eingehend, out = ausgehend) ist eine Schnittstelle zu einem Nachbarsystem, „contract“ ist ihr Vertrag.',
       inputSchema: S.obj({}), run: () => model()},
     {name: 'add_areas', title: 'Flächen anlegen', description: 'Legt Zonen, Teilnetze, Gruppen, Cluster, Namespaces und Verteilerknoten an. Von außen nach innen: erst die umschließende Fläche, danach mit „in“ die Flächen darin. x, y ist die linke obere Ecke.',
       inputSchema: S.obj({areas: S.list(S.obj({kind: S.of(['zone', 'subzone', 'group', 'cluster', 'ns', 'junction'], 'zone = Netz mit eigener Grenze (Vorgabe), subzone = Teilnetz in einer Zone, group = ordnende Fläche des Anbieters wie Subscription, Account, Region oder Resource Group, cluster und ns gliedern ebenfalls nur die Zeichnung, junction = Verteilerknoten ohne Fläche wie ein Transit-Hub'),
@@ -466,12 +488,12 @@ function tools(host) {
       inputSchema: S.obj({items: S.list(S.obj({kind: S.of(['area', 'node', 'firewall', 'connection', 'transition', 'scenario', 'ticket']), id: REF}, ['kind', 'id']), {minItems: 1})}, ['items']), run: change(remove)},
     {name: 'undo', title: 'Rückgängig', description: 'Nimmt die letzten Schritte zurück. Jeder ändernde Aufruf ist ein Schritt, ebenso jede Änderung des Menschen in der App.',
       inputSchema: S.obj({steps: S.d({type: 'integer', minimum: 1, maximum: 20}, 'Vorgabe 1')}), run: a => { let n = 0; const want = Math.min(20, Math.max(1, Math.trunc(num(a, 'steps', {min: 1, max: 20}) || 1))); while (n < want && act.undo()) n++; return {undone: n, issues: issues()}; }},
-    {name: 'get_image', title: 'Ansicht als Bild', readOnly: true, description: 'Zeigt eine Ansicht als PNG, um die Anordnung zu prüfen. Schaltet die App auf diese Ansicht.',
-      inputSchema: S.obj({view: {...VIEW, description: 'Vorgabe canvas'}}), run: async a => ({image: await need(host.image, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas'))})},
-    {name: 'export', title: 'Exportieren', readOnly: true, description: 'Liefert einen Export als Text, um ihn ins Repository zu schreiben: markdown (Dokumentation aller Komponenten und Regeln), csv (Firewall-Regeln), archimate (Austauschdatei), svg (Bild einer Ansicht), project (die Projektdatei).',
-      inputSchema: S.obj({format: S.of(['markdown', 'csv', 'archimate', 'svg', 'project']), view: {...VIEW, description: 'nur bei svg, Vorgabe canvas'}}, ['format']),
-      run: async a => ({markdown: () => docsMarkdown(M, R, D.rules), csv: () => rulesCsv(M, D.rules).replace(/^\uFEFF/, ''), archimate: () => archimateXml(M), project: () => serialize(M),
-        svg: () => need(host.svg, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas')) || fail('Diese Ansicht hat kein Bild.')})[pick(a, 'format', ['markdown', 'csv', 'archimate', 'svg', 'project'])]()},
+    {name: 'get_image', title: 'Ansicht als Bild', readOnly: true, description: 'Zeigt eine Ansicht als PNG, um die Anordnung zu prüfen. Schaltet die App auf diese Ansicht. context ist das Kontextdiagramm: das System mit seinen Nachbarsystemen und Schnittstellen.',
+      inputSchema: S.obj({view: {...VIEW, description: 'Vorgabe canvas'}}), run: async a => ({image: await need(host.image, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})},
+    {name: 'export', title: 'Exportieren', readOnly: true, description: 'Liefert einen Export als Text, um ihn ins Repository zu schreiben: markdown (Dokumentation aller Komponenten, Schnittstellen und Regeln), interfaces (Schnittstellen und ihre Verträge als Markdown), csv (Firewall-Regeln), archimate (Austauschdatei), svg (Bild einer Ansicht), project (die Projektdatei).',
+      inputSchema: S.obj({format: S.of(EXPORTS), view: {...VIEW, description: 'nur bei svg, Vorgabe canvas'}}, ['format']),
+      run: async a => ({markdown: () => docsMarkdown(M, R, D.rules), interfaces: () => interfacesMarkdown(M), csv: () => rulesCsv(M, D.rules).replace(/^\uFEFF/, ''), archimate: () => archimateXml(M), project: () => serialize(M),
+        svg: () => need(host.svg, 'Ein Bild')(pick(a, 'view', VIEW.enum, 'canvas')) || fail(NO_IMAGE)})[pick(a, 'format', EXPORTS)]()},
     {name: 'new_project', title: 'Neues Projekt', destructive: true, description: 'Ersetzt das offene Projekt durch ein leeres. Hat das offene Projekt ungespeicherte Änderungen, fragt die App den Menschen.',
       inputSchema: S.obj({name: S.str, env: S.d(S.str, 'Umgebung, z. B. Produktion')}, ['name']),
       run: async a => {

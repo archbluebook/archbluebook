@@ -250,12 +250,53 @@ describe('Ein Modell aufbauen', () => {
     expect(M.areas.find(a => a.label === 'rg-shop').role).toBeUndefined();
   });
 
+  it('kennzeichnet Nachbarsysteme und schreibt Schnittstellenverträge', async () => {
+    const {conns} = await build(), db = conns.created[2].id;
+    const set = contract => call('update', {items: [{kind: 'connection', id: db, set: {contract}}]});
+    // Der Akteur ist von Haus aus ein Nachbarsystem, seine Verbindung also eine Schnittstelle.
+    let m = await call('get_model');
+    expect(m.nodes.find(n => n.name === 'Kunde').external).toBe(true);
+    expect(m.nodes.find(n => n.name === 'WAF').external).toBeUndefined();
+    expect(m.connections.map(c => c.interface)).toEqual(['in', undefined, undefined]);
+    // Ein Vertrag gehört nur an eine Schnittstelle.
+    expect((await set({sla: '99,9 %'})).error).toContain('keine Schnittstelle');
+    expect(cn(db).ifc).toBeFalsy();
+    // In einem Aufruf: die Datenbank zum Nachbarsystem machen und den Vertrag schreiben.
+    const users = [['svc-shop', 'lesen'], ['svc-shop', 'schreiben']], links = [['Vertrag', 'https://wiki.example/vertrag']];
+    const r = await call('update', {items: [{kind: 'node', id: 'Shop-DB', set: {external: true}},
+      {kind: 'connection', id: db, set: {contract: {state: 'agreed', since: '01.01.2026', team: 'DBA-Team', sla: '99,9 % im Monat', users, links}}}]});
+    expect(r.error).toBeUndefined();
+    expect(nd(cn(db).to).ext).toBe(true);
+    expect(cn(db).ifc).toEqual({state: 'agreed', since: '01.01.2026', team: 'DBA-Team', sla: '99,9 % im Monat', users, links});
+    m = await call('get_model');
+    expect(m.connections.find(c => c.id === db)).toMatchObject({interface: 'out', contract: {state: 'agreed', team: 'DBA-Team'}});
+    // Nur die genannten Felder ändern sich, ein leerer Text leert ein Feld.
+    await set({sla: '', hours: 'Mo–Fr 8–18 Uhr'});
+    expect(cn(db).ifc).toMatchObject({state: 'agreed', team: 'DBA-Team', hours: 'Mo–Fr 8–18 Uhr'});
+    expect(cn(db).ifc.sla).toBeUndefined();
+    // Unbekanntes und Unpassendes ändert nichts.
+    expect((await set({preis: '1'})).error).toContain('unbekanntes Feld „preis“');
+    expect((await set({state: 'fertig'})).error).toContain('draft, agreed, ended');
+    expect((await set({hours: 'rund um die Uhr', users: 'svc'})).error).toContain('„users“');
+    expect(cn(db).ifc.hours).toBe('Mo–Fr 8–18 Uhr');
+    expect(await call('export', {format: 'interfaces'})).toContain('DBA-Team');
+    // null nimmt den Vertrag weg, die Schnittstelle bleibt. Ein Schritt zurück bringt ihn wieder.
+    await set(null);
+    expect(cn(db).ifc).toBeFalsy();
+    expect((await call('get_model')).connections.find(c => c.id === db).interface).toBe('out');
+    await call('undo');
+    expect(cn(db).ifc).toMatchObject({team: 'DBA-Team', hours: 'Mo–Fr 8–18 Uhr'});
+    expect((await call('update', {items: [{kind: 'node', id: 'Shop-DB', set: {external: 'ja'}}]})).error).toContain('true oder false');
+  });
+
   it('liest das Beispielprojekt und exportiert', async () => {
     act.loadProject(sample());
     const m = await call('get_model');
     expect(m.nodes).toHaveLength(M.nodes.length);
     expect(m.connections.find(c => c.id === 'c1')).toMatchObject({from: 'kunde', to: 'waf', status: 'ok', firewalls: ['fwp']});
     expect(m.rules.total).toBe(D.rules.length);
+    expect(m.connections.find(c => c.id === 'c17')).toMatchObject({interface: 'out', contract: {state: 'agreed', team: 'SAP Basis'}});
+    expect(await call('export', {format: 'interfaces'})).toContain('# Schnittstellen Kundenportal');
     expect(await call('export', {format: 'markdown'})).toContain('# Kundenportal');
     expect(JSON.parse(JSON.stringify(await call('export', {format: 'project'}))).format).toBe('archbluebook');
     expect((await call('export', {format: 'svg'})).error).toContain('nur in der Desktop-App');

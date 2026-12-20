@@ -25,6 +25,8 @@ Alle nennenswerten Änderungen an ArchBluebook. Das Format folgt [Keep a Changel
 - Schnittstellenvertrag je Kante: Partner, Support, Verfügbarkeit, Mengen, Daten, technische Benutzer mit Berechtigungen und Verweise. Der Stand (Vertrag fehlt, Entwurf, vereinbart, beendet) steht im Diagramm und im Verzeichnis.
 - Bausteine lassen sich im Canvas als Nachbarsystem kennzeichnen. Jede Verbindung zwischen dem System und einem Nachbarsystem gilt als Schnittstelle.
 - Export „Schnittstellen als Markdown“, das Kontextdiagramm als SVG und PNG. Beim Drucken der Ansicht folgen alle Verträge auf das Diagramm.
+- Das Confluence-Paket enthält die Seite „Schnittstellen“ mit Kontextdiagramm und Verzeichnis, darunter je Schnittstelle eine Seite mit dem Vertrag.
+- Der MCP-Server kennt die Schnittstellen: KI-Werkzeuge kennzeichnen Nachbarsysteme (`external`), schreiben Schnittstellenverträge (`contract`), sehen das Kontextdiagramm als Bild und exportieren die Verträge als Markdown.
 - MCP-Server in der Desktop-App: KI-Werkzeuge wie Claude Code oder Codex lesen und ändern das offene Projekt über 15 Werkzeuge, ordnen ohne Koordinaten selbst an, legen auch Gruppen mit Rolle an (Subscription, Resource Group, VPC) und sehen das Ergebnis als Bild. Adresse und Einrichtung stehen unter „MCP-Verbindung …“.
 - Skill „architekturdokumentation“, den der MCP-Server mitliefert: Architekturdokumentation aus einer Codebasis neu erstellen oder aktualisieren.
 - Export als Confluence-Paket: ein ZIP-Archiv mit dem Seitenbaum (Übersicht, Deployment View, Netzwerkzonen, je Komponente und je Firewall eine Seite, Verbindungen, Tickets), den Diagrammen und einem Skript, das die Seiten in Confluence Cloud oder Data Center anlegt und später aktualisiert.

@@ -26,7 +26,7 @@ import { initFw, renderFw } from './views/firewall.js';
 import { initDocs, renderDocs } from './views/docs.js';
 import { initIfc, renderIfc } from './views/interfaces.js';
 import { initIso, renderIso } from './views/iso.js';
-import { viewSvg, canvasSvg, svgToPng } from './views/image.js';
+import { viewSvg, canvasSvg, contextSvg, svgToPng } from './views/image.js';
 import { mcpDialog } from './views/mcp.js';
 import { createMcp } from './core/mcp.js';
 import uploadScript from '../scripts/confluence-upload.mjs?raw';
@@ -170,6 +170,12 @@ function overviewSvg() {
     renderCanvas();
   }
 }
+// Das Kontextdiagramm für den Export: hell wie die Übersicht, gleich welches Farbschema gerade gilt
+function contextImage() {
+  const el = document.documentElement, theme = el.dataset.theme;
+  try { el.dataset.theme = 'light'; return contextSvg(M.meta.name); }
+  finally { if (theme) el.dataset.theme = theme; else delete el.dataset.theme; }
+}
 async function exportConfluence() {
   const std = defaultPrefix(M);
   const v = await formDialog({title: 'Confluence-Paket', intro: 'Ein ZIP-Archiv mit allen Seiten, den Diagrammen und einem Skript, das daraus den Seitenbaum in Confluence anlegt.', ok: 'Exportieren',
@@ -177,9 +183,9 @@ async function exportConfluence() {
   if (!v) return;
   const prefix = v.prefix.trim() || std, stored = prefix === std ? '' : prefix;
   if (stored !== M.meta.confluencePrefix) act.setMeta({confluencePrefix: stored});
-  const deployment = deploySvg();
+  const deployment = deploySvg(), context = contextImage();
   const pack = confluencePackage(M, R, D.rules, {prefix, appVersion: __APP_VERSION__, script: uploadScript, project: serialize(M), csv: rulesCsv(M, D.rules),
-    images: {overview: M.nodes.length || M.areas.length ? await svgToPng(overviewSvg()) : null, deployment: await svgToPng(deployment), deploymentSvg: deployment}});
+    images: {overview: M.nodes.length || M.areas.length ? await svgToPng(overviewSvg()) : null, context: context ? await svgToPng(context) : null, deployment: await svgToPng(deployment), deploymentSvg: deployment}});
   const name = `${pack.folder}.zip`;
   if (await io.exportFile({name, data: zip(pack.files), mime: 'application/zip', label: 'ZIP-Archiv', ext: 'zip'})) toast(`Exportiert: ${name}. Das Hochladen beschreibt LIESMICH.txt im Archiv.`);
 }
@@ -189,7 +195,7 @@ function print() {
 }
 /* ---------- MCP: was die Werkzeuge aus src/core/mcp.js von der Oberfläche brauchen ---------- */
 function mcpSvg(view) {
-  show({canvas: 'canvas', deployment: 'deployment', '3d': 'ansicht-3d'}[view]);
+  show({canvas: 'canvas', context: 'schnittstellen', deployment: 'deployment', '3d': 'ansicht-3d'}[view]);
   return viewSvg(M.meta.name);
 }
 const mcp = createMcp({version: __APP_VERSION__, skill, host: {
@@ -197,7 +203,9 @@ const mcp = createMcp({version: __APP_VERSION__, skill, host: {
   svg: mcpSvg,
   // als PNG, längste Seite höchstens 2000 Bildpunkte
   image: async view => {
-    const svg = mcpSvg(view), side = Math.max(...[/ width="(\d+)"/, / height="(\d+)"/].map(re => +(re.exec(svg) || [0, 1600])[1]));
+    const svg = mcpSvg(view);
+    if (!svg) return null;
+    const side = Math.max(...[/ width="(\d+)"/, / height="(\d+)"/].map(re => +(re.exec(svg) || [0, 1600])[1]));
     const png = await svgToPng(svg, Math.min(1.5, 2000 / side));
     let bin = '';
     for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
@@ -389,4 +397,4 @@ function start() {
 }
 start();
 // Nur im Entwicklungsserver: Zugriff auf Modell und Aktionen aus der Browser-Konsole
-if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, mcp, viewSvg, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml, confluencePackage, zip, overviewSvg};
+if (import.meta.env.DEV) window.__app = {get M() { return M; }, S, R, D, act, run, mcp, viewSvg, contextImage, svgToPng, serialize, parse, rulesCsv, docsMarkdown, interfacesMarkdown, archimateXml, confluencePackage, zip, overviewSvg};
