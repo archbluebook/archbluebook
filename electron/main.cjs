@@ -404,7 +404,9 @@ async function smoke() {
     win.close();
     await wait(700);
     info.asked = !!win && await js(`!!document.querySelector('dialog[open]')`);
-    if (info.asked) { await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.value === 'alt').click()`); await wait(700); }
+    if (info.asked) { await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.value === 'alt').click()`); }
+    // Auf langsamen Rechnern (CI unter Linux mit xvfb) braucht das Schließen länger als eine feste Wartezeit
+    for (let i = 0; i < 50 && win; i++) await wait(100);
     info.closed = !win;
 
     const ok = info.brand === NAME && info.tabs === 6 && info.nodes > 0 && info.bridge === 'object' && info.saved
